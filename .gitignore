@@ -28,6 +28,9 @@ yarn-error.log*
 # Database & Cache data
 postgres_data/
 redis_data/
+server_data/test_fleet.db*
+*.db-wal
+*.db-shm
 
 # Logs & Generated Remediation Scripts
 *.log
