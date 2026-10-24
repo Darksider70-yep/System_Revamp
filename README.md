@@ -20,14 +20,14 @@
 **System Revamp v2.0** is an enterprise-grade endpoint intelligence, hardware driver diagnostics, and automated software vulnerability platform designed for university computer labs, academic workstations, and large enterprise workstation fleets.
 
 ### Core Principles:
-1. **Zero Fake or Hardcoded Data**: Every metric, row, status, version, CVE, driver, and hash on screen originates from live agent telemetry, the database, or real upstream connectors (OSV.dev, NVD 2.0, endoflife.date, PyPI). Honest empty states are presented whenever telemetry has not yet been collected.
-2. **Soft, Fluid Human-Centric UI**: Built on an authoritative CSS token system (`tokens.css`) with zero hard edges (`border-radius > 0` on every element), a unified Navy / Slate / Cyan / Emerald palette, diffuse shadows, and Lucide React icons (zero emojis).
+1. **Zero Fake or Hardcoded Data**: Every metric, row, status, version, CVE, driver, and hash on screen originates from live agent telemetry, the database, or real upstream connectors (OSV.dev, NVD 2.0, endoflife.date, PyPI, native `winget`). Honest empty states are presented whenever telemetry has not yet been collected.
+2. **Soft, Fluid Human-Centric UI**: Built on an authoritative CSS token system (`tokens.css`) with zero hard edges (`border-radius > 0` on every element), a unified Navy / Slate / Cyan / Emerald palette, diffuse shadows, configurable auto-refresh rates (Off, 3s, 5s, 10s, 30s), and Lucide React icons (zero emojis).
 3. **Outbound-Only Endpoint Design**: Managed workstations never expose listening network ports. Telemetry and heartbeat reports are transmitted outbound over TLS, with local SQLite buffering during network outages.
 
 ### Architecture Components:
-- **Endpoint Agent (`agent/`)**: Lightweight background daemon (Windows Service / Linux systemd). Uses outbound-only communication (no open listening network ports). Buffers reports in local SQLite queue during network partitions.
-- **Central Fleet Server (`server/`)**: Multi-tenant FastAPI platform managing organizations, sites, labs, authoritative risk evaluation, real CVE matching, and keyless upstream connectors with intelligent TTL caching.
-- **Admin Console (`frontend/`)**: React 18 administrative console featuring responsive fleet overviews, single-machine deep inspections, staged remediation pipelines, and RFC-4180 CSV compliance reporting.
+- **Endpoint Agent (`agent/`)**: Lightweight background daemon (Windows Service / Linux systemd). Uses outbound-only communication (no open listening network ports). Performs native registry inspection, Windows Package Manager (`winget`) upgrade audits, CIM PnP hardware diagnostics, and binary Authenticode signature verification. Buffers reports in local SQLite queue during network partitions.
+- **Central Fleet Server (`server/`)**: Multi-tenant FastAPI platform managing organizations, sites, labs, authoritative risk evaluation, real CVE matching, cryptographic HMAC command signing, and keyless upstream connectors with intelligent TTL caching.
+- **Admin Console (`frontend/`)**: React 18 administrative console featuring responsive fleet overviews, single-machine deep inspections, 5-stage staged remediation pipelines (Pilot 20% / Fleet 80%), configurable real-time auto-refresh, and RFC-4180 CSV compliance reporting.
 
 ---
 
@@ -35,12 +35,13 @@
 
 | Capability | Description | Upstream / Collector Source |
 |---|---|---|
-| **Fleet Software Discovery** | Native registry traversal (`HKLM`/`HKCU`, `WOW6432Node`) on Windows and `dpkg`/`rpm` on Linux. | `agent.collectors.software` |
-| **Deterministic Risk Engine** | SemVer drift analysis: Major drift $\ge 2$ or CVSS $\ge 7.0$ = Critical, 1 major = High, minor = Medium, current = Low. | `server.services.risk_engine` |
+| **Fleet Software Discovery** | Native registry traversal (`HKLM`/`HKCU`, `WOW6432Node`) on Windows and native `winget upgrade` inspection to identify actionable upgrade candidates. | `agent.collectors.software` |
+| **Deterministic Risk Engine** | SemVer drift analysis: Major drift $\ge 2$ or CVSS $\ge 7.0$ = Critical, 1 major = High, minor = Medium, current = Low. Integrates upstream version caches and native `winget` sources. | `server.services.risk_engine` |
 | **Zero-Upload Threat Protection** | Local SHA-256 calculation and Windows Authenticode digital signature validation. Optional VirusTotal API integration. | `agent.collectors.software` |
-| **PnP Hardware Diagnostics** | Windows CIM engine (`Win32_PnPEntity`) filtering for hardware error codes (Code 28 missing, Code 10 failed start, Code 22 disabled). | `agent.collectors.drivers` |
-| **Staged Remediation** | Staged rollouts with real dry-run simulation and approval workflows. Dispatches signed commands via `winget` and `pnputil`. | `agent.commands.executor` |
-| **Air-Gapped Sync & Installer Cache** | Cryptographically signed offline intelligence bundles with SHA-256 integrity validation. | `server.api.offline_api` |
+| **PnP Hardware Diagnostics** | Windows CIM engine (`Win32_PnPEntity`) filtering for hardware error codes (Code 28 missing, Code 10 failed start, Code 22 disabled). Remote hardware re-enablement via signed commands. | `agent.collectors.drivers` |
+| **5-Stage Staged Remediation** | Staged rollouts with candidate filtering (`risk_filter=outdated`), non-mutating dry-run previews, HMAC-signed authorization, phased execution (Pilot 20% &rarr; Fleet 80%), and live subprocess log reporting. | `agent.commands.executor` |
+| **Real-Time Auto-Refresh & Observability** | Configurable polling (3s, 5s, 10s, 30s) providing instant reflection of driver state changes, heartbeat updates, and command execution progress. | `frontend/src/components/layout/TopBar.jsx` |
+| **Air-Gapped Sync & Installer Cache** | Cryptographically signed offline intelligence bundles with SHA-256 integrity validation and central LAN installer storage. | `server.api.offline_api` |
 | **Real Exposure Assessment** | Real-time SSE streaming evaluating installed software against OSV.dev and NVD 2.0 databases with single-use ticket tokens. | `server.services.cve_connectors` |
 
 ---
@@ -78,15 +79,20 @@ npm start
 
 ### 4. Agent Enrollment & Deployment (Windows Endpoint)
 ```powershell
-# Generate an enrollment token via Admin Console -> Enrollment Tokens.
-# On the target managed endpoint:
+# 1. Generate an enrollment token via Admin Console -> Enrollment Tokens.
+
+# 2. On the target managed endpoint, enroll with the central server:
 python -m agent.main enroll --server "http://<SERVER_IP>:8000" --token "<ENROLLMENT_TOKEN>"
 
-# Run immediate baseline scan:
+# 3. Run immediate baseline scan (captures system specs, software, drivers, and winget upgrades):
 python -m agent.main scan
 
-# Or start daemon background service:
+# 4. Start daemon background service:
+# Standard User (Telemetry, driver reporting, and non-elevated tasks):
 python -m agent.main run-daemon
+
+# Elevated PowerShell (Recommended for system-wide software remediation & winget upgrades):
+Start-Process powershell -Verb RunAs -ArgumentList "python -m agent.main run-daemon"
 ```
 
 ---
