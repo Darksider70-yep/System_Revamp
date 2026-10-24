@@ -36,16 +36,16 @@ flowchart LR
 | **DeviceDetailView** | Installed Applications Tab | `GET /api/v2/admin/devices/{id}` (`software`) | `device_software`, `latest_version_cache` | `agent.collectors.software` (Registry, Winget) | Shows *"No software cataloged for this endpoint."* |
 | **DeviceDetailView** | Hardware Drivers Tab | `GET /api/v2/admin/devices/{id}` (`drivers`) | `device_drivers` | `agent.collectors.drivers` (CIM Class GUIDs) | Shows *"All drivers operating normally without problem codes."* |
 | **DeviceDetailView** | Command Execution & Audit Tab | `GET /api/v2/admin/devices/{id}` (`recent_commands`) | `commands` | `agent.commands.executor` | CodeBlock shows: *"// No remediation or audit commands queued or dispatched to this workstation yet."* |
-| **SoftwareView** | Fleet Software Inventory Table | `GET /api/v2/admin/fleet/software` | `device_software` joined across fleet | Registry/Winget + upstream `endoflife.date`/PyPI | DataTable empty state: *"No Software Discovered"* |
-| **SoftwareView** | Software Detail Drawer | Drawer modal on row click | `device_software` | Upstream cache + per-device scan | Displays exact hostnames affected and version provenance source (`endoflife.date`, `pypi.org`) |
+| **SoftwareView** | Fleet Software Inventory Table | `GET /api/v2/admin/fleet/software` (supports `?risk_filter=outdated`) | `device_software` joined across fleet | Registry/Winget + upstream `winget` / `endoflife.date` / `PyPI` | DataTable empty state: *"No Software Discovered"* |
+| **SoftwareView** | Software Detail Drawer | Drawer modal on row click | `device_software` | Upstream cache + per-device scan | Displays exact hostnames affected and version provenance source (`winget`, `endoflife.date`, `pypi.org`, `local_catalog`) |
 | **DriversView** | Hardware Diagnostics Table | `GET /api/v2/admin/fleet/drivers?errors_only=true` | `device_drivers` (`error_code > 0`) | `agent.collectors.drivers` (CIM / SetupClass) | DataTable empty state: *"No Driver Hardware Errors"* |
 | **DriversView** | Batch Fix Dispatch Modal | `POST /api/v2/commands/queue` | `commands`, `audit_logs` | Server HMAC Command Signing | Dispatches genuine `scan-drivers` or `enable-device` command |
 | **ThreatsView** | Binary Reputation Table | `GET /api/v2/threats/overview` | `threat_reputations`, `device_software` | `agent.collectors.software` (SHA256, Authenticode) + VirusTotal | DataTable empty state: *"No Flagged Binary Threats"* |
 | **ThreatsView** | VirusTotal API Status Banner | `GET /api/v2/threats/overview` (`vt_api_configured`) | `config.settings.VIRUSTOTAL_API_KEY` | Environment configuration | Informs operator that automated reputation lookup is paused without fake data |
-| **RemediationView** | Candidate Software Dropdown | `GET /api/v2/admin/fleet/software` | `device_software`, `latest_version_cache` | Live fleet aggregation | If none: *"No applications cataloged in fleet"* |
+| **RemediationView** | Candidate Software Dropdown | `GET /api/v2/admin/fleet/software?risk_filter=outdated` | `device_software`, `latest_version_cache` | Live fleet aggregation (outdated packages only) | If none: *"No applications cataloged in fleet"* or *"No outdated packages available for upgrade"* |
 | **RemediationView** | Target Scope Workstations | `GET /api/v2/admin/devices` | `devices` | Live device inventory | If none: Button disabled with *"No Target Endpoints Available"* |
 | **RemediationView** | Dry-Run Execution Step | `POST /api/v2/commands/queue` (`dry_run: true`) | `commands` | Server HMAC verification + Agent dry-run executor | Real dry-run diff with command signature |
-| **RemediationView** | Progressive Rollout Execution | `POST /api/v2/commands/queue` (`dry_run: false`) | `commands` | Real agent command poll & verification scan | Real-time command status polling |
+| **RemediationView** | Progressive Rollout Execution | `POST /api/v2/commands/queue` (`dry_run: false`) | `commands` | Phased pilot (20%) & fleet (80%) rollout with HMAC signing | Real-time command status polling (3s interval) |
 | **ReportsView** | Executive Compliance Metrics | `GET /api/v2/admin/reports/compliance` | `devices`, `device_software`, `device_drivers` | Live database query | Computed from live database counts |
 | **ReportsView** | Audited Workstations Summary | `GET /api/v2/admin/reports/compliance` (`devices`) | `devices`, `device_software` | Live database query | If none: *"No enrolled endpoints available for audit report."* |
 | **ReportsView** | Genuine CSV Export Download | `GET /api/v2/admin/reports/export?report_type=...` | Live SQL dynamic streaming | Live SQL dataset | Genuine RFC-4180 CSV attachment stream |
@@ -65,7 +65,7 @@ Every external record ingested by the server attaches provenance metadata:
 1. **Software Versions (`LatestVersionCache`)**:
    - `app_name`: Canonical software identifier.
    - `latest_version`: Upstream resolved SemVer.
-   - `source`: `'endoflife.date'`, `'pypi.org'`, or `'local_catalog'`.
+   - `source`: `'winget'`, `'endoflife.date'`, `'pypi.org'`, or `'local_catalog'`.
    - `fetched_at`: UTC timestamp of resolution.
    - `is_stale`: True if cached data exceeds TTL (7 days) and upstream was unreachable.
 
