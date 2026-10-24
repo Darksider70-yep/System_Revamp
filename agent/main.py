@@ -120,6 +120,7 @@ def poll_and_execute_commands():
             # Submit result back
             result_payload = {
                 "command_id": cmd_id,
+                "device_id": agent_config.device_id or "",
                 "status": status_label,
                 "result": result_data,
                 "execution_log": log_output,
@@ -133,14 +134,15 @@ def poll_and_execute_commands():
             )
             if res_resp.status_code == 200:
                 print(f"[AGENT] [OK] Result for command '{cmd_type}' submitted to server.")
+            else:
+                print(f"[AGENT] [ERR] Failed to submit command result ({res_resp.status_code}): {res_resp.text}")
 
         if needs_rescan:
             print("[AGENT] [REMEDIATION] Triggering post-remediation verification telemetry scan...")
             scan_and_report()
 
     except Exception as e:
-        # Silent ignore on network transient errors
-        pass
+        print(f"[AGENT] [ERR] Command poller exception: {e}")
 
 
 def send_heartbeat():

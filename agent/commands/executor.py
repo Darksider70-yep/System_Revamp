@@ -110,34 +110,39 @@ def execute_upgrade_package(params: dict, dry_run: bool) -> Tuple[bool, Dict[str
     package_id = params.get("package_id") or params.get("winget_id")
     app_name = params.get("package_name") or params.get("name") or params.get("app_name")
 
-    if not package_id and app_name:
+    # If package_id already looks like a valid winget manifest ID (e.g. "Vendor.Package", no spaces), keep it as-is
+    is_valid_id = bool(package_id and "." in package_id and " " not in package_id)
+    if not is_valid_id:
         from agent.collectors.software import _resolve_winget_id
-        package_id = _resolve_winget_id(app_name)
-
-    if not package_id and app_name and platform.system() == "Windows":
-        try:
-            search_res = subprocess.run(
-                ["winget", "search", "--name", app_name, "--accept-source-agreements"],
-                capture_output=True,
-                text=True,
-                timeout=15,
-                check=False,
-            )
-            if search_res.returncode == 0 and search_res.stdout:
-                lines = [line.strip() for line in search_res.stdout.splitlines() if line.strip()]
-                dash_idx = -1
-                for idx, line in enumerate(lines):
-                    if set(line.replace(" ", "")) <= {"-"}:
-                        dash_idx = idx
-                        break
-                if dash_idx != -1 and dash_idx + 1 < len(lines):
-                    candidate = lines[dash_idx + 1]
-                    import re
-                    parts = re.split(r'\s{2,}', candidate)
-                    if len(parts) >= 2:
-                        package_id = parts[1].strip()
-        except Exception:
-            pass
+        candidate = app_name or package_id or ""
+        mapped = _resolve_winget_id(candidate)
+        if mapped:
+            package_id = mapped
+        elif package_id and platform.system() == "Windows":
+            try:
+                import re
+                clean_name = re.sub(r"\s*\b(x86|x64|arm64|\d+(\.\d+)+)\b.*", "", package_id, flags=re.IGNORECASE).strip()
+                search_query = clean_name if clean_name else package_id
+                search_res = subprocess.run(
+                    ["winget", "search", "--name", search_query, "--accept-source-agreements"],
+                    capture_output=True,
+                    text=True,
+                    timeout=15,
+                    check=False,
+                )
+                if search_res.returncode == 0 and search_res.stdout:
+                    lines = [line.strip() for line in search_res.stdout.splitlines() if line.strip()]
+                    dash_idx = -1
+                    for idx, line in enumerate(lines):
+                        if set(line.replace(" ", "")) <= {"-"}:
+                            dash_idx = idx
+                            break
+                    if dash_idx != -1 and dash_idx + 1 < len(lines):
+                        parts = re.split(r"\s{2,}", lines[dash_idx + 1])
+                        if len(parts) >= 2:
+                            package_id = parts[1].strip()
+            except Exception:
+                pass
 
     if not package_id and app_name:
         package_id = app_name
@@ -145,7 +150,7 @@ def execute_upgrade_package(params: dict, dry_run: bool) -> Tuple[bool, Dict[str
     if not package_id:
         return False, {}, "Missing required package_id parameter."
 
-    id_flag = "--id" if "." in package_id else "--name"
+    id_flag = "--id" if ("." in package_id and " " not in package_id) else "--name"
     cmd_str = f"winget upgrade {id_flag} {package_id} --exact --accept-package-agreements --accept-source-agreements --disable-interactivity"
     if dry_run:
         return True, {"action": "upgrade-package", "command": cmd_str}, f"Dry run preview: {cmd_str}"
@@ -154,24 +159,32 @@ def execute_upgrade_package(params: dict, dry_run: bool) -> Tuple[bool, Dict[str
         return False, {}, "Winget upgrades only supported on Windows endpoints."
 
     try:
+        cmd_args = [
+            "winget",
+            "upgrade",
+            id_flag,
+            package_id,
+            "--accept-package-agreements",
+            "--accept-source-agreements",
+            "--disable-interactivity",
+        ]
+        if id_flag == "--id":
+            cmd_args.append("--exact")
+
         res = subprocess.run(
-            [
-                "winget",
-                "upgrade",
-                id_flag,
-                package_id,
-                "--exact",
-                "--accept-package-agreements",
-                "--accept-source-agreements",
-                "--disable-interactivity",
-            ],
+            cmd_args,
             capture_output=True,
             text=True,
             timeout=300,
             check=False,
         )
         log = res.stdout + ("\n" + res.stderr if res.stderr else "")
-        success = (res.returncode == 0 or "Successfully installed" in res.stdout or "No applicable update found" in res.stdout)
+        success = (
+            res.returncode == 0
+            or "Successfully installed" in res.stdout
+            or "No applicable update found" in res.stdout
+            or "No newer package versions are available" in res.stdout
+        )
         return success, {"returncode": res.returncode, "package_id": package_id}, log
     except Exception as e:
         return False, {"error": str(e)}, str(e)

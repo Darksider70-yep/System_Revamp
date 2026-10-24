@@ -180,11 +180,25 @@ export const RemediationView = ({ initialApp = null }) => {
                     found.result?.execution_log ||
                     found.result?.output ||
                     found.result?.error ||
-                    (found.completed_at ? `Execution finished (${found.status})` : `Status: ${found.status}`);
+                    (isDone
+                      ? 'Remediation completed successfully.'
+                      : isFail
+                      ? found.result?.error || 'Upgrade returned error on host.'
+                      : found.status === 'dispatched'
+                      ? 'Executing unattended winget upgrade on endpoint...'
+                      : `Command status: ${found.status}`);
 
                   return {
                     ...dev,
-                    status: isDone ? 'Success' : isFail ? 'Failed' : found.status === 'approved' ? 'Dispatched' : found.status,
+                    status: isDone
+                      ? 'Success'
+                      : isFail
+                      ? 'Failed'
+                      : found.status === 'dispatched'
+                      ? 'Executing'
+                      : found.status === 'approved'
+                      ? 'Dispatched'
+                      : 'Queued',
                     log: resultLog,
                   };
                 }
@@ -483,8 +497,10 @@ export const RemediationView = ({ initialApp = null }) => {
                             ? 'success'
                             : dev.status === 'Needs Reboot'
                             ? 'warning'
-                            : dev.status === 'Aborted'
+                            : dev.status === 'Failed' || dev.status === 'Aborted'
                             ? 'failed'
+                            : dev.status === 'Executing'
+                            ? 'running'
                             : 'pending'
                         }
                         label={dev.status}

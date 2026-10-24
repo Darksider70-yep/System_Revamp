@@ -235,9 +235,9 @@ class CommandPollItem(BaseModel):
 
 class CommandResultSubmit(BaseModel):
     command_id: str
-    device_id: str
-    status: str  # completed, failed
-    result: Dict[str, Any]
+    device_id: Optional[str] = ""
+    status: str  # completed, failed, success
+    result: Optional[Dict[str, Any]] = None
     execution_log: Optional[str] = ""
 
 
