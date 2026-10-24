@@ -153,3 +153,93 @@ Every command dispatched by the server is signed using the server's private `DEV
 $$\text{Command Signature} = \text{HMAC-SHA256}(\text{DEVICE\_SIGNING\_KEY}, \text{command\_id} + \text{command\_type} + \text{params\_json})$$
 
 When the endpoint agent polls `/api/v2/agent/commands`, it recalculates the HMAC digest. If an adversary attempts to inject unauthorized commands via a Man-in-the-Middle (MitM) proxy, the agent rejects execution and reports a cryptographic tampering alert.
+
+---
+
+### 4.4 Staged Rollout Pipeline & Phased Execution
+
+Enterprise software and driver updates are executed through an automated 5-stage staged rollout pipeline designed to prevent mass outages:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Admin as System Administrator
+    participant UI as Admin Console (React)
+    participant Server as Fleet Server (:8000)
+    participant DB as fleet.db (Commands)
+    participant Pilot as Pilot Workstations (20%)
+    participant Fleet as Fleet Workstations (80%)
+
+    Note over Admin,UI: Stage 1: Candidate Discovery (winget upgrade)
+    Admin->>UI: Select Outdated Application (e.g. Git.Git 2.45.1 -> 2.47.0)
+    UI->>Admin: Preview Target Workstations & Versions
+
+    Note over Admin,UI: Stage 2: Dry-Run Simulation
+    Admin->>UI: Click "Generate Dry-Run Preview"
+    UI->>Server: POST /api/v2/commands/queue (dry_run: true)
+    Server-->>UI: Simulated command parameters, flags & affected endpoints
+
+    Note over Admin,UI: Stage 3: Policy Authorization & Cryptographic Signing
+    Admin->>UI: Authorize Upgrade Policy (SuperAdmin / OrgAdmin)
+    UI->>Server: POST /api/v2/commands/queue (dry_run: false)
+    Server->>Server: HMAC-SHA256 Sign Commands for Pilot & Fleet
+    Server->>DB: Persist queued commands with device targets
+
+    Note over Pilot,Fleet: Stage 4: Phased Execution (Pilot 20% -> Fleet 80%)
+    Pilot->>Server: GET /api/v2/agent/commands
+    Server-->>Pilot: Dispatched Command (Status: Dispatched)
+    Pilot->>Pilot: Verify HMAC Signature & Execute `winget upgrade --id ...`
+    Pilot->>Server: POST /api/v2/agent/commands/result (exit_code, log, duration)
+    Server->>DB: Update Command Status to Completed / Failed
+
+    Note over UI,Server: Stage 5: Live Diagnostics & Auto-Refresh
+    loop Every 3 seconds (or SSE)
+        UI->>Server: GET /api/v2/admin/commands/staged-status
+        Server-->>UI: Real-time progress %, device states & log snippets
+    end
+
+    alt Pilot Phase Successful
+        Fleet->>Server: Poll and execute remaining 80% fleet upgrade
+    else Pilot Phase Failed
+        Server->>Server: Halt rollout pipeline, flag diagnostic log snippet
+    end
+```
+
+#### 1. Candidate Discovery via Native `winget upgrade`
+The endpoint agent actively queries native Windows Package Manager (`winget upgrade --include-unknown`) during baseline scans. Packages with verified upstream versions newer than the locally installed version are reported in telemetry (`available_version`, `winget_id`). The server's `risk_engine` tags these as `risk_level: High` or `Critical`. The Admin Console (`/api/v2/admin/fleet/software?risk_filter=outdated`) filters out any fully up-to-date applications (`installed_version == available_version`), ensuring administrators only review actionable candidates.
+
+#### 2. Non-Mutating Dry-Run Diff Preview
+When an administrator stages an upgrade, the pipeline performs a dry-run simulation first (`POST /api/v2/commands/queue` with `dry_run: true`). The agent generates an exact diff of planned actions, including target binary arguments (`--exact --silent --accept-source-agreements --accept-package-agreements`), without invoking mutation or file writes.
+
+#### 3. Role-Based Policy Authorization & HMAC Signing
+Multi-tier gate requiring SuperAdmin or OrgAdmin authorization. Upon approval, the server signs each command using `DEVICE_SIGNING_KEY` with HMAC-SHA256 over `command_id + command_type + params_json`.
+
+#### 4. Phased Execution Deployment (Pilot 20% vs Fleet 80%)
+- **Phase 1: Pilot Canary (20% of selected targets, min 1 device)**: Dispatched first to detect early regressions, crashes, or installer incompatibilities.
+- **Phase 2: Full Fleet (Remaining 80%)**: Dispatched automatically or upon manual operator sign-off once the pilot group achieves healthy terminal statuses.
+- **Live Command Reporting**: The agent polls `/api/v2/agent/commands`, executes the command via `subprocess.run`, and posts terminal execution logs, exit codes, and durations back to `/api/v2/agent/commands/result`. The admin UI reflects live progress and individual device log snippets via automatic real-time polling (every 3 seconds).
+
+---
+
+### 4.5 Live Diagnostics & Operational Failure Modes
+
+System Revamp provides transparent diagnostic feedback directly in the Admin Console when endpoint remediation commands encounter platform or permission constraints:
+
+#### 1. Administrator Elevation Requirements (Exit Code `1` / `0x8a150006`)
+- **Root Cause**: Enterprise and system-wide applications installed in `%ProgramFiles%` or modifying system-wide registry hives (`HKLM`) require administrative rights during silent upgrades.
+- **Agent Diagnostic**: If the agent daemon is running under a standard unprivileged user session, native `winget` exits with code `1` or Windows HRESULT `0x8a150006` (`Installer requires administrator privilege`).
+- **Remediation**: Run the agent service elevated via Windows Service (`LocalSystem`) or launch the daemon from an elevated command prompt:
+  ```powershell
+  Start-Process powershell -Verb RunAs -ArgumentList "python -m agent.main run-daemon"
+  ```
+- **Console Reflection**: The Staged Remediation interface immediately flags the device as `Failed`, displays the terminal output snippet, and retains the exact exit code for operator review.
+
+#### 2. Already-Latest Detection (Exit Code `0x8a150009`)
+- **Root Cause**: If a package was updated out-of-band by the operating system, a background auto-updater, or a user, `winget` returns `No newer package versions found` (`0x8a150009`).
+- **Agent Handling**: The agent captures this output safely, avoids unneeded network transfers or package corruption, and synchronizes the newest version back to the central server during the subsequent baseline telemetry cycle.
+
+#### 3. Transparent Terminal Status Tracking
+Commands transition through explicit lifecycles:
+$$\text{Pending} \longrightarrow \text{Dispatched} \longrightarrow \begin{cases} \text{Completed} & (\text{exit\_code} = 0) \\ \text{Failed} & (\text{exit\_code} \ne 0) \end{cases}$$
+The Staged Remediation dashboard computes real-time phase completion percentages based on finished terminal states without requiring manual browser page refreshes.
+

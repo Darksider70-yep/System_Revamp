@@ -1548,6 +1548,51 @@
         ]
       }
     },
+    "/api/v2/exposure/ticket": {
+      "post": {
+        "tags": [
+          "Exposure Assessment"
+        ],
+        "summary": "Generate Exposure Ticket",
+        "operationId": "generate_exposure_ticket_api_v2_exposure_ticket_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Device Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v2/exposure/token": {
       "post": {
         "tags": [
@@ -2201,16 +2246,31 @@
             "title": "Command Id"
           },
           "device_id": {
-            "type": "string",
-            "title": "Device Id"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Id",
+            "default": ""
           },
           "status": {
             "type": "string",
             "title": "Status"
           },
           "result": {
-            "additionalProperties": true,
-            "type": "object",
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Result"
           },
           "execution_log": {
@@ -2229,9 +2289,7 @@
         "type": "object",
         "required": [
           "command_id",
-          "device_id",
-          "status",
-          "result"
+          "status"
         ],
         "title": "CommandResultSubmit"
       },
@@ -3052,6 +3110,17 @@
               }
             ],
             "title": "Winget Id"
+          },
+          "available_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available Version"
           }
         },
         "type": "object",

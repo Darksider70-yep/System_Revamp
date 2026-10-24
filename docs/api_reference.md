@@ -537,7 +537,8 @@ All agent endpoints are strictly outbound-only from managed workstations. Agents
       "binary_sha256": "8f3b927c4d5e6a107382947192837465abcde901234567890abcdef123456789",
       "signature_status": "Valid",
       "signer_name": "OpenJS Foundation",
-      "winget_id": "OpenJS.NodeJS"
+      "winget_id": "OpenJS.NodeJS",
+      "available_version": "22.23.4"
     }
   ],
   "drivers": [
@@ -851,7 +852,29 @@ Requires `Authorization: Bearer <JWT>` with appropriate role privileges (`SuperA
 ### 5.9 Fleet-Wide Software Aggregation (`/fleet/software`)
 - **`GET /api/v2/admin/fleet/software`**: Aggregates all software installed across the fleet. Groups by application name, determines the highest risk level, and identifies all affected hostnames.
 - **Query Parameters**:
-  - `risk_filter` (string, optional): `"all"`, `"Critical"`, `"High"`, `"Medium"`, `"Low"`.
+  - `risk_filter` (string, optional): `"all"`, `"outdated"` (matches `Critical`, `High`, `Medium` and excludes up-to-date `Low`), `"Critical"`, `"High"`, `"Medium"`, `"Low"`.
+
+#### Response `200 OK`
+```json
+[
+  {
+    "id": "fleet-sw-14820",
+    "name": "Git",
+    "publisher": "The Git Development Community",
+    "winget_id": "Git.Git",
+    "installed_version": "2.46.0",
+    "installed_versions": ["2.46.0"],
+    "latest_version": "2.56.0.3",
+    "risk_level": "Medium",
+    "device_count": 1,
+    "affected_devices": ["DARKZONE"],
+    "device_ids": ["eef9f161-6853-4445-93af-6e73c3d0c81c"],
+    "version_source": "winget",
+    "version_fetched_at": "2026-10-25T04:36:20Z",
+    "is_stale": false
+  }
+]
+```
 
 ---
 

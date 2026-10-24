@@ -41,4 +41,6 @@ system_revamp_remediation*.log
 .DS_Store
 Thumbs.db
 desktop.ini
+*.lnk
+.pytest_cache/
 
