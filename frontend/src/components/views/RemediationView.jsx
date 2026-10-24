@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Radio,
   ArrowRight,
+  AlertTriangle,
 } from 'lucide-react';
 import { api } from '../../api/client';
 import { useTheme } from '../../context/ThemeContext';
@@ -26,20 +27,32 @@ export const RemediationView = ({ initialApp = null }) => {
   const [dryRunResults, setDryRunResults] = useState(null);
   const [isApproved, setIsApproved] = useState(false);
   const [rolloutActive, setRolloutActive] = useState(false);
-  const [rolloutStage, setRolloutStage] = useState('idle'); // 'idle' | 'executing' | 'completed' | 'aborted'
+  const [rolloutStage, setRolloutStage] = useState('idle'); // 'idle' | 'executing' | 'completed' | 'failed' | 'aborted'
   const [rolloutProgress, setRolloutProgress] = useState(0);
   const [stagedDevices, setStagedDevices] = useState([]);
 
-  // Fetch candidate software packages and devices from real API
+  // Fetch candidate software packages and devices from real API (only packages needing update)
   const fetchRemediationCandidates = React.useCallback(() => {
     if (rolloutActive || rolloutStage === 'executing') return;
 
-    api.getFleetSoftware()
+    api.getFleetSoftware('outdated')
       .then((apps) => {
         const list = Array.isArray(apps) ? apps : [];
-        setAvailableApps(list);
-        if (list.length > 0 && !selectedApp) {
-          setSelectedApp(initialApp || list[0].name);
+        // Strictly filter out any packages that are already at or ahead of latest version
+        const candidates = list.filter((a) => {
+          const r = (a.risk_level || '').toUpperCase();
+          if (r === 'LOW') return false;
+          return a.latest_version && a.latest_version !== 'Unknown' && a.latest_version !== a.installed_version;
+        });
+
+        setAvailableApps(candidates);
+        if (candidates.length > 0) {
+          const stillExists = candidates.some((a) => a.name === selectedApp);
+          if (!stillExists) {
+            setSelectedApp(initialApp && candidates.some((a) => a.name === initialApp) ? initialApp : candidates[0].name);
+          }
+        } else {
+          setSelectedApp('');
         }
       })
       .catch(() => setAvailableApps([]));
@@ -211,7 +224,8 @@ export const RemediationView = ({ initialApp = null }) => {
 
               if (finishedCount >= total && total > 0) {
                 if (pollTimerRef.current) clearInterval(pollTimerRef.current);
-                setRolloutStage('completed');
+                const hasFailures = next.some((d) => d.status === 'Failed' || d.status === 'Aborted');
+                setRolloutStage(hasFailures ? 'failed' : 'completed');
                 setRolloutActive(false);
                 setCurrentStep(4);
               }
@@ -272,7 +286,7 @@ export const RemediationView = ({ initialApp = null }) => {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-4)' }}>
             <div>
               <label style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                Target Software Package
+                Target Software Package (Outdated Only)
               </label>
               <select
                 className="input"
@@ -283,11 +297,11 @@ export const RemediationView = ({ initialApp = null }) => {
                 {availableApps && availableApps.length > 0 ? (
                   availableApps.map((app) => (
                     <option key={app.id} value={app.name}>
-                      {app.name} — Upgrade to v{app.latest_version} ({app.risk_level})
+                      {app.name} (v{app.installed_version} → v{app.latest_version}) — {app.risk_level} Risk
                     </option>
                   ))
                 ) : (
-                  <option value="">No applications cataloged in fleet</option>
+                  <option value="">All fleet software is currently up-to-date (0 outdated packages)</option>
                 )}
               </select>
             </div>
@@ -438,7 +452,9 @@ export const RemediationView = ({ initialApp = null }) => {
               <Radio size={18} color={rolloutActive ? 'var(--status-ok-solid)' : 'var(--text-muted)'} />
               <h3 style={{ fontSize: 'var(--text-base)', fontWeight: 600 }}>
                 {rolloutStage === 'completed'
-                  ? '5. Fleet Remediation Completed'
+                  ? '5. Fleet Remediation Completed Successfully'
+                  : rolloutStage === 'failed'
+                  ? '5. Fleet Remediation Finished with Failures'
                   : '4. Staged Rollout in Progress'}
               </h3>
             </div>
@@ -458,21 +474,102 @@ export const RemediationView = ({ initialApp = null }) => {
 
           {/* Progress Bar */}
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '4px' }}>
-              <span>Phase: <strong>{rolloutStage.toUpperCase()}</strong></span>
-              <span className="tabular-nums font-mono">{rolloutProgress}% complete</span>
-            </div>
+            {(() => {
+              const successCount = stagedDevices.filter((d) => d.status === 'Success').length;
+              const failCount = stagedDevices.filter((d) => d.status === 'Failed' || d.status === 'Aborted').length;
+              return (
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '6px' }}>
+                  <span>
+                    Phase: <strong style={{
+                      color: rolloutStage === 'failed' || rolloutStage === 'aborted'
+                        ? 'var(--status-critical-text)'
+                        : rolloutStage === 'completed'
+                        ? 'var(--status-ok-text)'
+                        : 'inherit'
+                    }}>{rolloutStage.toUpperCase()}</strong>
+                    {rolloutStage === 'failed' && (
+                      <span style={{ color: 'var(--status-critical-text)', marginLeft: '8px', fontWeight: 600 }}>
+                        ({failCount} failed, {successCount} succeeded)
+                      </span>
+                    )}
+                    {rolloutStage === 'completed' && (
+                      <span style={{ color: 'var(--status-ok-text)', marginLeft: '8px', fontWeight: 600 }}>
+                        ({successCount} of {stagedDevices.length} hosts updated successfully)
+                      </span>
+                    )}
+                    {rolloutStage === 'executing' && (
+                      <span style={{ color: 'var(--text-secondary)', marginLeft: '8px' }}>
+                        ({successCount + failCount} of {stagedDevices.length} hosts processed)
+                      </span>
+                    )}
+                  </span>
+                  <span className="tabular-nums font-mono">
+                    {rolloutStage === 'failed'
+                      ? `${failCount} of ${stagedDevices.length} Failed`
+                      : rolloutStage === 'completed'
+                      ? '100% Succeeded'
+                      : `${rolloutProgress}% complete`}
+                  </span>
+                </div>
+              );
+            })()}
             <div style={{ height: '8px', borderRadius: 'var(--radius-xs)', backgroundColor: 'var(--bg-code)', overflow: 'hidden' }}>
               <div
                 style={{
                   height: '100%',
                   width: `${rolloutProgress}%`,
-                  backgroundColor: rolloutStage === 'aborted' ? 'var(--status-critical-solid)' : 'var(--accent-primary)',
+                  backgroundColor:
+                    rolloutStage === 'aborted' || rolloutStage === 'failed'
+                      ? 'var(--status-critical-solid)'
+                      : 'var(--accent-primary)',
                   transition: 'width 300ms ease-out',
                 }}
               />
             </div>
           </div>
+
+          {/* Informational Callouts on Terminal States */}
+          {rolloutStage === 'failed' && (
+            <div
+              style={{
+                padding: '12px 16px',
+                backgroundColor: 'var(--status-critical-bg)',
+                border: '1px solid var(--status-critical-border)',
+                borderRadius: 'var(--radius-md)',
+                color: 'var(--status-critical-text)',
+                fontSize: '12px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+              }}
+            >
+              <AlertTriangle size={16} style={{ flexShrink: 0 }} />
+              <div>
+                <strong>Remediation encountered errors on one or more endpoints.</strong> Review the execution log snippet column below for host-level details (e.g., installer elevation requirements or network locks).
+              </div>
+            </div>
+          )}
+
+          {rolloutStage === 'completed' && (
+            <div
+              style={{
+                padding: '12px 16px',
+                backgroundColor: 'var(--status-ok-bg)',
+                border: '1px solid var(--status-ok-border)',
+                borderRadius: 'var(--radius-md)',
+                color: 'var(--status-ok-text)',
+                fontSize: '12px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+              }}
+            >
+              <CheckCircle2 size={16} style={{ flexShrink: 0 }} />
+              <div>
+                <strong>All target endpoints successfully updated.</strong> Telemetry has been re-scanned and synchronized with the fleet catalog.
+              </div>
+            </div>
+          )}
 
           {/* Staged Device Table */}
           <div className="data-table-container">
@@ -516,7 +613,7 @@ export const RemediationView = ({ initialApp = null }) => {
             </table>
           </div>
 
-          {rolloutStage === 'completed' && (
+          {(rolloutStage === 'completed' || rolloutStage === 'failed' || rolloutStage === 'aborted') && (
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '8px' }}>
               <button
                 type="button"
@@ -525,6 +622,7 @@ export const RemediationView = ({ initialApp = null }) => {
                   setCurrentStep(0);
                   setRolloutProgress(0);
                   setDryRunResults(null);
+                  setRolloutStage('idle');
                 }}
               >
                 <RotateCcw size={14} />

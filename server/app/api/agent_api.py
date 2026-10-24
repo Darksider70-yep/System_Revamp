@@ -181,7 +181,10 @@ def ingest_telemetry(
 
     # Ingest and classify software
     for sw in report.software:
-        latest_ver, risk_level, ver_source, ver_fetched_at, is_stale = evaluate_software_risk(sw.name, sw.version, db)
+        avail_ver = getattr(sw, "available_version", None)
+        latest_ver, risk_level, ver_source, ver_fetched_at, is_stale = evaluate_software_risk(
+            sw.name, sw.version, db, available_version=avail_ver
+        )
         if risk_level == "Critical":
             critical_risks_count += 1
 

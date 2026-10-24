@@ -29,9 +29,65 @@ def _resolve_winget_id(app_name: str) -> Optional[str]:
     return None
 
 
+def get_winget_upgrade_candidates() -> Dict[str, Dict[str, str]]:
+    """
+    Parses live winget upgrade table to find real available upgrades, exact package IDs,
+    and target versions on Windows endpoints.
+    """
+    upgrades: Dict[str, Dict[str, str]] = {}
+    try:
+        res = subprocess.run(
+            ["winget", "upgrade", "--accept-source-agreements"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+        if res.returncode == 0 or "upgrades available" in res.stdout:
+            lines = res.stdout.splitlines()
+            header_idx = -1
+            for i, line in enumerate(lines):
+                if line.startswith("---") and i > 0:
+                    header_idx = i - 1
+                    break
+
+            if header_idx >= 0:
+                h = lines[header_idx]
+                try:
+                    i_id = h.index("Id")
+                    i_ver = h.index("Version")
+                    i_av = h.index("Available")
+                    i_src = h.index("Source")
+                except ValueError:
+                    i_id, i_ver, i_av, i_src = 61, 100, 115, 130
+
+                for line in lines[header_idx + 2:]:
+                    if not line.strip() or "upgrades available" in line or "package(s) have" in line:
+                        continue
+                    if len(line) >= i_src:
+                        name = line[:i_id].strip()
+                        pkg_id = line[i_id:i_ver].strip()
+                        cur_v = line[i_ver:i_av].strip()
+                        avail_v = line[i_av:i_src].strip()
+
+                        if pkg_id and avail_v:
+                            entry = {
+                                "name": name,
+                                "winget_id": pkg_id,
+                                "current_version": cur_v,
+                                "available_version": avail_v,
+                            }
+                            upgrades[name.lower()] = entry
+                            upgrades[pkg_id.lower()] = entry
+    except Exception:
+        pass
+    return upgrades
+
+
 def scan_windows_registry() -> List[Dict[str, Any]]:
     import winreg
     apps = {}
+    winget_upgrades = get_winget_upgrade_candidates()
 
     hives = [
         (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", winreg.KEY_READ | winreg.KEY_WOW64_64KEY),
@@ -58,19 +114,41 @@ def scan_windows_registry() -> List[Dict[str, Any]]:
                             if not name or _get_val("SystemComponent") == "1" or name.startswith("KB"):
                                 continue
 
+                            name_lower = name.lower()
+                            # Filter out non-application sub-components, documentation, and samples
+                            if any(name_lower.endswith(sfx) for sfx in [" documents", " examples and samples", " documentation", " help"]):
+                                continue
+
                             version = _get_val("DisplayVersion") or "Unknown"
                             publisher = _get_val("Publisher")
                             install_location = _get_val("InstallLocation")
                             display_icon = _get_val("DisplayIcon")
 
-                            key_id = name.lower()
-                            if key_id not in apps or (apps[key_id]["version"] == "Unknown" and version != "Unknown"):
-                                apps[key_id] = {
+                            # Match against live winget upgrade candidates
+                            upgrade_info = None
+                            if name_lower in winget_upgrades:
+                                upgrade_info = winget_upgrades[name_lower]
+                            else:
+                                mapped_id = _resolve_winget_id(name)
+                                if mapped_id and mapped_id.lower() in winget_upgrades:
+                                    upgrade_info = winget_upgrades[mapped_id.lower()]
+                                else:
+                                    for k, v in winget_upgrades.items():
+                                        if len(k) > 3 and (k == name_lower or k in name_lower or name_lower in k):
+                                            upgrade_info = v
+                                            break
+
+                            wid = upgrade_info["winget_id"] if upgrade_info else _resolve_winget_id(name)
+                            avail_v = upgrade_info["available_version"] if upgrade_info else None
+
+                            if name_lower not in apps or (apps[name_lower]["version"] == "Unknown" and version != "Unknown"):
+                                apps[name_lower] = {
                                     "name": name,
                                     "version": version,
                                     "publisher": publisher,
                                     "install_path": install_location or display_icon,
-                                    "winget_id": _resolve_winget_id(name),
+                                    "winget_id": wid,
+                                    "available_version": avail_v,
                                 }
                     except OSError:
                         continue

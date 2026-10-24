@@ -470,7 +470,10 @@ def get_fleet_software(
         query = query.filter(Site.org_id == user.org_id)
 
     if risk_filter and risk_filter.lower() != "all":
-        query = query.filter(DeviceSoftware.risk_level.ilike(risk_filter))
+        if risk_filter.lower() == "outdated":
+            query = query.filter(DeviceSoftware.risk_level.in_(["Critical", "High", "Medium"]))
+        else:
+            query = query.filter(DeviceSoftware.risk_level.ilike(risk_filter))
 
     records = query.all()
 

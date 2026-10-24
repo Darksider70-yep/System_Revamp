@@ -14,7 +14,7 @@ _SEED_LATEST_VERSIONS = {
     "git": "2.47.0",
     "visual studio code": "1.95.0",
     "vlc media player": "3.0.21",
-    "7-zip": "24.08",
+    "7-zip": "26.05",
     "zoom": "6.2.6",
     "docker desktop": "4.35.0",
     "postman": "11.18.0",
@@ -76,6 +76,7 @@ def evaluate_software_risk(
     app_name: str,
     current_version: str,
     db: Optional[Session] = None,
+    available_version: Optional[str] = None,
 ) -> Tuple[str, str, str, Optional[datetime.datetime], bool]:
     """
     Resolves the latest version for an application and evaluates its risk level with provenance.
@@ -88,8 +89,15 @@ def evaluate_software_risk(
     is_stale = False
     now = datetime.datetime.now(datetime.timezone.utc)
 
-    # 1. Primary: query version connectors and DB cache
-    if db:
+    # 1. Primary: If live host winget telemetry identified a real available upgrade
+    if available_version and str(available_version).strip().lower() not in ("unknown", "none", ""):
+        latest_ver = str(available_version).strip()
+        source = "winget"
+        fetched_at = now
+        is_stale = False
+
+    # 2. Secondary: query version connectors and DB cache
+    elif db:
         try:
             from server.app.services.version_connectors import resolve_latest_version
             latest_ver, source, fetched_at, is_stale = resolve_latest_version(app_name, db)
@@ -106,7 +114,15 @@ def evaluate_software_risk(
                 is_stale = True
                 break
 
-    # 3. If still unknown, treat current installed version as baseline
+    # 3. If installed version is already greater than or equal to latest_ver, don't report outdated version
+    cur = safe_parse_version(current_version)
+    lat = safe_parse_version(latest_ver)
+    if cur and lat and cur >= lat:
+        latest_ver = current_version
+        source = "installed_current"
+        is_stale = False
+
+    # 4. If still unknown, treat current installed version as baseline
     if latest_ver == "Unknown":
         latest_ver = current_version
         source = "installed_baseline"

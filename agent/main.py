@@ -50,6 +50,8 @@ def run_full_scan() -> Dict[str, Any]:
             "binary_sha256": audit["binary_sha256"],
             "signature_status": audit["signature_status"],
             "signer_name": audit["signer_name"],
+            "winget_id": sw.get("winget_id"),
+            "available_version": sw.get("available_version"),
         })
 
     # 3. Drivers collection

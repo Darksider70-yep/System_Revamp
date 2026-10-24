@@ -164,6 +164,7 @@ def execute_upgrade_package(params: dict, dry_run: bool) -> Tuple[bool, Dict[str
             "upgrade",
             id_flag,
             package_id,
+            "--silent",
             "--accept-package-agreements",
             "--accept-source-agreements",
             "--disable-interactivity",
@@ -179,13 +180,24 @@ def execute_upgrade_package(params: dict, dry_run: bool) -> Tuple[bool, Dict[str
             check=False,
         )
         log = res.stdout + ("\n" + res.stderr if res.stderr else "")
-        success = (
-            res.returncode == 0
-            or "Successfully installed" in res.stdout
-            or "No applicable update found" in res.stdout
-            or "No newer package versions are available" in res.stdout
+        is_already_latest = (
+            "No applicable update found" in log
+            or "No available upgrade found" in log
+            or "No newer package versions are available" in log
         )
-        return success, {"returncode": res.returncode, "package_id": package_id}, log
+        is_success = res.returncode == 0 or "Successfully installed" in res.stdout
+        is_elevation_error = "0x8a150006" in log or "ShellExecute installer failed: 1" in log or ("exit code: 1" in log.lower() and not is_success and not is_already_latest)
+
+        if is_success:
+            return True, {"returncode": 0, "package_id": package_id}, log
+
+        if is_already_latest:
+            return True, {"returncode": 0, "package_id": package_id, "status": "already_up_to_date"}, f"Package '{package_id}' is already at the latest available version. No update required."
+
+        if is_elevation_error:
+            return False, {"returncode": res.returncode, "package_id": package_id, "reason": "elevation_required"}, "Installer failed with exit code 1. Administrator elevation required to install system-wide software."
+
+        return False, {"returncode": res.returncode, "package_id": package_id}, log.strip() if log.strip() else f"Winget upgrade exited with return code {res.returncode}"
     except Exception as e:
         return False, {"error": str(e)}, str(e)
 

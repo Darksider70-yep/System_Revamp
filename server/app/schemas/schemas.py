@@ -169,6 +169,7 @@ class SoftwareReportItem(BaseModel):
     signature_status: Optional[str] = "Unsigned"  # Valid, Unsigned, HashMismatch, NotTrusted
     signer_name: Optional[str] = ""
     winget_id: Optional[str] = None
+    available_version: Optional[str] = None
 
 
 class DriverReportItem(BaseModel):

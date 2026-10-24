@@ -13,10 +13,8 @@ ENDOFLIFE_PRODUCT_MAP: Dict[str, str] = {
     "python 3": "python",
     "node.js": "nodejs",
     "nodejs": "nodejs",
-    "node": "nodejs",
     "git": "git",
     "docker": "docker-engine",
-    "docker desktop": "docker-engine",
     "go": "go",
     "golang": "go",
     "postgresql": "postgresql",
@@ -85,19 +83,21 @@ def fetch_live_latest_version(app_name: str) -> Optional[Tuple[str, str]]:
 
     # 1. Check endoflife.date mapping
     matched_product = None
-    for k, v in ENDOFLIFE_PRODUCT_MAP.items():
-        if k == norm or norm.startswith(k + " ") or f" {k} " in f" {norm} ":
-            matched_product = v
-            break
+    is_sub_component = any(token in norm for token in ["document", "sample", "example", "installer", "launcher", "shell", "router", "manager", "workbench"])
+    if not is_sub_component:
+        for k, v in ENDOFLIFE_PRODUCT_MAP.items():
+            if norm == k or norm == f"{k}.exe" or norm.startswith(f"{k} ") or norm.startswith(f"{k}-"):
+                matched_product = v
+                break
 
     if matched_product:
         ver = _fetch_from_endoflife(matched_product)
         if ver:
             return ver, "endoflife.date"
 
-    # 2. Check PyPI if looks like a python tool or library
-    if any(token in norm for token in ["python", "pip", "py", "pytest", "fastapi", "requests", "django", "flask"]):
-        pypi_candidate = norm.replace("python-", "").replace("python ", "").strip()
+    # 2. Check PyPI only for explicit python libraries or tools
+    if norm.startswith("python-") or norm.startswith("py-") or norm in ["pip", "pytest", "fastapi", "requests", "django", "flask"]:
+        pypi_candidate = norm.replace("python-", "").replace("py-", "").strip()
         ver = _fetch_from_pypi(pypi_candidate)
         if ver:
             return ver, "pypi.org"
