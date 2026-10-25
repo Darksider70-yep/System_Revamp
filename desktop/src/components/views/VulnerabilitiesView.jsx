@@ -145,13 +145,14 @@ export function VulnerabilitiesView({ software = [], onUpgradeSoftware }) {
             return (
               <div
                 key={idx}
-                className="minimal-card"
+                className="tech-panel-interactive circuit-cut"
                 style={{
                   padding: '14px 18px',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   gap: '16px',
+                  borderLeft: `3px solid ${isOutdated ? 'var(--color-amber)' : 'var(--color-emerald)'}`,
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flex: 1, minWidth: 0 }}>
