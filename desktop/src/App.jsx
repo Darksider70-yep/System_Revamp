@@ -335,6 +335,16 @@ export function App() {
             <ThreatsView software={software.length > 0 ? software : scanReport?.software || []} />
           )}
 
+          {activeMode === 'endpoint' && currentTab === 'remediation' && (
+            <RemediationView
+              targetSoftware={remediationTarget}
+              onClearTarget={() => setRemediationTarget(null)}
+              localSoftware={software.length > 0 ? software : scanReport?.software || []}
+              onUpgradeSoftware={handleUpgradeSoftware}
+              onNavigate={setCurrentTab}
+            />
+          )}
+
           {/* Fleet Views (Authenticated Gate) */}
           {activeMode === 'fleet' && currentUser && (
             <>
@@ -360,7 +370,13 @@ export function App() {
               )}
 
               {currentTab === 'fleet-remediation' && (
-                <RemediationView targetSoftware={remediationTarget} />
+                <RemediationView
+                  targetSoftware={remediationTarget}
+                  onClearTarget={() => setRemediationTarget(null)}
+                  localSoftware={software.length > 0 ? software : scanReport?.software || []}
+                  onUpgradeSoftware={handleUpgradeSoftware}
+                  onNavigate={setCurrentTab}
+                />
               )}
 
               {currentTab === 'fleet-reports' && (

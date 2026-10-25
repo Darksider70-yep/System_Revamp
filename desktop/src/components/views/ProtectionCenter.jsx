@@ -5,6 +5,7 @@ import {
   Package,
   FileCheck2,
   RotateCw,
+  ArrowRight,
 } from 'lucide-react';
 import { heroShield, threatDetected } from '../../assets/illustrations';
 

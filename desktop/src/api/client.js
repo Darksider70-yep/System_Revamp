@@ -266,6 +266,38 @@ class DesktopApiClient {
     }
     return '';
   }
+
+  // Real Fleet Command Queue & Phased Remediation
+  async queueCommand(targetType, targetId, commandType, params = {}, dryRun = false) {
+    return await this.request('/api/v2/commands/queue', {
+      method: 'POST',
+      body: JSON.stringify({
+        target_type: targetType,
+        target_id: targetId,
+        command_type: commandType,
+        params,
+        dry_run: dryRun,
+      }),
+    });
+  }
+
+  async getCommands(statusFilter = null, limit = 50) {
+    const q = statusFilter ? `?status_filter=${statusFilter}&limit=${limit}` : `?limit=${limit}`;
+    const live = await this.request(`/api/v2/commands${q}`);
+    return Array.isArray(live) ? live : [];
+  }
+
+  async approveCommand(commandId, approved = true) {
+    return await this.request('/api/v2/commands/approve', {
+      method: 'POST',
+      body: JSON.stringify({ command_id: commandId, approved }),
+    });
+  }
+
+  async getAuditLogs(limit = 50) {
+    const live = await this.request(`/api/v2/admin/audit-logs?limit=${limit}`);
+    return Array.isArray(live) ? live : [];
+  }
 }
 
 export const desktopApi = new DesktopApiClient();
