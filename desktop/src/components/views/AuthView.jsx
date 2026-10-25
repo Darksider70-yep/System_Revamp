@@ -150,7 +150,7 @@ export function AuthView({ onAuthSuccess, onBackToEndpoint }) {
         height: '100%',
         width: '100%',
         padding: '24px',
-        background: 'var(--bg-canvas)',
+        background: 'transparent',
         color: 'var(--text-primary)',
         overflowY: 'auto',
       }}
@@ -179,7 +179,7 @@ export function AuthView({ onAuthSuccess, onBackToEndpoint }) {
 
       {/* Main Auth Container */}
       <div
-        className="minimal-card"
+        className="tech-panel circuit-cut"
         style={{
           width: '100%',
           maxWidth: '420px',
@@ -199,7 +199,7 @@ export function AuthView({ onAuthSuccess, onBackToEndpoint }) {
               width: '84px',
               height: 'auto',
               marginBottom: '10px',
-              filter: 'drop-shadow(0 4px 14px rgba(6, 182, 212, 0.25))',
+              filter: 'drop-shadow(0 4px 16px rgba(0, 229, 255, 0.45))',
             }}
           />
 

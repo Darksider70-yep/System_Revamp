@@ -123,6 +123,16 @@ body {
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
+[data-theme="dark"] body {
+  background-color: #040812;
+  background-image: 
+    radial-gradient(circle at 12% 14%, rgba(0, 229, 255, 0.06) 0%, transparent 45%),
+    radial-gradient(circle at 88% 86%, rgba(16, 185, 129, 0.04) 0%, transparent 45%),
+    radial-gradient(rgba(14, 165, 233, 0.08) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 20px 20px;
+  background-attachment: fixed;
+}
+
 /* Scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
@@ -156,6 +166,43 @@ body {
 .cyber-grid-dense {
   background-image: radial-gradient(rgba(14, 165, 233, 0.15) 1px, transparent 1px);
   background-size: 12px 12px;
+}
+
+/* Cyber Canvas Background for Main Viewport */
+.cyber-canvas-bg {
+  background-color: #040812;
+  background-image: 
+    radial-gradient(circle at 10% 12%, rgba(16, 185, 129, 0.08) 0%, transparent 35%),
+    radial-gradient(circle at 90% 18%, rgba(0, 229, 255, 0.06) 0%, transparent 40%),
+    radial-gradient(rgba(14, 165, 233, 0.08) 1px, transparent 1px),
+    linear-gradient(180deg, #040812 0%, #060b17 100%);
+  background-size: 100% 100%, 100% 100%, 20px 20px, 100% 100%;
+}
+
+/* Cyber Sidepanel Background */
+.cyber-sidebar-bg {
+  background: linear-gradient(180deg, #060b17 0%, #070e1c 55%, #050a16 100%);
+  border-right: 1px solid rgba(56, 189, 248, 0.16);
+  position: relative;
+  overflow: hidden;
+}
+
+/* Diagonal Laser Hairline Panel from Mockup */
+.cyber-laser-panel {
+  position: relative;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.cyber-laser-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: 
+    linear-gradient(135deg, transparent 40%, rgba(0, 229, 255, 0.14) 40%, rgba(0, 229, 255, 0.14) 41%, transparent 41%),
+    linear-gradient(135deg, transparent 65%, rgba(2, 132, 199, 0.16) 65%, rgba(2, 132, 199, 0.16) 66%, transparent 66%);
+  pointer-events: none;
 }
 
 /* Solid Tech Panels (Zero Glassmorphism) */

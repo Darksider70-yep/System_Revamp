@@ -52,21 +52,50 @@ export function Sidebar({
 
   return (
     <aside
-      className="circuit-cut"
+      className="cyber-sidebar-bg"
       style={{
         width: '240px',
-        background: 'var(--bg-sidebar)',
-        borderRight: '1px solid var(--border-subtle)',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
         padding: '16px 12px',
         flexShrink: 0,
         position: 'relative',
+        zIndex: 10,
       }}
     >
+      {/* Cyber Circuit Trace Vector from Mockup (Bottom Right Corner) */}
+      <svg
+        style={{
+          position: 'absolute',
+          bottom: 0,
+          right: 0,
+          width: '74px',
+          height: '100px',
+          pointerEvents: 'none',
+          opacity: 0.9,
+          zIndex: 1,
+        }}
+        viewBox="0 0 74 100"
+        fill="none"
+      >
+        <path
+          d="M74 30 L48 56 L48 100"
+          stroke="#00e5ff"
+          strokeWidth="1.5"
+          strokeOpacity="0.5"
+        />
+        <path
+          d="M74 42 L56 60 L56 100"
+          stroke="rgba(56, 189, 248, 0.28)"
+          strokeWidth="1"
+        />
+        <circle cx="74" cy="30" r="2.5" fill="#00e5ff" style={{ filter: 'drop-shadow(0 0 5px #00e5ff)' }} />
+        <circle cx="48" cy="100" r="2" fill="#00e5ff" />
+      </svg>
+
       {/* Top Nav Items */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', position: 'relative', zIndex: 2 }}>
         {/* Brand Lockup from Mockup */}
         <div
           style={{
@@ -74,25 +103,25 @@ export function Sidebar({
             alignItems: 'center',
             gap: '10px',
             padding: '4px 8px 14px 8px',
-            borderBottom: '1px solid rgba(56, 189, 248, 0.1)',
+            borderBottom: '1px solid rgba(56, 189, 248, 0.12)',
             marginBottom: '8px',
           }}
         >
           <div
             style={{
-              width: '30px',
-              height: '30px',
+              width: '32px',
+              height: '32px',
               borderRadius: 'var(--radius-xs)',
-              background: 'linear-gradient(135deg, rgba(0, 229, 255, 0.22), rgba(2, 132, 199, 0.22))',
-              border: '1px solid rgba(0, 229, 255, 0.45)',
+              background: 'linear-gradient(135deg, rgba(0, 229, 255, 0.24), rgba(2, 132, 199, 0.24))',
+              border: '1px solid rgba(0, 229, 255, 0.5)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 0 10px rgba(0, 229, 255, 0.25)',
+              boxShadow: '0 0 12px rgba(0, 229, 255, 0.3)',
               flexShrink: 0,
             }}
           >
-            <ShieldCheck size={17} color="#00e5ff" />
+            <ShieldCheck size={18} color="#00e5ff" />
           </div>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '0.02em' }}>
@@ -130,14 +159,16 @@ export function Sidebar({
               }}
               onMouseEnter={(e) => {
                 if (!isActive) {
-                  e.currentTarget.style.background = 'var(--bg-card-hover)';
+                  e.currentTarget.style.background = 'rgba(14, 165, 233, 0.08)';
                   e.currentTarget.style.color = 'var(--text-primary)';
+                  e.currentTarget.style.borderColor = 'rgba(56, 189, 248, 0.15)';
                 }
               }}
               onMouseLeave={(e) => {
                 if (!isActive) {
                   e.currentTarget.style.background = 'transparent';
                   e.currentTarget.style.color = 'var(--text-muted)';
+                  e.currentTarget.style.borderColor = 'transparent';
                 }
               }}
             >
@@ -173,12 +204,12 @@ export function Sidebar({
       </div>
 
       {/* Bottom Section: Fleet Identity or Endpoint Telemetry */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', position: 'relative', zIndex: 2 }}>
         {activeMode === 'fleet' ? (
           <>
             {currentUser ? (
               <div
-                className="minimal-card"
+                className="tech-panel"
                 style={{
                   padding: '12px',
                   display: 'flex',
@@ -193,8 +224,9 @@ export function Sidebar({
                         width: '28px',
                         height: '28px',
                         borderRadius: 'var(--radius-xs)',
-                        background: 'var(--color-primary)',
-                        color: '#ffffff',
+                        background: 'linear-gradient(135deg, rgba(0, 229, 255, 0.3), rgba(2, 132, 199, 0.3))',
+                        border: '1px solid rgba(0, 229, 255, 0.5)',
+                        color: '#00e5ff',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -285,8 +317,8 @@ export function Sidebar({
                     style={{
                       padding: '1px 6px',
                       borderRadius: 'var(--radius-xs)',
-                      background: 'var(--bg-subtle)',
-                      border: '1px solid var(--border-subtle)',
+                      background: 'rgba(0, 229, 255, 0.1)',
+                      border: '1px solid rgba(0, 229, 255, 0.3)',
                       color: 'var(--color-primary)',
                       fontWeight: 600,
                     }}
@@ -297,7 +329,7 @@ export function Sidebar({
               </div>
             ) : (
               <div
-                className="minimal-card"
+                className="tech-panel"
                 style={{
                   padding: '12px',
                   display: 'flex',
@@ -321,7 +353,7 @@ export function Sidebar({
           <>
             {/* Real-time Guard Toggle Card */}
             <div
-              className="minimal-card"
+              className="tech-panel"
               style={{ padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '8px' }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -333,7 +365,7 @@ export function Sidebar({
                       width: '28px',
                       height: 'auto',
                       filter: realtimeProtected
-                        ? 'drop-shadow(0 2px 8px rgba(6, 182, 212, 0.4))'
+                        ? 'drop-shadow(0 2px 8px rgba(0, 229, 255, 0.5))'
                         : 'grayscale(1) opacity(0.5)',
                     }}
                   />
@@ -353,18 +385,19 @@ export function Sidebar({
                   </div>
                 </div>
 
-                {/* Minimal Switch */}
+                {/* Cyber Switch */}
                 <div
                   onClick={() => onToggleRealtime(!realtimeProtected)}
                   style={{
                     width: '32px',
                     height: '18px',
                     borderRadius: '10px',
-                    background: realtimeProtected ? 'var(--color-emerald)' : 'var(--border-default)',
+                    background: realtimeProtected ? 'var(--color-emerald)' : 'rgba(56, 189, 248, 0.2)',
                     display: 'flex',
                     alignItems: 'center',
                     padding: '2px',
                     cursor: 'pointer',
+                    boxShadow: realtimeProtected ? '0 0 8px rgba(16, 185, 129, 0.4)' : 'none',
                     transition: 'background 0.15s ease',
                   }}
                 >
@@ -388,19 +421,20 @@ export function Sidebar({
             {/* Live RAM Bar */}
             {metrics && (
               <div
-                className="minimal-card"
+                className="tech-panel"
                 style={{ padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '6px' }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--text-dim)' }}>
                   <span>RAM Load</span>
                   <span className="font-mono" style={{ color: 'var(--text-primary)' }}>{metrics.memoryPercent || 0}%</span>
                 </div>
-                <div style={{ width: '100%', height: '4px', background: 'var(--bg-subtle)', borderRadius: '2px', overflow: 'hidden' }}>
+                <div style={{ width: '100%', height: '4px', background: 'rgba(56, 189, 248, 0.1)', borderRadius: '2px', overflow: 'hidden' }}>
                   <div
                     style={{
                       width: `${metrics.memoryPercent || 0}%`,
                       height: '100%',
                       background: 'var(--color-primary)',
+                      boxShadow: '0 0 6px rgba(0, 229, 255, 0.6)',
                       borderRadius: '2px',
                     }}
                   />

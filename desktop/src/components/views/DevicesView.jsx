@@ -76,15 +76,28 @@ export function DevicesView() {
         color: 'var(--text-primary)',
       }}
     >
-      {/* Top Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      {/* Cyber Hero Panel */}
+      <div
+        className="tech-panel cyber-grid"
+        style={{
+          padding: '24px 28px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '20px',
+        }}
+      >
         <div>
-          <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
-            Fleet Telemetry Directory
+          <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '4px' }}>
+            SYSTEM REVAMP // WORKSTATION DIRECTORY
           </div>
-          <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)' }}>
+          <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '6px' }}>
             Workstations & Lab Endpoints
           </h1>
+          <div style={{ width: '38px', height: '2px', background: '#00e5ff', borderRadius: '2px', marginBottom: '8px', boxShadow: '0 0 6px #00e5ff' }} />
+          <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+            Real-time fleet node registry streaming continuous hardware CIM PnP status, OS patch levels, and risk postures.
+          </p>
         </div>
 
         <button
@@ -94,13 +107,13 @@ export function DevicesView() {
             display: 'flex',
             alignItems: 'center',
             gap: '6px',
-            padding: '7px 14px',
-            borderRadius: 'var(--radius-sm)',
-            background: 'var(--bg-card)',
-            border: '1px solid var(--border-default)',
+            padding: '8px 16px',
+            borderRadius: 'var(--radius-xs)',
+            background: 'rgba(7, 14, 28, 0.7)',
+            border: '1px solid rgba(56, 189, 248, 0.3)',
             color: 'var(--text-primary)',
             fontSize: '12px',
-            fontWeight: 500,
+            fontWeight: 600,
             cursor: loading ? 'not-allowed' : 'pointer',
             boxShadow: 'var(--shadow-sm)',
           }}
@@ -200,7 +213,7 @@ export function DevicesView() {
       {devices.length === 0 ? (
         /* Launch-Ready Empty Onboarding State */
         <div
-          className="minimal-card"
+          className="tech-panel circuit-cut"
           style={{
             padding: '48px 32px',
             display: 'flex',
@@ -303,12 +316,12 @@ export function DevicesView() {
           </div>
         </div>
       ) : filtered.length === 0 ? (
-        <div className="minimal-card" style={{ padding: '36px', textAlign: 'center', color: 'var(--text-muted)' }}>
+        <div className="tech-panel" style={{ padding: '36px', textAlign: 'center', color: 'var(--text-muted)' }}>
           No enrolled workstations matched your query.
         </div>
       ) : (
         /* Workstation Table / Matrix */
-        <div className="minimal-card" style={{ overflow: 'hidden' }}>
+        <div className="tech-panel" style={{ overflow: 'hidden' }}>
           {/* Table Header Row */}
           <div
             style={{

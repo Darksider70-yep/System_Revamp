@@ -50,25 +50,38 @@ export function OverviewView({ onNavigate }) {
         color: 'var(--text-primary)',
       }}
     >
-      {/* Clean Minimal Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '20px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+      {/* Cyber Hero Panel */}
+      <div
+        className="tech-panel cyber-grid"
+        style={{
+          padding: '24px 28px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '20px',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
           <img
             src={fleetOperations}
             alt="Fleet Operations Controller"
             style={{
-              width: '64px',
+              width: '68px',
               height: 'auto',
-              filter: 'drop-shadow(0 4px 14px rgba(6, 182, 212, 0.35))',
+              filter: 'drop-shadow(0 4px 16px rgba(0, 229, 255, 0.45))',
             }}
           />
           <div>
-            <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
-              Fleet Operations
+            <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '4px' }}>
+              SYSTEM REVAMP // FLEET COMMAND
             </div>
-            <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)' }}>
-              Workstations & Health Overview
+            <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '6px' }}>
+              Workstations & Enterprise Health
             </h1>
+            <div style={{ width: '38px', height: '2px', background: '#00e5ff', borderRadius: '2px', marginBottom: '8px', boxShadow: '0 0 6px #00e5ff' }} />
+            <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+              Real-time multi-workstation telemetry monitoring CIM PnP driver health, Winget security advisories, and staged remediation.
+            </p>
           </div>
         </div>
 
@@ -79,12 +92,13 @@ export function OverviewView({ onNavigate }) {
             display: 'flex',
             alignItems: 'center',
             gap: '6px',
-            padding: '7px 14px',
-            borderRadius: 'var(--radius-sm)',
-            background: 'var(--bg-card)',
-            border: '1px solid var(--border-default)',
+            padding: '8px 16px',
+            borderRadius: 'var(--radius-xs)',
+            background: 'rgba(7, 14, 28, 0.7)',
+            border: '1px solid rgba(56, 189, 248, 0.3)',
             color: 'var(--text-primary)',
             fontSize: '12px',
+            fontWeight: 600,
             cursor: loading ? 'not-allowed' : 'pointer',
             boxShadow: 'var(--shadow-sm)',
           }}
@@ -94,16 +108,16 @@ export function OverviewView({ onNavigate }) {
         </button>
       </div>
 
-      {/* 4 Minimal Metric Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px' }}>
-        <div className="minimal-card" style={{ padding: '16px' }}>
+      {/* 4 Tech Panel Metric Cards */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '14px' }}>
+        <div className="tech-panel circuit-cut" style={{ padding: '16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-            <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 600, textTransform: 'uppercase' }}>
+            <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 700, textTransform: 'uppercase' }}>
               Fleet Health
             </span>
             <Activity size={16} color="var(--color-emerald)" />
           </div>
-          <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--color-emerald)', marginBottom: '2px' }}>
+          <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--color-emerald)', marginBottom: '2px', fontFamily: 'var(--font-mono)' }}>
             {healthScore}%
           </div>
           <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
@@ -112,17 +126,17 @@ export function OverviewView({ onNavigate }) {
         </div>
 
         <div
-          className="minimal-card-interactive"
+          className="tech-panel-interactive circuit-cut"
           onClick={() => onNavigate('fleet-devices')}
           style={{ padding: '16px', cursor: 'pointer' }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-            <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 600, textTransform: 'uppercase' }}>
+            <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 700, textTransform: 'uppercase' }}>
               Workstations
             </span>
             <Monitor size={16} color="var(--color-primary)" />
           </div>
-          <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '2px' }}>
+          <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '2px', fontFamily: 'var(--font-mono)' }}>
             {data.online_devices} <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 400 }}>/ {data.total_devices}</span>
           </div>
           <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
@@ -131,17 +145,17 @@ export function OverviewView({ onNavigate }) {
         </div>
 
         <div
-          className="minimal-card-interactive"
+          className="tech-panel-interactive circuit-cut"
           onClick={() => onNavigate('fleet-software')}
           style={{ padding: '16px', cursor: 'pointer' }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-            <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 600, textTransform: 'uppercase' }}>
+            <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 700, textTransform: 'uppercase' }}>
               CVE Vulnerabilities
             </span>
             <Package size={16} color="var(--color-amber)" />
           </div>
-          <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--color-amber)', marginBottom: '2px' }}>
+          <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--color-amber)', marginBottom: '2px', fontFamily: 'var(--font-mono)' }}>
             {data.critical_vulnerabilities + data.high_vulnerabilities}
           </div>
           <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
@@ -150,21 +164,21 @@ export function OverviewView({ onNavigate }) {
         </div>
 
         <div
-          className="minimal-card-interactive"
+          className="tech-panel-interactive circuit-cut"
           onClick={() => onNavigate('fleet-drivers')}
           style={{ padding: '16px', cursor: 'pointer' }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-            <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 600, textTransform: 'uppercase' }}>
+            <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 700, textTransform: 'uppercase' }}>
               Driver Errors
             </span>
             <Cpu size={16} color="var(--color-rose)" />
           </div>
-          <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--color-rose)', marginBottom: '2px' }}>
-            {data.driver_errors_count}
+          <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--color-rose)', marginBottom: '2px', fontFamily: 'var(--font-mono)' }}>
+            {data.driver_issues}
           </div>
           <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-            Code 28 missing / Code 10 failed
+            Code 28 & 10 device failures
           </div>
         </div>
       </div>
@@ -172,7 +186,7 @@ export function OverviewView({ onNavigate }) {
       {/* Middle Row: Labs & OS Distribution */}
       <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '14px' }}>
         {/* Monitored Labs */}
-        <div className="minimal-card" style={{ padding: '18px' }}>
+        <div className="tech-panel circuit-cut" style={{ padding: '18px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
             <h3 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>
               Workstation Groups / Labs
@@ -226,7 +240,7 @@ export function OverviewView({ onNavigate }) {
         </div>
 
         {/* Operating Systems */}
-        <div className="minimal-card" style={{ padding: '18px' }}>
+        <div className="tech-panel circuit-cut" style={{ padding: '18px' }}>
           <h3 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '14px' }}>
             Operating Systems
           </h3>

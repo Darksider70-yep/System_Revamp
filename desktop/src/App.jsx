@@ -240,12 +240,12 @@ export function App() {
 
         {/* Viewport Router */}
         <main
+          className="cyber-canvas-bg"
           style={{
             flex: 1,
             minWidth: 0,
             height: '100%',
             overflow: 'hidden',
-            background: 'var(--bg-base)',
           }}
         >
           {/* Unauthenticated Fleet Gate */}

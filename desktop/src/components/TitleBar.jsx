@@ -44,8 +44,8 @@ export function TitleBar({
       className="drag-region"
       style={{
         height: '42px',
-        background: 'var(--bg-header)',
-        borderBottom: '1px solid var(--border-subtle)',
+        background: 'linear-gradient(90deg, #050a16 0%, #070e1c 50%, #050a16 100%)',
+        borderBottom: '1px solid rgba(56, 189, 248, 0.16)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
