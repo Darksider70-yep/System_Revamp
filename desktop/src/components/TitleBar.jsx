@@ -62,13 +62,15 @@ export function TitleBar({
               width: '24px',
               height: '24px',
               borderRadius: '6px',
-              background: 'var(--color-primary)',
+              background: 'linear-gradient(135deg, rgba(0, 229, 255, 0.22), rgba(2, 132, 199, 0.22))',
+              border: '1px solid rgba(0, 229, 255, 0.45)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
+              boxShadow: '0 0 8px rgba(0, 229, 255, 0.25)',
             }}
           >
-            <Shield size={14} color="#ffffff" strokeWidth={2.4} />
+            <Shield size={13} color="#00e5ff" strokeWidth={2.4} />
           </div>
           <span
             style={{
@@ -77,7 +79,7 @@ export function TitleBar({
               color: 'var(--text-primary)',
             }}
           >
-            System Revamp <span style={{ color: 'var(--text-dim)', fontWeight: 400 }}>v2.0</span>
+            System Revamp <span style={{ color: 'var(--color-primary)', fontWeight: 600, fontSize: '11px' }}>v2.0</span>
           </span>
         </div>
 
@@ -102,12 +104,13 @@ export function TitleBar({
               padding: '4px 10px',
               borderRadius: 'var(--radius-xs)',
               background: activeMode === 'endpoint' ? 'var(--bg-card)' : 'transparent',
-              border: activeMode === 'endpoint' ? '1px solid var(--border-default)' : '1px solid transparent',
-              color: activeMode === 'endpoint' ? 'var(--text-primary)' : 'var(--text-muted)',
+              border: activeMode === 'endpoint' ? '1px solid rgba(0, 229, 255, 0.4)' : '1px solid transparent',
+              color: activeMode === 'endpoint' ? '#00e5ff' : 'var(--text-muted)',
               fontSize: '11px',
               fontWeight: activeMode === 'endpoint' ? 600 : 500,
               cursor: 'pointer',
-              boxShadow: activeMode === 'endpoint' ? 'var(--shadow-sm)' : 'none',
+              boxShadow: activeMode === 'endpoint' ? '0 0 8px rgba(0, 229, 255, 0.15)' : 'none',
+              transition: 'all 0.12s ease',
             }}
           >
             <Laptop size={12} />
@@ -123,12 +126,13 @@ export function TitleBar({
               padding: '4px 10px',
               borderRadius: 'var(--radius-xs)',
               background: activeMode === 'fleet' ? 'var(--bg-card)' : 'transparent',
-              border: activeMode === 'fleet' ? '1px solid var(--border-default)' : '1px solid transparent',
-              color: activeMode === 'fleet' ? 'var(--text-primary)' : 'var(--text-muted)',
+              border: activeMode === 'fleet' ? '1px solid rgba(0, 229, 255, 0.4)' : '1px solid transparent',
+              color: activeMode === 'fleet' ? '#00e5ff' : 'var(--text-muted)',
               fontSize: '11px',
               fontWeight: activeMode === 'fleet' ? 600 : 500,
               cursor: 'pointer',
-              boxShadow: activeMode === 'fleet' ? 'var(--shadow-sm)' : 'none',
+              boxShadow: activeMode === 'fleet' ? '0 0 8px rgba(0, 229, 255, 0.15)' : 'none',
+              transition: 'all 0.12s ease',
             }}
           >
             <Server size={12} />

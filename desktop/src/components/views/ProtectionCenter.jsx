@@ -44,181 +44,256 @@ export function ProtectionCenter({
         height: '100%',
       }}
     >
-      {/* Minimal Hero Protection Card (Solid, Zero Glassmorphism) */}
+      {/* Cyber Hero Protection Panel (Matching Mockup: Title, Underline, Orbit Watermark) */}
       <div
-        className="minimal-card"
+        className="tech-panel cyber-grid"
         style={{
-          padding: '32px 28px',
+          padding: '28px 32px',
           display: 'flex',
-          flexDirection: 'column',
           alignItems: 'center',
-          textAlign: 'center',
+          justifyContent: 'space-between',
+          gap: '24px',
           borderLeft: `4px solid ${
             isHealthy ? 'var(--color-emerald)' : hasIssues ? 'var(--color-amber)' : 'var(--color-primary)'
           }`,
+          minHeight: '190px',
         }}
       >
-        {/* System Protection Hero Asset */}
-        <div style={{ marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <img
-            src={isHealthy ? heroShield : threatDetected}
-            alt={isHealthy ? 'System Protected' : 'Threat Detected'}
-            style={{
-              width: '140px',
-              height: 'auto',
-              filter: isHealthy
-                ? 'drop-shadow(0 8px 24px rgba(6, 182, 212, 0.35))'
-                : 'drop-shadow(0 8px 24px rgba(225, 29, 72, 0.35))',
-            }}
-          />
-        </div>
-
-        {/* Status Badge */}
-        <div
-          className={`badge-clean ${
-            isHealthy ? 'badge-emerald' : hasIssues ? 'badge-amber' : 'badge-neutral'
-          }`}
-          style={{ marginBottom: '10px' }}
-        >
+        {/* Left: Branding & Status Action */}
+        <div style={{ flex: 1, position: 'relative', zIndex: 2, maxWidth: '620px' }}>
           <div
             style={{
-              width: '6px',
-              height: '6px',
-              borderRadius: '50%',
-              background: isHealthy ? '#10b981' : hasIssues ? '#f59e0b' : '#0ea5e9',
+              fontSize: '11px',
+              fontWeight: 700,
+              color: 'var(--color-primary)',
+              textTransform: 'uppercase',
+              letterSpacing: '0.12em',
+              marginBottom: '4px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+            }}
+          >
+            <span>SYSTEM REVAMP</span>
+            <span style={{ color: 'var(--text-dim)' }}>//</span>
+            <span>ENDPOINT DEFENSE</span>
+          </div>
+
+          <h1
+            style={{
+              fontSize: '24px',
+              fontWeight: 700,
+              color: 'var(--text-primary)',
+              letterSpacing: '0.02em',
+              marginBottom: '8px',
+            }}
+          >
+            {isScanning
+              ? 'SCANNING SYSTEM TELEMETRY...'
+              : isHealthy
+              ? 'ENDPOINT IS DEFENDED'
+              : hasIssues
+              ? `${summary.driverIssues + summary.outdatedApps} SECURITY ACTIONS REQUIRED`
+              : 'DEFENSE ENGINE ACTIVE'}
+          </h1>
+
+          {/* Electric Cyan Underline Accent Line from Mockup */}
+          <div
+            style={{
+              width: '42px',
+              height: '2px',
+              backgroundColor: '#00e5ff',
+              borderRadius: '2px',
+              marginBottom: '12px',
+              boxShadow: '0 0 8px rgba(0, 229, 255, 0.6)',
             }}
           />
-          <span>
+
+          <p
+            style={{
+              fontSize: '13px',
+              color: 'var(--text-muted)',
+              lineHeight: 1.5,
+              marginBottom: '20px',
+            }}
+          >
             {isScanning
-              ? 'Telemetry Scan Active'
+              ? 'Querying Windows CIM PnP bus controllers, registry package states, and Authenticode SHA-256 signatures.'
               : isHealthy
-              ? 'Endpoint Protected'
-              : 'Action Required'}
-          </span>
-        </div>
+              ? 'All hardware PnP drivers are operational, no high-risk software vulnerabilities detected, and digital signatures are verified.'
+              : `Identified ${summary.driverIssues} driver issue(s) and ${summary.outdatedApps} outdated application(s) requiring attention.`}
+          </p>
 
-        {/* Clean Headline */}
-        <h1
-          style={{
-            fontSize: '22px',
-            fontWeight: 700,
-            color: 'var(--text-primary)',
-            marginBottom: '6px',
-          }}
-        >
-          {isScanning
-            ? 'Scanning System Telemetry...'
-            : isHealthy
-            ? 'Your PC is Protected'
-            : hasIssues
-            ? `${summary.driverIssues + summary.outdatedApps} Issues Detected`
-            : 'Protection Standby'}
-        </h1>
-
-        <p
-          style={{
-            fontSize: '13px',
-            color: 'var(--text-muted)',
-            maxWidth: '520px',
-            lineHeight: 1.5,
-            marginBottom: '24px',
-          }}
-        >
-          {isScanning
-            ? 'Querying Windows CIM PnP devices, registry software, and Authenticode signatures.'
-            : isHealthy
-            ? 'All hardware drivers are operational, no high-risk software vulnerabilities detected, and digital signatures are verified.'
-            : `Detected ${summary.driverIssues} driver error(s) and ${summary.outdatedApps} outdated package(s) on this system.`}
-        </p>
-
-        {/* Minimal Buttons */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <button
-            disabled={isScanning}
-            onClick={() => onStartScan('quick')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '9px 20px',
-              borderRadius: 'var(--radius-sm)',
-              background: '#0284c7',
-              border: 'none',
-              color: '#ffffff',
-              fontSize: '13px',
-              fontWeight: 600,
-              cursor: isScanning ? 'not-allowed' : 'pointer',
-              transition: 'background 0.15s ease',
-            }}
-            onMouseEnter={(e) => {
-              if (!isScanning) e.currentTarget.style.background = '#0369a1';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = '#0284c7';
-            }}
-          >
-            {isScanning ? (
-              <>
-                <RotateCw size={14} className="animate-spin" />
-                <span>Scanning...</span>
-              </>
-            ) : (
-              <>
-                <Zap size={14} />
-                <span>Quick Scan</span>
-              </>
-            )}
-          </button>
-
-          <button
-            disabled={isScanning}
-            onClick={() => onStartScan('full')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '9px 18px',
-              borderRadius: 'var(--radius-sm)',
-              background: 'var(--bg-sidebar)',
-              border: '1px solid var(--border-default)',
-              color: 'var(--text-primary)',
-              fontSize: '13px',
-              fontWeight: 500,
-              cursor: isScanning ? 'not-allowed' : 'pointer',
-            }}
-          >
-            <span>Full System Scan</span>
-          </button>
-
-          {hasIssues && (
+          {/* Action Buttons */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <button
-              onClick={() => onNavigate(summary.driverIssues > 0 ? 'drivers' : 'software')}
+              disabled={isScanning}
+              onClick={() => onStartScan('quick')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '9px 20px',
+                borderRadius: 'var(--radius-xs)',
+                background: '#00e5ff',
+                border: 'none',
+                color: '#040812',
+                fontSize: '13px',
+                fontWeight: 700,
+                cursor: isScanning ? 'not-allowed' : 'pointer',
+                boxShadow: '0 0 12px rgba(0, 229, 255, 0.35)',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              {isScanning ? (
+                <>
+                  <RotateCw size={14} className="animate-spin" />
+                  <span>Scanning...</span>
+                </>
+              ) : (
+                <>
+                  <Zap size={14} />
+                  <span>Quick Scan</span>
+                </>
+              )}
+            </button>
+
+            <button
+              disabled={isScanning}
+              onClick={() => onStartScan('full')}
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px',
                 padding: '9px 18px',
-                borderRadius: 'var(--radius-sm)',
-                background: 'var(--color-amber-bg)',
-                border: '1px solid rgba(245, 158, 11, 0.3)',
-                color: 'var(--color-amber-text)',
+                borderRadius: 'var(--radius-xs)',
+                background: 'rgba(7, 14, 28, 0.7)',
+                border: '1px solid rgba(56, 189, 248, 0.25)',
+                color: 'var(--text-primary)',
                 fontSize: '13px',
                 fontWeight: 600,
-                cursor: 'pointer',
+                cursor: isScanning ? 'not-allowed' : 'pointer',
               }}
             >
-              <span>Resolve Issues</span>
-              <ArrowRight size={14} />
+              <span>Full System Audit</span>
             </button>
-          )}
+
+            {hasIssues && (
+              <button
+                onClick={() => onNavigate(summary.driverIssues > 0 ? 'drivers' : 'software')}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '9px 18px',
+                  borderRadius: 'var(--radius-xs)',
+                  background: 'var(--color-amber-bg)',
+                  border: '1px solid rgba(245, 158, 11, 0.35)',
+                  color: 'var(--color-amber-text)',
+                  fontSize: '13px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                <span>Resolve Issues</span>
+                <ArrowRight size={14} />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Right: Watermark Shield & Orbit Nodes from Mockup */}
+        <div
+          style={{
+            position: 'relative',
+            width: '200px',
+            height: '170px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+          }}
+        >
+          {/* Concentric Orbit Rings */}
+          <div
+            style={{
+              position: 'absolute',
+              width: '160px',
+              height: '160px',
+              borderRadius: '50%',
+              border: '1px solid rgba(56, 189, 248, 0.16)',
+            }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              width: '110px',
+              height: '110px',
+              borderRadius: '50%',
+              border: '1px dashed rgba(56, 189, 248, 0.22)',
+            }}
+          />
+
+          {/* Glowing Orbit Nodes (Cyan, Emerald, Blue) */}
+          <div
+            style={{
+              position: 'absolute',
+              top: '16px',
+              right: '42px',
+              width: '6px',
+              height: '6px',
+              borderRadius: '50%',
+              background: '#00e5ff',
+              boxShadow: '0 0 8px #00e5ff',
+            }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              bottom: '24px',
+              right: '68px',
+              width: '5px',
+              height: '5px',
+              borderRadius: '50%',
+              background: '#10b981',
+              boxShadow: '0 0 8px #10b981',
+            }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              top: '72px',
+              left: '32px',
+              width: '5px',
+              height: '5px',
+              borderRadius: '50%',
+              background: '#0284c7',
+              boxShadow: '0 0 6px #0284c7',
+            }}
+          />
+
+          {/* Central Hero Asset */}
+          <img
+            src={isHealthy ? heroShield : threatDetected}
+            alt={isHealthy ? 'System Protected' : 'Threat Detected'}
+            style={{
+              width: '110px',
+              height: 'auto',
+              position: 'relative',
+              zIndex: 3,
+              filter: isHealthy
+                ? 'drop-shadow(0 4px 18px rgba(0, 229, 255, 0.45))'
+                : 'drop-shadow(0 4px 18px rgba(244, 63, 94, 0.45))',
+            }}
+          />
         </div>
       </div>
 
-      {/* 4 Clean Metric Cards */}
+      {/* 4 Clean Metric Cards (Tech Panel Styling with Circuit Cut) */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '14px' }}>
         {/* Card 1: Hardware Drivers */}
         <div
-          className="minimal-card-interactive"
+          className="tech-panel-interactive circuit-cut"
           onClick={() => onNavigate('drivers')}
           style={{ padding: '16px', cursor: 'pointer' }}
         >
@@ -238,7 +313,7 @@ export function ProtectionCenter({
 
         {/* Card 2: Software Vulnerabilities */}
         <div
-          className="minimal-card-interactive"
+          className="tech-panel-interactive circuit-cut"
           onClick={() => onNavigate('software')}
           style={{ padding: '16px', cursor: 'pointer' }}
         >
@@ -258,7 +333,7 @@ export function ProtectionCenter({
 
         {/* Card 3: Authenticode Signatures */}
         <div
-          className="minimal-card-interactive"
+          className="tech-panel-interactive circuit-cut"
           onClick={() => onNavigate('threats')}
           style={{ padding: '16px', cursor: 'pointer' }}
         >
@@ -278,7 +353,7 @@ export function ProtectionCenter({
 
         {/* Card 4: Fleet Operations */}
         <div
-          className="minimal-card-interactive"
+          className="tech-panel-interactive circuit-cut"
           onClick={() => onNavigate('fleet-overview')}
           style={{ padding: '16px', cursor: 'pointer' }}
         >
@@ -300,7 +375,7 @@ export function ProtectionCenter({
       {/* System Specifications Strip */}
       {scanReport?.system && (
         <div
-          className="minimal-card"
+          className="tech-panel"
           style={{
             padding: '12px 18px',
             display: 'flex',

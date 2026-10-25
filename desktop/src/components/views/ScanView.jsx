@@ -45,13 +45,14 @@ export function ScanView({
     >
       {/* Active Scan Progress Card */}
       <div
-        className="minimal-card"
+        className="tech-panel cyber-grid"
         style={{
           padding: '28px',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           textAlign: 'center',
+          position: 'relative',
         }}
       >
         {/* Cyber Scanning / Verification Illustration */}
@@ -63,13 +64,13 @@ export function ScanView({
               width: isScanning ? '125px' : '95px',
               height: 'auto',
               filter: isScanning
-                ? 'drop-shadow(0 6px 20px rgba(6, 182, 212, 0.35))'
-                : 'drop-shadow(0 6px 20px rgba(16, 185, 129, 0.35))',
+                ? 'drop-shadow(0 6px 20px rgba(0, 229, 255, 0.45))'
+                : 'drop-shadow(0 6px 20px rgba(16, 185, 129, 0.45))',
             }}
           />
         </div>
 
-        {/* Circular Progress Gauge (Minimal Solid) */}
+        {/* Circular Progress Gauge */}
         <div style={{ position: 'relative', width: '130px', height: '130px', marginBottom: '16px' }}>
           <svg style={{ width: '130px', height: '130px', transform: 'rotate(-90deg)' }}>
             <circle
@@ -84,13 +85,16 @@ export function ScanView({
               cx="65"
               cy="65"
               r="56"
-              stroke="#0ea5e9"
+              stroke="#00e5ff"
               strokeWidth="6"
               strokeDasharray={351}
               strokeDashoffset={351 - (351 * currentPercent) / 100}
               strokeLinecap="round"
               fill="transparent"
-              style={{ transition: 'stroke-dashoffset 0.3s ease' }}
+              style={{
+                transition: 'stroke-dashoffset 0.3s ease',
+                filter: 'drop-shadow(0 0 6px rgba(0, 229, 255, 0.5))',
+              }}
             />
           </svg>
 
@@ -105,10 +109,10 @@ export function ScanView({
               justifyContent: 'center',
             }}
           >
-            <span style={{ fontSize: '28px', fontWeight: 700, color: 'var(--text-primary)' }}>
+            <span style={{ fontSize: '28px', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}>
               {currentPercent}%
             </span>
-            <span style={{ fontSize: '10px', color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <span style={{ fontSize: '10px', color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>
               {isScanning ? 'Auditing' : 'Complete'}
             </span>
           </div>
@@ -133,7 +137,7 @@ export function ScanView({
           {currentItem}
         </p>
 
-        {/* Minimal Buttons */}
+        {/* Action Buttons */}
         <div style={{ display: 'flex', gap: '10px' }}>
           {isScanning ? (
             <button
@@ -143,7 +147,7 @@ export function ScanView({
                 alignItems: 'center',
                 gap: '6px',
                 padding: '8px 16px',
-                borderRadius: 'var(--radius-sm)',
+                borderRadius: 'var(--radius-xs)',
                 background: 'var(--color-rose-bg)',
                 border: '1px solid rgba(244, 63, 94, 0.3)',
                 color: 'var(--color-rose-text)',
@@ -164,13 +168,14 @@ export function ScanView({
                   alignItems: 'center',
                   gap: '6px',
                   padding: '9px 18px',
-                  borderRadius: 'var(--radius-sm)',
-                  background: '#0284c7',
+                  borderRadius: 'var(--radius-xs)',
+                  background: '#00e5ff',
                   border: 'none',
-                  color: '#ffffff',
+                  color: '#040812',
                   fontSize: '12px',
-                  fontWeight: 600,
+                  fontWeight: 700,
                   cursor: 'pointer',
+                  boxShadow: '0 0 10px rgba(0, 229, 255, 0.3)',
                 }}
               >
                 <Search size={14} />
@@ -184,12 +189,12 @@ export function ScanView({
                     alignItems: 'center',
                     gap: '6px',
                     padding: '9px 16px',
-                    borderRadius: 'var(--radius-sm)',
-                    background: 'var(--bg-base)',
+                    borderRadius: 'var(--radius-xs)',
+                    background: 'rgba(7, 14, 28, 0.7)',
                     border: '1px solid var(--border-default)',
                     color: 'var(--text-primary)',
                     fontSize: '12px',
-                    fontWeight: 500,
+                    fontWeight: 600,
                     cursor: 'pointer',
                   }}
                 >
@@ -204,7 +209,7 @@ export function ScanView({
 
       {/* Step Breakdown Cards */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        <h3 style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+        <h3 style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
           Inspection Pipeline
         </h3>
         {steps.map((s) => {
@@ -215,9 +220,9 @@ export function ScanView({
           return (
             <div
               key={s.id}
-              className="minimal-card"
+              className="tech-panel-interactive circuit-cut"
               style={{
-                padding: '12px 16px',
+                padding: '12px 18px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',

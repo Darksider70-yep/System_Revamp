@@ -50,27 +50,37 @@ export function VulnerabilitiesView({ software = [], onUpgradeSoftware }) {
         color: 'var(--text-primary)',
       }}
     >
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '20px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+      {/* Cyber Hero Panel */}
+      <div
+        className="tech-panel cyber-grid"
+        style={{
+          padding: '24px 28px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '20px',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
           <img
             src={vulnerability}
             alt="Software Vulnerability Diagnostics"
             style={{
-              width: '52px',
+              width: '64px',
               height: 'auto',
-              filter: 'drop-shadow(0 4px 12px rgba(225, 29, 72, 0.35))',
+              filter: 'drop-shadow(0 4px 16px rgba(244, 63, 94, 0.4))',
             }}
           />
           <div>
-            <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
-              Endpoint Packages
+            <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '4px' }}>
+              SYSTEM REVAMP // REPOSITORY AUDITOR
             </div>
-            <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>
+            <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '6px' }}>
               Software Vulnerabilities & Package Updates
             </h1>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-              Traversing Windows registry software and comparing installed binaries against upstream winget packages.
+            <div style={{ width: '38px', height: '2px', background: '#00e5ff', borderRadius: '2px', marginBottom: '8px', boxShadow: '0 0 6px #00e5ff' }} />
+            <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+              Inspecting Windows registry software entities and comparing installed binaries against upstream winget security manifests.
             </p>
           </div>
         </div>
@@ -82,17 +92,18 @@ export function VulnerabilitiesView({ software = [], onUpgradeSoftware }) {
               display: 'flex',
               alignItems: 'center',
               gap: '6px',
-              padding: '7px 14px',
-              borderRadius: 'var(--radius-sm)',
+              padding: '9px 18px',
+              borderRadius: 'var(--radius-xs)',
               background: 'var(--color-emerald)',
               border: 'none',
               color: '#ffffff',
               fontSize: '12px',
-              fontWeight: 600,
+              fontWeight: 700,
               cursor: 'pointer',
+              boxShadow: '0 0 12px rgba(16, 185, 129, 0.35)',
             }}
           >
-            <Download size={13} />
+            <Download size={14} />
             <span>Update All Outdated ({outdated.length})</span>
           </button>
         )}
