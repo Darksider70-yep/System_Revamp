@@ -15,8 +15,33 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   
-  <!-- Stylesheet -->
-  <link rel="stylesheet" href="styles.css">
+  <!-- Inline Scrollbar Suppression: Guarantees zero visible side scrollbar on all browsers -->
+  <style>
+    html, body {
+      scrollbar-width: none !important;
+      -ms-overflow-style: none !important;
+      overflow-x: hidden !important;
+    }
+    ::-webkit-scrollbar {
+      display: none !important;
+      width: 0px !important;
+      height: 0px !important;
+      background: transparent !important;
+    }
+    * {
+      scrollbar-width: none !important;
+      -ms-overflow-style: none !important;
+    }
+    *::-webkit-scrollbar {
+      display: none !important;
+      width: 0px !important;
+      height: 0px !important;
+      background: transparent !important;
+    }
+  </style>
+
+  <!-- Stylesheet (cache-busted) -->
+  <link rel="stylesheet" href="styles.css?v=20261026">
 </head>
 <body>
 
@@ -780,7 +805,7 @@
     </div>
   </footer>
 
-  <!-- Script -->
-  <script src="app.js"></script>
+  <!-- Script (cache-busted) -->
+  <script src="app.js?v=20261026"></script>
 </body>
 </html>

@@ -2,6 +2,40 @@
  * System Revamp v2.0 - Product Showcase Interactive Engine
  * Zero Mock Data, Fully Interactive UI Controls & Live Simulators
  */
+// Immediately ensure side scrollbars are suppressed across all browser rendering engines
+(function suppressScrollbars() {
+  const css = `
+    html, body {
+      scrollbar-width: none !important;
+      -ms-overflow-style: none !important;
+      overflow-x: hidden !important;
+    }
+    ::-webkit-scrollbar {
+      display: none !important;
+      width: 0px !important;
+      height: 0px !important;
+      background: transparent !important;
+    }
+    * {
+      scrollbar-width: none !important;
+      -ms-overflow-style: none !important;
+    }
+    *::-webkit-scrollbar {
+      display: none !important;
+      width: 0px !important;
+      height: 0px !important;
+      background: transparent !important;
+    }
+  `;
+  const styleEl = document.createElement('style');
+  styleEl.setAttribute('id', 'scrollbar-suppressor');
+  styleEl.textContent = css;
+  if (document.head) {
+    document.head.appendChild(styleEl);
+  } else {
+    document.addEventListener('DOMContentLoaded', () => document.head.appendChild(styleEl));
+  }
+})();
 
 document.addEventListener('DOMContentLoaded', () => {
   initModeSwitcher();
