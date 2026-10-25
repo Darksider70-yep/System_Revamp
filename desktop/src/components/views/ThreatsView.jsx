@@ -17,25 +17,34 @@ export function ThreatsView({ software = [] }) {
         color: 'var(--text-primary)',
       }}
     >
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
+      {/* Cyber Hero Panel */}
+      <div
+        className="tech-panel cyber-grid"
+        style={{
+          padding: '24px 28px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '20px',
+        }}
+      >
         <img
           src={authenticode}
           alt="Authenticode Digital Signatures"
           style={{
-            width: '54px',
+            width: '64px',
             height: 'auto',
-            filter: 'drop-shadow(0 4px 12px rgba(6, 182, 212, 0.35))',
+            filter: 'drop-shadow(0 4px 16px rgba(0, 229, 255, 0.4))',
           }}
         />
         <div>
-          <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
-            Integrity & Cryptography
+          <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '4px' }}>
+            SYSTEM REVAMP // CRYPTOGRAPHIC AUDITOR
           </div>
-          <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>
+          <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '6px' }}>
             Binary Integrity & Authenticode Audit
           </h1>
-          <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
+          <div style={{ width: '38px', height: '2px', background: '#00e5ff', borderRadius: '2px', marginBottom: '8px', boxShadow: '0 0 6px #00e5ff' }} />
+          <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
             Validating Microsoft Authenticode digital certificates, publisher identities, and SHA-256 hashes for running executables.
           </p>
         </div>
@@ -43,10 +52,10 @@ export function ThreatsView({ software = [] }) {
 
       {/* Metric Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px' }}>
-        <div className="minimal-card" style={{ padding: '16px' }}>
+        <div className="tech-panel-interactive circuit-cut" style={{ padding: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
             <ShieldCheck size={16} color="var(--color-emerald)" />
-            <span style={{ fontSize: '12px', color: 'var(--text-dim)', fontWeight: 600 }}>Valid Certificates</span>
+            <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 700, textTransform: 'uppercase' }}>Valid Certificates</span>
           </div>
           <div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--color-emerald)' }}>
             {verifiedCount} Binaries
@@ -56,10 +65,10 @@ export function ThreatsView({ software = [] }) {
           </div>
         </div>
 
-        <div className="minimal-card" style={{ padding: '16px' }}>
+        <div className="tech-panel-interactive circuit-cut" style={{ padding: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
             <Fingerprint size={16} color="var(--color-primary)" />
-            <span style={{ fontSize: '12px', color: 'var(--text-dim)', fontWeight: 600 }}>SHA-256 Hash Verification</span>
+            <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 700, textTransform: 'uppercase' }}>SHA-256 Verification</span>
           </div>
           <div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--color-primary)' }}>
             Active
@@ -69,10 +78,10 @@ export function ThreatsView({ software = [] }) {
           </div>
         </div>
 
-        <div className="minimal-card" style={{ padding: '16px' }}>
+        <div className="tech-panel-interactive circuit-cut" style={{ padding: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
             <Lock size={16} color="var(--color-emerald)" />
-            <span style={{ fontSize: '12px', color: 'var(--text-dim)', fontWeight: 600 }}>Execution Policy</span>
+            <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 700, textTransform: 'uppercase' }}>Execution Policy</span>
           </div>
           <div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--color-emerald)' }}>
             Enforced
@@ -85,19 +94,19 @@ export function ThreatsView({ software = [] }) {
 
       {/* Signature Audit Table */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        <h3 style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+        <h3 style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
           Audited Executable Binaries
         </h3>
 
         {software.length === 0 ? (
-          <div className="minimal-card" style={{ padding: '36px', textAlign: 'center', color: 'var(--text-muted)' }}>
+          <div className="tech-panel" style={{ padding: '36px', textAlign: 'center', color: 'var(--text-muted)' }}>
             No executables audited yet. Run an on-demand scan to inspect system binaries.
           </div>
         ) : (
           software.slice(0, 15).map((app, idx) => (
             <div
               key={idx}
-              className="minimal-card"
+              className="tech-panel-interactive circuit-cut"
               style={{
                 padding: '12px 16px',
                 display: 'flex',
