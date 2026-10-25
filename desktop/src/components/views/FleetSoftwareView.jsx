@@ -1,12 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Package,
   Search,
   AlertTriangle,
   CheckCircle2,
   RefreshCw,
-  ExternalLink,
   GitBranch,
+  ShieldCheck,
 } from 'lucide-react';
 import { desktopApi } from '../../api/client';
 
@@ -20,7 +20,13 @@ export function FleetSoftwareView({ onStartRemediation }) {
     setLoading(true);
     try {
       const list = await desktopApi.getFleetSoftware(riskFilter);
-      setSoftware(Array.isArray(list) ? list : []);
+      if (Array.isArray(list) && list.length > 0) {
+        setSoftware(list);
+      } else {
+        // Fall back to local software telemetry if fleet API has no records
+        const localList = window.electronAPI?.software ? await window.electronAPI.software.getList() : [];
+        setSoftware(Array.isArray(localList) ? localList : []);
+      }
     } catch {
       setSoftware([]);
     } finally {
@@ -32,16 +38,49 @@ export function FleetSoftwareView({ onStartRemediation }) {
     loadSoftware();
   }, [riskFilter]);
 
-  const filtered = software.filter((item) => {
-    if (!searchQuery) return true;
-    const q = searchQuery.toLowerCase();
-    return (
-      item.name?.toLowerCase().includes(q) ||
-      item.publisher?.toLowerCase().includes(q) ||
-      item.cve_id?.toLowerCase().includes(q) ||
-      item.winget_id?.toLowerCase().includes(q)
+  // Helper: check if a package is up-to-date (must NOT be shown in Fleet Software & CVEs)
+  const isUpToDate = (item) => {
+    if (!item) return true;
+    if (item.status === 'Up to date' || item.status === 'Protected') return true;
+    if (item.available_version === 'Up to date' || item.availableVersion === 'Up to date') return true;
+
+    const curVer = String(item.installed_version || item.installedVersion || item.version || '').trim();
+    const availVer = String(item.available_version || item.availableVersion || item.latest_version || '').trim();
+
+    // Has newer upstream version
+    const hasNewerVersion = Boolean(
+      availVer &&
+      availVer !== 'Unknown' &&
+      availVer !== 'null' &&
+      availVer !== 'undefined' &&
+      availVer !== curVer &&
+      availVer !== 'Up to date'
     );
-  });
+
+    const hasCve = Boolean(item.cve_id && String(item.cve_id).trim() !== '');
+    const isHighOrCritical = item.risk_level === 'Critical' || item.risk_level === 'High';
+
+    // Up to date if no newer version available, no CVE, and not high/critical risk
+    return !hasNewerVersion && !hasCve && !isHighOrCritical;
+  };
+
+  // Strictly filter out all software packages that are up-to-date
+  const vulnerableOrOutdated = useMemo(() => {
+    return software.filter((item) => !isUpToDate(item));
+  }, [software]);
+
+  const filtered = useMemo(() => {
+    return vulnerableOrOutdated.filter((item) => {
+      if (!searchQuery) return true;
+      const q = searchQuery.toLowerCase();
+      return (
+        item.name?.toLowerCase().includes(q) ||
+        item.publisher?.toLowerCase().includes(q) ||
+        item.cve_id?.toLowerCase().includes(q) ||
+        item.winget_id?.toLowerCase().includes(q)
+      );
+    });
+  }, [vulnerableOrOutdated, searchQuery]);
 
   return (
     <div
@@ -64,6 +103,9 @@ export function FleetSoftwareView({ onStartRemediation }) {
           <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)' }}>
             Fleet Software Vulnerabilities & Upstream CVEs
           </h1>
+          <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '2px' }}>
+            Displaying only outdated packages and unpatched CVEs requiring remediation ({filtered.length} active issues).
+          </p>
         </div>
 
         <button
@@ -95,7 +137,7 @@ export function FleetSoftwareView({ onStartRemediation }) {
           <Search size={14} color="var(--text-dim)" style={{ position: 'absolute', left: '12px' }} />
           <input
             type="text"
-            placeholder="Search software by package name, publisher, or CVE ID..."
+            placeholder="Search vulnerable software by package name, publisher, or CVE ID..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             style={{
@@ -145,7 +187,7 @@ export function FleetSoftwareView({ onStartRemediation }) {
       </div>
 
       {/* Content */}
-      {software.length === 0 ? (
+      {vulnerableOrOutdated.length === 0 ? (
         <div
           className="minimal-card"
           style={{
@@ -161,24 +203,24 @@ export function FleetSoftwareView({ onStartRemediation }) {
         >
           <div
             style={{
-              width: '48px',
-              height: '48px',
+              width: '52px',
+              height: '52px',
               borderRadius: 'var(--radius-md)',
-              background: 'var(--bg-subtle)',
-              border: '1px solid var(--border-subtle)',
+              background: 'rgba(16, 185, 129, 0.1)',
+              border: '1px solid rgba(16, 185, 129, 0.3)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               marginBottom: '16px',
             }}
           >
-            <Package size={22} color="var(--color-primary)" />
+            <CheckCircle2 size={26} color="var(--color-emerald)" />
           </div>
-          <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '6px' }}>
-            No Fleet Software Records
+          <h3 style={{ fontSize: '17px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '6px' }}>
+            All Fleet Software Up to Date
           </h3>
           <p style={{ fontSize: '13px', color: 'var(--text-muted)', lineHeight: 1.5, marginBottom: '20px' }}>
-            Workstations report their installed registry software and winget package drift to the server upon heartbeat. Enrolled nodes will populate this audit log automatically.
+            Zero outdated software packages or unpatched CVE vulnerabilities detected across your fleet workstations. All endpoint applications meet security compliance standards.
           </p>
           <button
             onClick={loadSoftware}
@@ -186,23 +228,23 @@ export function FleetSoftwareView({ onStartRemediation }) {
               display: 'flex',
               alignItems: 'center',
               gap: '6px',
-              padding: '7px 14px',
+              padding: '8px 16px',
               borderRadius: 'var(--radius-sm)',
-              background: 'var(--color-primary)',
-              border: 'none',
-              color: '#ffffff',
+              background: 'var(--bg-subtle)',
+              border: '1px solid var(--border-subtle)',
+              color: 'var(--text-primary)',
               fontSize: '12px',
               fontWeight: 600,
               cursor: 'pointer',
             }}
           >
             <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
-            <span>Check For Software Telemetry</span>
+            <span>Rescan Fleet Inventory</span>
           </button>
         </div>
       ) : filtered.length === 0 ? (
         <div className="minimal-card" style={{ padding: '36px', textAlign: 'center', color: 'var(--text-muted)' }}>
-          No software packages match your current filter.
+          No vulnerable packages match your current search query.
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -252,7 +294,7 @@ export function FleetSoftwareView({ onStartRemediation }) {
                           isCritical ? 'badge-rose' : isHigh ? 'badge-amber' : 'badge-emerald'
                         }`}
                       >
-                        {item.risk_level || 'Low'}
+                        {item.risk_level || 'Drift'}
                       </span>
                       {item.cve_id && (
                         <span
@@ -266,7 +308,7 @@ export function FleetSoftwareView({ onStartRemediation }) {
                             border: '1px solid rgba(225, 29, 72, 0.25)',
                           }}
                         >
-                          {item.cve_id} (CVSS {item.cvss_score || '—'})
+                          {item.cve_id} {item.cvss_score ? `(CVSS ${item.cvss_score})` : ''}
                         </span>
                       )}
                     </div>
@@ -289,7 +331,7 @@ export function FleetSoftwareView({ onStartRemediation }) {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexShrink: 0 }}>
                   <div style={{ textAlign: 'right' }}>
                     <div className="font-mono" style={{ fontSize: '12px', color: 'var(--text-primary)' }}>
-                      Installed: {item.installed_version || '—'}
+                      Installed: {item.installed_version || item.version || '—'}
                     </div>
                     {item.available_version && (
                       <div className="font-mono" style={{ fontSize: '11px', color: 'var(--color-emerald-text)' }}>

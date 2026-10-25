@@ -585,13 +585,13 @@ export function RemediationView({
                 <div>
                   <div style={{ fontSize: '10px', color: 'var(--text-dim)', textTransform: 'uppercase' }}>Installed Version</div>
                   <div className="font-mono" style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)', marginTop: '2px' }}>
-                    v{selectedApp.installed_version}
+                    {selectedApp.installed_version?.startsWith('v') ? selectedApp.installed_version : `v${selectedApp.installed_version}`}
                   </div>
                 </div>
                 <div>
                   <div style={{ fontSize: '10px', color: 'var(--text-dim)', textTransform: 'uppercase' }}>Target Version</div>
                   <div className="font-mono" style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-emerald-text)', marginTop: '2px' }}>
-                    v{selectedApp.available_version}
+                    {selectedApp.available_version === 'Up to date' ? 'Up to date ✓' : (selectedApp.available_version?.startsWith('v') ? selectedApp.available_version : `v${selectedApp.available_version}`)}
                   </div>
                 </div>
                 <div>
@@ -868,6 +868,41 @@ export function RemediationView({
                   The candidate package has been successfully applied across all targeted workstations.
                   Telemetry health checks report 0 crashes and Authenticode cryptographic signatures are 100% valid.
                 </p>
+
+                <div
+                  style={{
+                    padding: '12px 14px',
+                    borderRadius: 'var(--radius-xs)',
+                    background: 'rgba(16, 185, 129, 0.08)',
+                    border: '1px solid rgba(16, 185, 129, 0.3)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: '13px', fontWeight: 700, color: '#ffffff' }}>
+                      {selectedApp?.name}
+                    </div>
+                    <div style={{ fontSize: '11px', color: 'var(--color-emerald-text)', marginTop: '2px' }}>
+                      Active Version: {selectedApp?.installed_version?.startsWith('v') ? selectedApp?.installed_version : `v${selectedApp?.installed_version}`} • Status: Up to date ✓
+                    </div>
+                  </div>
+                  <span
+                    style={{
+                      fontSize: '10px',
+                      fontWeight: 700,
+                      padding: '3px 8px',
+                      borderRadius: 'var(--radius-xs)',
+                      background: 'rgba(16, 185, 129, 0.2)',
+                      color: 'var(--color-emerald-text)',
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    Remediated
+                  </span>
+                </div>
+
                 <div style={{ display: 'flex', gap: '10px' }}>
                   <button
                     onClick={handleReset}
