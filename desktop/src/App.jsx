@@ -282,6 +282,8 @@ export function App() {
             <DriversView
               drivers={drivers.length > 0 ? drivers : scanReport?.drivers || []}
               onRemediateDriver={handleRemediateDriver}
+              onStartScan={() => handleStartScan('quick')}
+              isScanning={isScanning}
             />
           )}
 
@@ -315,6 +317,8 @@ export function App() {
                 <DriversView
                   drivers={drivers.length > 0 ? drivers : scanReport?.drivers || []}
                   onRemediateDriver={handleRemediateDriver}
+                  onStartScan={() => handleStartScan('quick')}
+                  isScanning={isScanning}
                 />
               )}
 
