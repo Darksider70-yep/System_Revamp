@@ -1,6 +1,9 @@
 {
   "name": "system-revamp-desktop",
   "version": "1.0.0",
+  "private": true,
+  "author": "Daksh Gehlot",
+  "license": "UNLICENSED",
   "description": "System Revamp Endpoint Security - Enterprise Driver Diagnostics & Threat Protection",
   "main": "electron/main.js",
   "scripts": {
