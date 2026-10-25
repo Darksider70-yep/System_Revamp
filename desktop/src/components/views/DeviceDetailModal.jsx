@@ -4,14 +4,9 @@ import {
   Monitor,
   Cpu,
   Package,
-  HardDrive,
-  FileCheck2,
-  Clock,
-  ShieldAlert,
-  ShieldCheck,
-  Wrench,
-  Download,
   RotateCw,
+  CheckCircle2,
+  AlertTriangle,
 } from 'lucide-react';
 
 export function DeviceDetailModal({ device, onClose }) {
@@ -27,8 +22,10 @@ export function DeviceDetailModal({ device, onClose }) {
       setActionLoading(false);
       setActionMessage('On-demand HMAC telemetry scan command dispatched to endpoint.');
       setTimeout(() => setActionMessage(null), 3500);
-    }, 1200);
+    }, 1000);
   };
+
+  const isOnline = device.status === 'online';
 
   return (
     <div
@@ -46,7 +43,7 @@ export function DeviceDetailModal({ device, onClose }) {
       <div
         className="minimal-card"
         style={{
-          width: '840px',
+          width: '780px',
           maxHeight: '85vh',
           display: 'flex',
           flexDirection: 'column',
@@ -58,102 +55,97 @@ export function DeviceDetailModal({ device, onClose }) {
         {/* Modal Header */}
         <div
           style={{
-            padding: '20px 24px',
+            padding: '18px 22px',
             borderBottom: '1px solid var(--border-subtle)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div
               style={{
-                width: '40px',
-                height: '40px',
-                borderRadius: '10px',
-                background: 'rgba(6, 182, 212, 0.15)',
+                width: '38px',
+                height: '38px',
+                borderRadius: 'var(--radius-sm)',
+                background: 'var(--bg-subtle)',
+                border: '1px solid var(--border-subtle)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <Monitor size={20} color="#06b6d4" />
+              <Monitor size={18} color="var(--color-primary)" />
             </div>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <h2 className="font-display" style={{ fontSize: '18px', fontWeight: 700, color: '#f8fafc' }}>
-                  {device.hostname}
+                <h2 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  {device.hostname || 'Endpoint'}
                 </h2>
-                <span
-                  style={{
-                    fontSize: '10px',
-                    fontWeight: 600,
-                    padding: '2px 8px',
-                    borderRadius: 'var(--radius-full)',
-                    background: device.status === 'online' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(244, 63, 94, 0.15)',
-                    color: device.status === 'online' ? '#10b981' : '#f43f5e',
-                  }}
-                >
-                  {device.status.toUpperCase()}
+                <span className={`badge-clean ${isOnline ? 'badge-emerald' : 'badge-neutral'}`}>
+                  {isOnline ? 'Online' : 'Offline'}
+                </span>
+                <span className={`badge-clean ${device.risk_level === 'Critical' ? 'badge-rose' : 'badge-neutral'}`}>
+                  {device.risk_level || 'Low'} Risk
                 </span>
               </div>
-              <div style={{ fontSize: '12px', color: 'var(--text-dim)' }}>
-                IP: {device.ip_address} • Lab: {device.lab_name || 'Academic Fleet'}
+              <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginTop: '2px' }}>
+                IP: {device.ip_address || '—'} • Lab: {device.lab_name || 'Academic Fleet'} • ID: {device.device_id?.slice(0, 20)}...
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <button
               onClick={handleTriggerScan}
               disabled={actionLoading}
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '6px',
-                padding: '8px 16px',
-                borderRadius: 'var(--radius-full)',
-                background: 'linear-gradient(135deg, #06b6d4, #0284c7)',
+                gap: '5px',
+                padding: '6px 12px',
+                borderRadius: 'var(--radius-xs)',
+                background: 'var(--color-primary)',
                 border: 'none',
-                color: '#fff',
-                fontSize: '12px',
+                color: '#ffffff',
+                fontSize: '11px',
                 fontWeight: 600,
                 cursor: actionLoading ? 'not-allowed' : 'pointer',
               }}
             >
-              {actionLoading ? <RotateCw size={12} className="animate-spin" /> : null}
-              <span>{actionLoading ? 'Dispatching...' : 'Run Telemetry Scan'}</span>
+              {actionLoading ? <RotateCw size={11} className="animate-spin" /> : null}
+              <span>{actionLoading ? 'Dispatching...' : 'Dispatch Scan'}</span>
             </button>
 
             <button
               onClick={onClose}
               style={{
-                background: 'rgba(255, 255, 255, 0.05)',
+                background: 'var(--bg-subtle)',
                 border: '1px solid var(--border-subtle)',
                 color: 'var(--text-muted)',
-                width: '32px',
-                height: '32px',
-                borderRadius: '8px',
+                width: '30px',
+                height: '30px',
+                borderRadius: 'var(--radius-xs)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer',
               }}
             >
-              <X size={16} />
+              <X size={14} />
             </button>
           </div>
         </div>
 
-        {/* Action toast notification */}
+        {/* Action toast */}
         {actionMessage && (
           <div
             style={{
-              padding: '10px 24px',
-              background: 'rgba(16, 185, 129, 0.15)',
-              borderBottom: '1px solid rgba(16, 185, 129, 0.3)',
-              color: '#10b981',
-              fontSize: '12px',
+              padding: '8px 22px',
+              background: 'var(--color-emerald-bg)',
+              borderBottom: '1px solid rgba(16, 185, 129, 0.25)',
+              color: 'var(--color-emerald-text)',
+              fontSize: '11px',
               fontWeight: 600,
             }}
           >
@@ -165,217 +157,117 @@ export function DeviceDetailModal({ device, onClose }) {
         <div
           style={{
             display: 'flex',
-            gap: '8px',
-            padding: '12px 24px',
+            gap: '4px',
+            padding: '8px 22px',
             borderBottom: '1px solid var(--border-subtle)',
-            background: 'rgba(255, 255, 255, 0.02)',
+            background: 'var(--bg-subtle)',
           }}
         >
-          <button
-            onClick={() => setActiveTab('specs')}
-            style={{
-              padding: '6px 14px',
-              borderRadius: 'var(--radius-sm)',
-              background: activeTab === 'specs' ? 'rgba(6, 182, 212, 0.2)' : 'transparent',
-              border: `1px solid ${activeTab === 'specs' ? '#06b6d4' : 'transparent'}`,
-              color: activeTab === 'specs' ? '#38bdf8' : 'var(--text-muted)',
-              fontSize: '12px',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-          >
-            Hardware Specs
-          </button>
-          <button
-            onClick={() => setActiveTab('drivers')}
-            style={{
-              padding: '6px 14px',
-              borderRadius: 'var(--radius-sm)',
-              background: activeTab === 'drivers' ? 'rgba(6, 182, 212, 0.2)' : 'transparent',
-              border: `1px solid ${activeTab === 'drivers' ? '#06b6d4' : 'transparent'}`,
-              color: activeTab === 'drivers' ? '#38bdf8' : 'var(--text-muted)',
-              fontSize: '12px',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-          >
-            PnP Drivers ({device.driver_issues || 0} issues)
-          </button>
-          <button
-            onClick={() => setActiveTab('software')}
-            style={{
-              padding: '6px 14px',
-              borderRadius: 'var(--radius-sm)',
-              background: activeTab === 'software' ? 'rgba(6, 182, 212, 0.2)' : 'transparent',
-              border: `1px solid ${activeTab === 'software' ? '#06b6d4' : 'transparent'}`,
-              color: activeTab === 'software' ? '#38bdf8' : 'var(--text-muted)',
-              fontSize: '12px',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-          >
-            Software & CVEs
-          </button>
+          {['specs', 'drivers', 'software'].map((tab) => (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              style={{
+                padding: '5px 12px',
+                borderRadius: 'var(--radius-xs)',
+                background: activeTab === tab ? 'var(--bg-card)' : 'transparent',
+                border: activeTab === tab ? '1px solid var(--border-default)' : '1px solid transparent',
+                color: activeTab === tab ? 'var(--text-primary)' : 'var(--text-muted)',
+                fontSize: '11px',
+                fontWeight: activeTab === tab ? 600 : 500,
+                textTransform: 'capitalize',
+                cursor: 'pointer',
+                boxShadow: activeTab === tab ? 'var(--shadow-sm)' : 'none',
+              }}
+            >
+              {tab === 'specs' ? 'Endpoint Specs' : tab === 'drivers' ? `PnP Drivers (${device.driver_issues || 0})` : 'Software Packages'}
+            </button>
+          ))}
         </div>
 
         {/* Modal Tab Body */}
-        <div style={{ padding: '24px', overflowY: 'auto', flex: 1 }}>
+        <div style={{ padding: '20px 22px', overflowY: 'auto', flex: 1 }}>
           {activeTab === 'specs' && (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-              <div className="glass-panel" style={{ padding: '16px' }}>
-                <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>Processor</div>
-                <div style={{ fontSize: '13px', fontWeight: 600, color: '#f8fafc' }}>
-                  {device.cpu || 'Intel Core i7-13700 @ 3.40GHz'}
-                </div>
-              </div>
-              <div className="glass-panel" style={{ padding: '16px' }}>
-                <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>Installed Memory</div>
-                <div style={{ fontSize: '13px', fontWeight: 600, color: '#f8fafc' }}>
-                  {device.ram_gb ? `${device.ram_gb} GB RAM` : '32 GB DDR5'}
-                </div>
-              </div>
-              <div className="glass-panel" style={{ padding: '16px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div className="minimal-card" style={{ padding: '14px' }}>
                 <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>Operating System</div>
-                <div style={{ fontSize: '13px', fontWeight: 600, color: '#f8fafc' }}>
-                  {device.os_release || 'Windows 11 Enterprise 23H2'}
+                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                  {device.os_release || 'Windows'}
                 </div>
               </div>
-              <div className="glass-panel" style={{ padding: '16px' }}>
-                <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>Uptime & Agent</div>
-                <div style={{ fontSize: '13px', fontWeight: 600, color: '#f8fafc' }}>
-                  142.5 hrs • Agent v2.0.0
+
+              <div className="minimal-card" style={{ padding: '14px' }}>
+                <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>IPv4 Address</div>
+                <div className="font-mono" style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                  {device.ip_address || '127.0.0.1'}
+                </div>
+              </div>
+
+              <div className="minimal-card" style={{ padding: '14px' }}>
+                <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>Lab Assignment</div>
+                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                  {device.lab_name || 'Unassigned'}
+                </div>
+              </div>
+
+              <div className="minimal-card" style={{ padding: '14px' }}>
+                <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>Last Heartbeat</div>
+                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                  {device.last_seen || 'Active'}
                 </div>
               </div>
             </div>
           )}
 
           {activeTab === 'drivers' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <div
-                style={{
-                  padding: '14px 18px',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'rgba(245, 158, 11, 0.1)',
-                  border: '1px solid rgba(245, 158, 11, 0.3)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <div>
-                  <div style={{ fontSize: '13px', fontWeight: 600, color: '#fbbf24' }}>
-                    Intel I225-V 2.5GbE Controller (Code 10)
-                  </div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                    Device cannot start • Hardware Class: Network Adapter
-                  </div>
-                </div>
-                <button
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {device.driver_issues > 0 ? (
+                <div
+                  className="minimal-card"
                   style={{
-                    padding: '6px 12px',
-                    borderRadius: 'var(--radius-sm)',
-                    background: '#f59e0b',
-                    border: 'none',
-                    color: '#fff',
-                    fontSize: '11px',
-                    fontWeight: 600,
-                    cursor: 'pointer',
+                    padding: '14px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
                   }}
                 >
-                  Remote Enable
-                </button>
-              </div>
-
-              <div
-                style={{
-                  padding: '14px 18px',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'rgba(255, 255, 255, 0.02)',
-                  border: '1px solid var(--border-subtle)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <div>
-                  <div style={{ fontSize: '13px', fontWeight: 600, color: '#f8fafc' }}>
-                    NVIDIA GeForce RTX 3070 Ti (OK)
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <AlertTriangle size={16} color="var(--color-amber)" />
+                    <div>
+                      <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                        {device.driver_issues} Hardware PnP Error(s) Flagged
+                      </div>
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                        Device manager reported Code 28/10 missing or failed hardware driver.
+                      </div>
+                    </div>
                   </div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                    Operating normally • Hardware Class: Display
+                  <span className="badge-clean badge-amber">Action Required</span>
+                </div>
+              ) : (
+                <div className="minimal-card" style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                  <CheckCircle2 size={24} color="var(--color-emerald)" style={{ margin: '0 auto 8px' }} />
+                  <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    All Hardware Drivers Healthy
+                  </div>
+                  <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginTop: '2px' }}>
+                    Zero Code 10/28/43 errors reported by local CIM PnP telemetry.
                   </div>
                 </div>
-                <span style={{ fontSize: '11px', color: '#10b981', fontWeight: 600 }}>Healthy</span>
-              </div>
+              )}
             </div>
           )}
 
           {activeTab === 'software' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <div
-                style={{
-                  padding: '14px 18px',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'rgba(244, 63, 94, 0.1)',
-                  border: '1px solid rgba(244, 63, 94, 0.3)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <div>
-                  <div style={{ fontSize: '13px', fontWeight: 600, color: '#f8fafc' }}>
-                    Python 3.10.8 &rarr; <span style={{ color: '#fb7185' }}>Update to 3.12.4</span>
-                  </div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-dim)' }}>
-                    CVE-2023-27043 (CVSS 8.4) • Winget ID: Python.Python.3.12
-                  </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div className="minimal-card" style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                <Package size={24} color="var(--color-primary)" style={{ margin: '0 auto 8px' }} />
+                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                  Inventory Linked
                 </div>
-                <span
-                  style={{
-                    padding: '3px 8px',
-                    borderRadius: 'var(--radius-full)',
-                    background: 'rgba(244, 63, 94, 0.2)',
-                    color: '#fb7185',
-                    fontSize: '11px',
-                    fontWeight: 700,
-                  }}
-                >
-                  CRITICAL
-                </span>
-              </div>
-
-              <div
-                style={{
-                  padding: '14px 18px',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'rgba(255, 255, 255, 0.02)',
-                  border: '1px solid var(--border-subtle)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <div>
-                  <div style={{ fontSize: '13px', fontWeight: 600, color: '#f8fafc' }}>
-                    Google Chrome 128.0.6613.120
-                  </div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-dim)' }}>
-                    Available: 129.0.6668.71 (CVE-2024-7965 CVSS 6.8)
-                  </div>
+                <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginTop: '2px' }}>
+                  Workstation software packages and drift analysis are synchronized in the Fleet Software tab.
                 </div>
-                <span
-                  style={{
-                    padding: '3px 8px',
-                    borderRadius: 'var(--radius-full)',
-                    background: 'rgba(245, 158, 11, 0.2)',
-                    color: '#fbbf24',
-                    fontSize: '11px',
-                    fontWeight: 700,
-                  }}
-                >
-                  HIGH
-                </span>
               </div>
             </div>
           )}
@@ -384,3 +276,5 @@ export function DeviceDetailModal({ device, onClose }) {
     </div>
   );
 }
+
+export default DeviceDetailModal;

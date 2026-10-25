@@ -211,63 +211,69 @@ export function EnrollmentView() {
           Active Tokens
         </h3>
 
-        {tokens.map((tok) => (
-          <div
-            key={tok.id}
-            className="minimal-card"
-            style={{
-              padding: '12px 16px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <div
-                style={{
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '6px',
-                  background: 'var(--bg-base)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <KeyRound size={15} color="var(--color-primary)" />
-              </div>
-              <div>
-                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>{tok.name}</div>
-                <div style={{ fontSize: '11px', color: 'var(--text-dim)' }}>
-                  Lab: {tok.lab_name} • Uses: {tok.current_uses || 0} / {tok.max_uses}
+        {tokens.length === 0 ? (
+          <div className="minimal-card" style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '12px' }}>
+            No enrollment tokens generated yet. Create a token above to distribute to lab technicians or deploy via GPO.
+          </div>
+        ) : (
+          tokens.map((tok) => (
+            <div
+              key={tok.id}
+              className="minimal-card"
+              style={{
+                padding: '12px 16px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <div
+                  style={{
+                    width: '32px',
+                    height: '32px',
+                    borderRadius: '6px',
+                    background: 'var(--bg-subtle)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <KeyRound size={15} color="var(--color-primary)" />
+                </div>
+                <div>
+                  <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>{tok.name}</div>
+                  <div style={{ fontSize: '11px', color: 'var(--text-dim)' }}>
+                    Lab: {tok.lab_name} • Uses: {tok.current_uses || 0} / {tok.max_uses}
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <span className="badge-clean badge-emerald">ACTIVE</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <span className="badge-clean badge-emerald">ACTIVE</span>
 
-              <button
-                onClick={() => handleCopy(tok.id, tok.id)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  padding: '5px 10px',
-                  borderRadius: 'var(--radius-xs)',
-                  background: 'var(--bg-base)',
-                  border: '1px solid var(--border-subtle)',
-                  color: 'var(--text-primary)',
-                  fontSize: '11px',
-                  cursor: 'pointer',
-                }}
-              >
-                {copiedId === tok.id ? <Check size={11} color="var(--color-emerald)" /> : <Copy size={11} />}
-                <span>{copiedId === tok.id ? 'Copied' : 'Copy'}</span>
-              </button>
+                <button
+                  onClick={() => handleCopy(tok.id, tok.id)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    padding: '5px 10px',
+                    borderRadius: 'var(--radius-xs)',
+                    background: 'var(--bg-subtle)',
+                    border: '1px solid var(--border-subtle)',
+                    color: 'var(--text-primary)',
+                    fontSize: '11px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {copiedId === tok.id ? <Check size={11} color="var(--color-emerald)" /> : <Copy size={11} />}
+                  <span>{copiedId === tok.id ? 'Copied' : 'Copy'}</span>
+                </button>
+              </div>
             </div>
-          </div>
-        ))}
+          ))
+        )}
       </div>
     </div>
   );

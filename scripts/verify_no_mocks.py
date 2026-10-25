@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 # Directories to scan relative to workspace root
-SCAN_DIRS = ["agent", "server", "frontend/src"]
+SCAN_DIRS = ["agent", "server", "frontend/src", "desktop/src"]
 
 # Paths / directories to exclude entirely
 EXCLUDE_DIRS = {

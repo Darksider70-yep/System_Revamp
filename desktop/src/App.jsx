@@ -25,6 +25,18 @@ export function App() {
   const [currentTab, setCurrentTab] = useState('protection');
   const [refreshRate, setRefreshRate] = useState('10s');
   const [serverOnline, setServerOnline] = useState(false);
+  const [theme, setTheme] = useState(() => {
+    return localStorage.getItem('sr_theme') || 'dark';
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('sr_theme', theme);
+  }, [theme]);
+
+  const handleToggleTheme = () => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  };
 
   // Endpoint Local Telemetry States
   const [isScanning, setIsScanning] = useState(false);
@@ -191,6 +203,8 @@ export function App() {
         refreshRate={refreshRate}
         onChangeRefreshRate={setRefreshRate}
         serverOnline={serverOnline}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
       />
 
       {/* Main Container */}
@@ -292,6 +306,8 @@ export function App() {
             <SettingsView
               refreshRate={refreshRate}
               onChangeRefreshRate={setRefreshRate}
+              theme={theme}
+              onToggleTheme={handleToggleTheme}
             />
           )}
         </main>

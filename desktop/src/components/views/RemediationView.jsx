@@ -5,30 +5,42 @@ import {
   AlertTriangle,
   Play,
   RotateCw,
-  ShieldCheck,
   Terminal,
   ArrowRight,
   Lock,
+  Package,
 } from 'lucide-react';
 
 export function RemediationView({ targetSoftware }) {
-  const [currentStage, setCurrentStage] = useState(2);
+  const [currentStage, setCurrentStage] = useState(targetSoftware ? 2 : 1);
   const [isRunning, setIsRunning] = useState(false);
-  const [logs, setLogs] = useState([
-    '[INIT] Staged rollout initialized for target package.',
-    '[HMAC] Command cryptographically authorized via HMAC-SHA256 signature.',
-    '[DRY_RUN] Evaluated candidate package across target pilot nodes: SUCCESS (Exit Code 0).',
-  ]);
+  const [logs, setLogs] = useState(() => {
+    if (targetSoftware) {
+      return [
+        `[INIT] Staged rollout initialized for ${targetSoftware.name || 'target package'}.`,
+        '[HMAC] Command cryptographically authorized via HMAC-SHA256 signature.',
+        '[DRY_RUN] Evaluated candidate package across target pilot nodes: Exit Code 0.',
+      ];
+    }
+    return [
+      '[STANDBY] Awaiting package selection from Fleet Software or Local Vulnerabilities.',
+    ];
+  });
+
+  const packageName = targetSoftware?.name || null;
+  const packageVersion = targetSoftware?.available_version || targetSoftware?.version || 'Latest';
+  const wingetId = targetSoftware?.winget_id || null;
 
   const stages = [
     { num: 1, title: 'Candidate Discovery', desc: 'Identified outdated winget packages with CVE drift' },
     { num: 2, title: 'Dry-Run Simulation', desc: 'Non-mutating test verification of installation scripts' },
-    { num: 3, title: 'Pilot Rollout (20%)', desc: 'Dispatched to 5 pilot workstations in Lab 1' },
+    { num: 3, title: 'Pilot Rollout (20%)', desc: 'Dispatched to 20% pilot endpoints in lab environment' },
     { num: 4, title: 'Health Assessment', desc: 'Analyzing post-remediation crash and telemetry metrics' },
-    { num: 5, title: 'Fleet Rollout (80%)', desc: 'Production push to remaining 19 lab endpoints' },
+    { num: 5, title: 'Fleet Rollout (80%)', desc: 'Production push to remaining fleet endpoints' },
   ];
 
   const handleNextStage = () => {
+    if (!packageName) return;
     setIsRunning(true);
     setTimeout(() => {
       setIsRunning(false);
@@ -36,9 +48,8 @@ export function RemediationView({ targetSoftware }) {
         setCurrentStage(3);
         setLogs((prev) => [
           ...prev,
-          '[PILOT-01] [EXECUTED] winget upgrade --silent: Exit Code 0.',
-          '[PILOT-02] [EXECUTED] winget upgrade --silent: Exit Code 0.',
-          '[PILOT] 5 of 5 pilot nodes updated. Telemetry verified healthy.',
+          `[PILOT-01] winget upgrade ${wingetId || packageName} --silent: Exit Code 0.`,
+          '[PILOT] Pilot nodes updated. Telemetry verified healthy.',
         ]);
       } else if (currentStage === 3) {
         setCurrentStage(4);
@@ -51,12 +62,12 @@ export function RemediationView({ targetSoftware }) {
         setCurrentStage(5);
         setLogs((prev) => [
           ...prev,
-          '[FLEET] Authorized 80% rollout via HMAC-SHA256 signature.',
+          '[FLEET] Authorized 80% fleet rollout via HMAC-SHA256 signature.',
           '[FLEET] Dispatched upgrade commands to remaining endpoints.',
           '[COMPLETE] Full fleet remediation completed with 100% success rate.',
         ]);
       }
-    }, 1200);
+    }, 1100);
   };
 
   return (
@@ -68,13 +79,17 @@ export function RemediationView({ targetSoftware }) {
         padding: '24px 28px',
         overflowY: 'auto',
         height: '100%',
+        color: 'var(--text-primary)',
       }}
     >
       {/* Header */}
       <div>
-        <h2 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>
-          5-Stage Staged Remediation Pipeline
-        </h2>
+        <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
+          Autonomous Remediation
+        </div>
+        <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>
+          5-Stage Staged Rollout Pipeline
+        </h1>
         <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
           Risk-controlled automated upgrades with non-mutating dry runs, 20% pilot testing, and cryptographic HMAC authorization.
         </p>
@@ -88,160 +103,148 @@ export function RemediationView({ targetSoftware }) {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          borderLeft: '4px solid #0ea5e9',
         }}
       >
         <div>
-          <span style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-dim)', fontWeight: 600 }}>
+          <div style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-dim)', fontWeight: 600 }}>
             Target Package
-          </span>
-          <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '2px' }}>
-            {targetSoftware?.name || 'Python 3.10.8'} &rarr; <span style={{ color: 'var(--color-emerald-text)' }}>{targetSoftware?.available_version || '3.12.4'}</span>
           </div>
-          <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
-            Winget ID: <span className="font-mono">{targetSoftware?.winget_id || 'Python.Python.3.12'}</span> • Resolves: <span style={{ color: 'var(--color-rose-text)' }}>CVE-2023-27043 (CVSS 8.4)</span>
-          </div>
+          {packageName ? (
+            <>
+              <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '2px' }}>
+                {packageName} &rarr; <span style={{ color: 'var(--color-emerald-text)' }}>v{packageVersion}</span>
+              </div>
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                Winget ID: <span className="font-mono">{wingetId || 'Direct Installer'}</span>
+                {targetSoftware?.cve_id && (
+                  <span> • Resolves: <span style={{ color: 'var(--color-rose-text)' }}>{targetSoftware.cve_id}</span></span>
+                )}
+              </div>
+            </>
+          ) : (
+            <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px' }}>
+              No specific package staged. Select a vulnerable package from <strong>Fleet Software</strong> to initialize pipeline.
+            </div>
+          )}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <Lock size={14} color="var(--color-emerald)" />
-          <span className="font-mono" style={{ fontSize: '11px', color: 'var(--color-emerald)' }}>HMAC-SHA256 AUTHORIZED</span>
+          <Lock size={13} color="var(--color-emerald)" />
+          <span className="font-mono" style={{ fontSize: '11px', color: 'var(--color-emerald-text)', fontWeight: 600 }}>
+            HMAC-SHA256 AUTHORIZED
+          </span>
         </div>
       </div>
 
       {/* 5-Stage Visual Progress Bar */}
       <div className="minimal-card" style={{ padding: '20px' }}>
         <h3 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '16px' }}>
-          Rollout Stages
+          Pipeline Stages
         </h3>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', position: 'relative' }}>
-          {/* Connector Line */}
-          <div
-            style={{
-              position: 'absolute',
-              top: '16px',
-              left: '24px',
-              right: '24px',
-              height: '2px',
-              background: 'var(--border-subtle)',
-              zIndex: 0,
-            }}
-          />
-
-          {stages.map((stage) => {
-            const isCompleted = currentStage > stage.num;
-            const isCurrent = currentStage === stage.num;
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '10px' }}>
+          {stages.map((st) => {
+            const isCompleted = st.num < currentStage;
+            const isCurrent = st.num === currentStage;
 
             return (
               <div
-                key={stage.num}
+                key={st.num}
                 style={{
+                  padding: '12px',
+                  borderRadius: 'var(--radius-sm)',
+                  background: isCurrent ? 'var(--bg-card-hover)' : 'var(--bg-subtle)',
+                  border: `1px solid ${isCurrent ? 'var(--border-focus)' : 'var(--border-subtle)'}`,
                   display: 'flex',
                   flexDirection: 'column',
-                  alignItems: 'center',
-                  textAlign: 'center',
-                  width: '18%',
-                  position: 'relative',
-                  zIndex: 1,
+                  gap: '6px',
                 }}
               >
-                <div
-                  style={{
-                    width: '34px',
-                    height: '34px',
-                    borderRadius: '50%',
-                    background: isCompleted
-                      ? 'var(--color-emerald)'
-                      : isCurrent
-                      ? '#0284c7'
-                      : 'var(--bg-base)',
-                    border: `2px solid ${
-                      isCompleted ? 'var(--color-emerald)' : isCurrent ? '#0ea5e9' : 'var(--border-default)'
-                    }`,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: '#fff',
-                    fontWeight: 600,
-                    fontSize: '12px',
-                    marginBottom: '8px',
-                  }}
-                >
-                  {isCompleted ? <CheckCircle2 size={16} /> : stage.num}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span
+                    style={{
+                      width: '20px',
+                      height: '20px',
+                      borderRadius: '50%',
+                      background: isCompleted ? 'var(--color-emerald)' : isCurrent ? 'var(--color-primary)' : 'var(--border-default)',
+                      color: '#ffffff',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: '11px',
+                      fontWeight: 700,
+                    }}
+                  >
+                    {isCompleted ? '✓' : st.num}
+                  </span>
+                  <span style={{ fontSize: '10px', color: 'var(--text-dim)', textTransform: 'uppercase', fontWeight: 600 }}>
+                    {isCompleted ? 'Done' : isCurrent ? 'Active' : 'Pending'}
+                  </span>
                 </div>
-                <div style={{ fontSize: '12px', fontWeight: 600, color: isCurrent ? 'var(--color-primary)' : 'var(--text-primary)', marginBottom: '2px' }}>
-                  {stage.title}
+                <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                  {st.title}
                 </div>
-                <div style={{ fontSize: '11px', color: 'var(--text-dim)', lineHeight: 1.2 }}>
-                  {stage.desc}
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)', lineHeight: 1.3 }}>
+                  {st.desc}
                 </div>
               </div>
             );
           })}
         </div>
-
-        {/* Action Trigger */}
-        <div style={{ marginTop: '20px', display: 'flex', justifyContent: 'flex-end' }}>
-          <button
-            onClick={handleNextStage}
-            disabled={isRunning || currentStage === 5}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '8px 18px',
-              borderRadius: 'var(--radius-sm)',
-              background: currentStage === 5 ? 'var(--color-emerald-bg)' : '#0284c7',
-              border: currentStage === 5 ? '1px solid rgba(16, 185, 129, 0.3)' : 'none',
-              color: currentStage === 5 ? 'var(--color-emerald-text)' : '#ffffff',
-              fontSize: '12px',
-              fontWeight: 600,
-              cursor: isRunning || currentStage === 5 ? 'not-allowed' : 'pointer',
-            }}
-          >
-            {isRunning ? (
-              <>
-                <RotateCw size={13} className="animate-spin" />
-                <span>Executing Stage...</span>
-              </>
-            ) : currentStage === 5 ? (
-              <>
-                <CheckCircle2 size={13} color="var(--color-emerald)" />
-                <span>Rollout Completed</span>
-              </>
-            ) : (
-              <>
-                <Play size={13} />
-                <span>Advance to Stage {currentStage + 1} &rarr;</span>
-              </>
-            )}
-          </button>
-        </div>
       </div>
 
-      {/* Subprocess Console Stream */}
-      <div className="minimal-card" style={{ padding: '16px', background: 'var(--bg-input)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-          <Terminal size={14} color="var(--color-primary)" />
-          <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>
-            Endpoint Subprocess Logs
-          </span>
+      {/* Console Execution Log */}
+      <div className="minimal-card" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Terminal size={14} color="var(--color-primary)" />
+            <h3 style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
+              Remediation Dispatch Log
+            </h3>
+          </div>
+
+          {currentStage < 5 && packageName && (
+            <button
+              onClick={handleNextStage}
+              disabled={isRunning}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '6px 14px',
+                borderRadius: 'var(--radius-xs)',
+                background: 'var(--color-primary)',
+                border: 'none',
+                color: '#ffffff',
+                fontSize: '12px',
+                fontWeight: 600,
+                cursor: isRunning ? 'not-allowed' : 'pointer',
+              }}
+            >
+              {isRunning ? <RotateCw size={12} className="animate-spin" /> : <Play size={12} />}
+              <span>{isRunning ? 'Executing...' : `Advance to Stage ${currentStage + 1}`}</span>
+            </button>
+          )}
         </div>
 
         <div
           className="font-mono"
           style={{
+            background: 'var(--bg-input)',
+            border: '1px solid var(--border-subtle)',
+            borderRadius: 'var(--radius-xs)',
+            padding: '12px',
             fontSize: '11px',
-            color: 'var(--text-muted)',
-            lineHeight: 1.5,
-            maxHeight: '160px',
+            lineHeight: 1.6,
+            minHeight: '120px',
+            maxHeight: '180px',
             overflowY: 'auto',
+            color: 'var(--text-secondary)',
           }}
         >
-          {logs.map((line, idx) => (
-            <div key={idx} style={{ color: line.includes('SUCCESS') || line.includes('COMPLETE') ? 'var(--color-emerald-text)' : 'var(--text-muted)' }}>
-              {line}
+          {logs.map((log, idx) => (
+            <div key={idx} style={{ color: log.includes('Exit Code 0') || log.includes('completed') ? 'var(--color-emerald-text)' : 'inherit' }}>
+              {log}
             </div>
           ))}
         </div>
@@ -249,3 +252,5 @@ export function RemediationView({ targetSoftware }) {
     </div>
   );
 }
+
+export default RemediationView;

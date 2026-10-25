@@ -5,13 +5,11 @@ import {
   CheckCircle2,
   RefreshCw,
   Search,
-  Filter,
   Wrench,
-  HelpCircle,
 } from 'lucide-react';
 
 export function DriversView({ drivers = [], onRemediateDriver }) {
-  const [filter, setFilter] = useState('all'); // 'all', 'issues', 'critical'
+  const [filter, setFilter] = useState('all'); // 'all', 'issues'
   const [searchQuery, setSearchQuery] = useState('');
   const [fixingDeviceId, setFixingDeviceId] = useState(null);
 
@@ -61,52 +59,37 @@ export function DriversView({ drivers = [], onRemediateDriver }) {
         display: 'flex',
         flexDirection: 'column',
         gap: '20px',
-        padding: '28px 32px',
+        padding: '24px 28px',
         overflowY: 'auto',
         height: '100%',
+        color: 'var(--text-primary)',
       }}
     >
       {/* Header Strip */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div>
-          <h2 className="font-display" style={{ fontSize: '22px', fontWeight: 700, color: '#f8fafc', marginBottom: '4px' }}>
+          <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
+            Hardware Telemetry
+          </div>
+          <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>
             Hardware & PnP Driver Diagnostics
-          </h2>
+          </h1>
           <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
             Inspecting Windows CIM PnP entities for Code 28 (missing), Code 10 (failed start), and Code 22 (disabled).
           </p>
         </div>
 
         {/* Stats Badge */}
-        <div
-          style={{
-            padding: '6px 14px',
-            borderRadius: 'var(--radius-full)',
-            background: issueCount === 0 ? 'rgba(16, 185, 129, 0.12)' : 'rgba(245, 158, 11, 0.12)',
-            border: `1px solid ${issueCount === 0 ? 'rgba(16, 185, 129, 0.25)' : 'rgba(245, 158, 11, 0.25)'}`,
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-          }}
-        >
-          {issueCount === 0 ? <CheckCircle2 size={16} color="#10b981" /> : <AlertTriangle size={16} color="#f59e0b" />}
-          <span style={{ fontSize: '12px', fontWeight: 600, color: issueCount === 0 ? '#10b981' : '#f59e0b' }}>
-            {issueCount === 0 ? 'All Drivers Healthy' : `${issueCount} Problem Device(s)`}
-          </span>
+        <div className={`badge-clean ${issueCount === 0 ? 'badge-emerald' : 'badge-amber'}`}>
+          {issueCount === 0 ? <CheckCircle2 size={14} /> : <AlertTriangle size={14} />}
+          <span>{issueCount === 0 ? 'All Drivers Healthy' : `${issueCount} Problem Device(s)`}</span>
         </div>
       </div>
 
       {/* Filter and Search Bar */}
-      <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-        <div
-          style={{
-            flex: 1,
-            position: 'relative',
-            display: 'flex',
-            alignItems: 'center',
-          }}
-        >
-          <Search size={16} color="var(--text-dim)" style={{ position: 'absolute', left: '12px' }} />
+      <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+        <div style={{ flex: 1, position: 'relative', display: 'flex', alignItems: 'center' }}>
+          <Search size={14} color="var(--text-dim)" style={{ position: 'absolute', left: '12px' }} />
           <input
             type="text"
             placeholder="Search devices by name, manufacturer, or DeviceID..."
@@ -114,29 +97,39 @@ export function DriversView({ drivers = [], onRemediateDriver }) {
             onChange={(e) => setSearchQuery(e.target.value)}
             style={{
               width: '100%',
-              padding: '10px 14px 10px 36px',
-              borderRadius: 'var(--radius-md)',
-              background: 'rgba(16, 24, 44, 0.8)',
+              padding: '9px 12px 9px 34px',
+              borderRadius: 'var(--radius-sm)',
+              background: 'var(--bg-card)',
               border: '1px solid var(--border-subtle)',
-              color: '#f8fafc',
+              color: 'var(--text-primary)',
               fontSize: '13px',
               outline: 'none',
             }}
           />
         </div>
 
-        <div style={{ display: 'flex', gap: '6px' }}>
+        <div
+          style={{
+            display: 'flex',
+            gap: '2px',
+            background: 'var(--bg-subtle)',
+            padding: '2px',
+            borderRadius: 'var(--radius-sm)',
+            border: '1px solid var(--border-subtle)',
+          }}
+        >
           <button
             onClick={() => setFilter('all')}
             style={{
-              padding: '8px 14px',
-              borderRadius: 'var(--radius-sm)',
-              background: filter === 'all' ? 'rgba(6, 182, 212, 0.2)' : 'rgba(255, 255, 255, 0.05)',
-              border: `1px solid ${filter === 'all' ? '#06b6d4' : 'transparent'}`,
-              color: filter === 'all' ? '#38bdf8' : 'var(--text-muted)',
+              padding: '5px 12px',
+              borderRadius: 'var(--radius-xs)',
+              background: filter === 'all' ? 'var(--bg-card)' : 'transparent',
+              border: filter === 'all' ? '1px solid var(--border-default)' : '1px solid transparent',
+              color: filter === 'all' ? 'var(--text-primary)' : 'var(--text-muted)',
               fontSize: '12px',
-              fontWeight: 500,
+              fontWeight: filter === 'all' ? 600 : 500,
               cursor: 'pointer',
+              boxShadow: filter === 'all' ? 'var(--shadow-sm)' : 'none',
             }}
           >
             All ({drivers.length})
@@ -144,14 +137,15 @@ export function DriversView({ drivers = [], onRemediateDriver }) {
           <button
             onClick={() => setFilter('issues')}
             style={{
-              padding: '8px 14px',
-              borderRadius: 'var(--radius-sm)',
-              background: filter === 'issues' ? 'rgba(245, 158, 11, 0.2)' : 'rgba(255, 255, 255, 0.05)',
-              border: `1px solid ${filter === 'issues' ? '#f59e0b' : 'transparent'}`,
-              color: filter === 'issues' ? '#fbbf24' : 'var(--text-muted)',
+              padding: '5px 12px',
+              borderRadius: 'var(--radius-xs)',
+              background: filter === 'issues' ? 'var(--bg-card)' : 'transparent',
+              border: filter === 'issues' ? '1px solid var(--border-default)' : '1px solid transparent',
+              color: filter === 'issues' ? 'var(--color-amber-text)' : 'var(--text-muted)',
               fontSize: '12px',
-              fontWeight: 500,
+              fontWeight: filter === 'issues' ? 600 : 500,
               cursor: 'pointer',
+              boxShadow: filter === 'issues' ? 'var(--shadow-sm)' : 'none',
             }}
           >
             Issues ({issueCount})
@@ -160,10 +154,10 @@ export function DriversView({ drivers = [], onRemediateDriver }) {
       </div>
 
       {/* Driver List Table / Cards */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
         {filteredDrivers.length === 0 ? (
           <div
-            className="glass-panel"
+            className="minimal-card"
             style={{
               padding: '40px',
               textAlign: 'center',
@@ -171,7 +165,9 @@ export function DriversView({ drivers = [], onRemediateDriver }) {
               fontSize: '13px',
             }}
           >
-            No hardware devices matched your current filter.
+            {drivers.length === 0
+              ? 'No hardware devices detected. Start an on-demand scan to inspect local CIM PnP entities.'
+              : 'No hardware devices matched your current filter.'}
           </div>
         ) : (
           filteredDrivers.map((device, idx) => {
@@ -181,14 +177,13 @@ export function DriversView({ drivers = [], onRemediateDriver }) {
             return (
               <div
                 key={device.device_id || idx}
-                className="glass-panel"
+                className="minimal-card"
                 style={{
-                  padding: '16px 20px',
+                  padding: '14px 18px',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   gap: '16px',
-                  borderLeft: `3px solid ${hasError ? '#f59e0b' : '#10b981'}`,
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flex: 1, minWidth: 0 }}>
@@ -196,24 +191,25 @@ export function DriversView({ drivers = [], onRemediateDriver }) {
                     style={{
                       width: '36px',
                       height: '36px',
-                      borderRadius: '8px',
-                      background: hasError ? 'rgba(245, 158, 11, 0.15)' : 'rgba(16, 185, 129, 0.12)',
+                      borderRadius: 'var(--radius-sm)',
+                      background: 'var(--bg-subtle)',
+                      border: '1px solid var(--border-subtle)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                       flexShrink: 0,
                     }}
                   >
-                    <Cpu size={18} color={hasError ? '#f59e0b' : '#10b981'} />
+                    <Cpu size={18} color={hasError ? 'var(--color-amber)' : 'var(--color-emerald)'} />
                   </div>
 
                   <div style={{ minWidth: 0 }}>
                     <div
                       style={{
-                        fontSize: '14px',
+                        fontSize: '13px',
                         fontWeight: 600,
-                        color: '#f8fafc',
-                        marginBottom: '3px',
+                        color: 'var(--text-primary)',
+                        marginBottom: '2px',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
@@ -221,7 +217,7 @@ export function DriversView({ drivers = [], onRemediateDriver }) {
                     >
                       {device.name}
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '11px', color: 'var(--text-dim)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '11px', color: 'var(--text-dim)' }}>
                       <span>Mfr: {device.manufacturer || 'Standard System'}</span>
                       <span>•</span>
                       <span className="font-mono" style={{ maxWidth: '300px', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -232,13 +228,13 @@ export function DriversView({ drivers = [], onRemediateDriver }) {
                 </div>
 
                 {/* Status & Action */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexShrink: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexShrink: 0 }}>
                   <div style={{ textAlign: 'right' }}>
                     <div
                       style={{
                         fontSize: '12px',
                         fontWeight: 600,
-                        color: hasError ? '#fbbf24' : '#10b981',
+                        color: hasError ? 'var(--color-amber-text)' : 'var(--color-emerald-text)',
                       }}
                     >
                       {hasError ? `Code ${device.errorCode}` : 'Healthy (OK)'}
@@ -246,25 +242,25 @@ export function DriversView({ drivers = [], onRemediateDriver }) {
                     <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{errText}</div>
                   </div>
 
-                  {hasError && (
+                  {hasError && onRemediateDriver && (
                     <button
                       disabled={fixingDeviceId === device.device_id}
                       onClick={() => handleFix(device.device_id)}
                       style={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: '6px',
-                        padding: '8px 14px',
-                        borderRadius: 'var(--radius-sm)',
-                        background: 'linear-gradient(135deg, #f59e0b, #d97706)',
+                        gap: '5px',
+                        padding: '6px 12px',
+                        borderRadius: 'var(--radius-xs)',
+                        background: 'var(--color-amber)',
                         border: 'none',
                         color: '#ffffff',
-                        fontSize: '12px',
+                        fontSize: '11px',
                         fontWeight: 600,
                         cursor: 'pointer',
                       }}
                     >
-                      <Wrench size={13} />
+                      <Wrench size={12} />
                       <span>{fixingDeviceId === device.device_id ? 'Repairing...' : 'Fix Device'}</span>
                     </button>
                   )}
@@ -277,3 +273,5 @@ export function DriversView({ drivers = [], onRemediateDriver }) {
     </div>
   );
 }
+
+export default DriversView;

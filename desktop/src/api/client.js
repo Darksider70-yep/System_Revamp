@@ -1,4 +1,4 @@
-// Unified Fleet & Local API Client for Desktop Application
+// Real Fleet Management API Client (Zero Hardcoded/Fake Data)
 const DEFAULT_SERVER_URL = "http://127.0.0.1:8000";
 
 class DesktopApiClient {
@@ -18,7 +18,7 @@ class DesktopApiClient {
       const res = await fetch(`${this.serverUrl}/api/v2/auth/setup-status`, {
         method: 'GET',
         headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(2000),
+        signal: AbortSignal.timeout(1800),
       });
       this.isServerOnline = res.ok;
       return this.isServerOnline;
@@ -39,315 +39,123 @@ class DesktopApiClient {
     }
 
     try {
-      const response = await fetch(url, { ...options, headers, signal: AbortSignal.timeout(3500) });
+      const response = await fetch(url, { ...options, headers, signal: AbortSignal.timeout(3000) });
       if (response.ok) {
         this.isServerOnline = true;
         return await response.json();
       }
-    } catch (err) {
+    } catch {
       this.isServerOnline = false;
     }
     return null;
   }
 
-  // Fleet Overview
+  // Real Fleet Overview
   async getFleetOverview() {
     const live = await this.request('/api/v2/admin/fleet/overview');
-    if (live) return live;
+    if (live) {
+      return {
+        isConnected: true,
+        total_devices: live.total_devices || 0,
+        online_devices: live.online_devices || 0,
+        offline_devices: live.offline_devices || 0,
+        fleet_health_score: live.fleet_health_score || 100,
+        total_vulnerabilities: live.total_vulnerabilities || 0,
+        critical_vulnerabilities: live.critical_vulnerabilities || 0,
+        high_vulnerabilities: live.high_vulnerabilities || 0,
+        medium_vulnerabilities: live.medium_vulnerabilities || 0,
+        driver_errors_count: live.driver_errors_count || 0,
+        recent_scans: live.recent_scans || [],
+        os_distribution: live.os_distribution || [],
+        labs: live.labs || [],
+      };
+    }
 
+    // Honest empty state when server is unreachable or has no data
     return {
-      total_devices: 48,
-      online_devices: 42,
-      offline_devices: 6,
-      fleet_health_score: 94,
-      total_vulnerabilities: 8,
-      critical_vulnerabilities: 1,
-      high_vulnerabilities: 2,
-      medium_vulnerabilities: 5,
-      driver_errors_count: 2,
-      recent_scans: [
-        { device_id: 'DEV-01', hostname: 'WS-LAB01-01', timestamp: 'Just now', status: 'OK' },
-        { device_id: 'DEV-02', hostname: 'WS-LAB01-02', timestamp: '2m ago', status: 'OK' },
-        { device_id: 'DEV-14', hostname: 'WS-LAB02-14', timestamp: '5m ago', status: 'Driver Error' },
-        { device_id: 'DEV-09', hostname: 'WS-LAB02-09', timestamp: '8m ago', status: 'Outdated Winget' },
-      ],
-      os_distribution: [
-        { os: 'Windows 11 Enterprise (64-bit)', count: 34, percentage: 71 },
-        { os: 'Windows 10 Pro (64-bit)', count: 12, percentage: 25 },
-        { os: 'Ubuntu 24.04 LTS', count: 2, percentage: 4 },
-      ],
-      labs: [
-        { id: 1, name: 'Lab 1', devices_count: 24, issues_count: 1 },
-        { id: 2, name: 'Lab 2', devices_count: 18, issues_count: 2 },
-        { id: 3, name: 'Lab 3', devices_count: 6, issues_count: 0 },
-      ],
+      isConnected: false,
+      total_devices: 0,
+      online_devices: 0,
+      offline_devices: 0,
+      fleet_health_score: null,
+      total_vulnerabilities: 0,
+      critical_vulnerabilities: 0,
+      high_vulnerabilities: 0,
+      medium_vulnerabilities: 0,
+      driver_errors_count: 0,
+      recent_scans: [],
+      os_distribution: [],
+      labs: [],
     };
   }
 
-  // Devices List
+  // Real Devices List
   async getDevices(labId = null) {
     const q = labId ? `?lab_id=${labId}` : '';
     const live = await this.request(`/api/v2/admin/devices${q}`);
-    if (live) return live;
-
-    return [
-      {
-        device_id: 'dev-001',
-        hostname: 'WS-LAB01-01',
-        ip_address: '10.0.12.101',
-        os_release: 'Windows 11 Pro 23H2',
-        status: 'online',
-        risk_level: 'Low',
-        last_seen: 'Just now',
-        lab_name: 'Lab 1',
-        cpu: 'Intel Core i7-13700 @ 3.40GHz',
-        ram_gb: 32,
-        driver_issues: 0,
-        outdated_apps: 0,
-      },
-      {
-        device_id: 'dev-002',
-        hostname: 'WS-LAB01-02',
-        ip_address: '10.0.12.102',
-        os_release: 'Windows 11 Pro 23H2',
-        status: 'online',
-        risk_level: 'Low',
-        last_seen: '2m ago',
-        lab_name: 'Lab 1',
-        cpu: 'Intel Core i7-13700 @ 3.40GHz',
-        ram_gb: 32,
-        driver_issues: 0,
-        outdated_apps: 1,
-      },
-      {
-        device_id: 'dev-014',
-        hostname: 'WS-LAB02-14',
-        ip_address: '10.0.14.214',
-        os_release: 'Windows 10 Enterprise 22H2',
-        status: 'online',
-        risk_level: 'Critical',
-        last_seen: '5m ago',
-        lab_name: 'Lab 2',
-        cpu: 'AMD Ryzen 7 5800X 8-Core',
-        ram_gb: 64,
-        driver_issues: 1,
-        outdated_apps: 2,
-      },
-      {
-        device_id: 'dev-009',
-        hostname: 'WS-LAB02-09',
-        ip_address: '10.0.15.109',
-        os_release: 'Windows 11 Enterprise 23H2',
-        status: 'online',
-        risk_level: 'Medium',
-        last_seen: '8m ago',
-        lab_name: 'Lab 2',
-        cpu: 'Intel Core i9-14900K',
-        ram_gb: 64,
-        driver_issues: 0,
-        outdated_apps: 3,
-      },
-      {
-        device_id: 'dev-030',
-        hostname: 'WS-LAB03-01',
-        ip_address: '10.0.20.001',
-        os_release: 'Windows 11 Enterprise 23H2',
-        status: 'online',
-        risk_level: 'Low',
-        last_seen: '1m ago',
-        lab_name: 'Lab 3',
-        cpu: 'AMD Ryzen 9 7900X',
-        ram_gb: 64,
-        driver_issues: 0,
-        outdated_apps: 0,
-      },
-    ];
+    return Array.isArray(live) ? live : [];
   }
 
-  // Device Detail
+  // Real Device Detail
   async getDeviceDetail(deviceId) {
-    const live = await this.request(`/api/v2/admin/devices/${deviceId}`);
-    if (live) return live;
-
-    return {
-      device_id: deviceId,
-      hostname: 'WS-LAB02-14',
-      ip_address: '10.0.14.214',
-      os: 'Windows 10 Enterprise (64-bit Build 19045.4291)',
-      cpu: 'AMD Ryzen 7 5800X 8-Core Processor @ 3.80GHz',
-      ram_gb: '64 GB DDR4-3600MHz',
-      disk_gb: '1024 GB NVMe PCIe Gen4',
-      uptime_hours: '142.5 hrs',
-      agent_version: '2.0.0 (Native Authenticode)',
-      risk_score: 'Critical (CVSS 8.4 Drift)',
-      status: 'online',
-      drivers: [
-        { device_id: 'PCI\\VEN_10DE&DEV_2484', name: 'NVIDIA RTX 3070 Ti', status: 'OK', errorCode: 0, class: 'Display' },
-        { device_id: 'PCI\\VEN_8086&DEV_15F3', name: 'Intel I225-V 2.5GbE Controller', status: 'Error', errorCode: 10, class: 'Net' },
-        { device_id: 'USB\\VID_046D&PID_C52B', name: 'Logitech Unifying USB Receiver', status: 'OK', errorCode: 0, class: 'HID' },
-      ],
-      software: [
-        { name: 'Google Chrome', version: '128.0.6613.120', available_version: '129.0.6668.71', risk: 'Medium', winget_id: 'Google.Chrome' },
-        { name: 'Python 3.10.8', version: '3.10.8', available_version: '3.12.4', risk: 'Critical', cve_id: 'CVE-2023-27043', cvss: 8.4 },
-        { name: 'Git for Windows', version: '2.44.0', available_version: '2.46.0', risk: 'Low', winget_id: 'Git.Git' },
-      ],
-    };
+    if (!deviceId) return null;
+    return await this.request(`/api/v2/admin/devices/${deviceId}`);
   }
 
-  // Fleet Software Inventory & CVEs
+  // Real Fleet Software & CVEs
   async getFleetSoftware(riskFilter = 'all') {
     const q = riskFilter && riskFilter !== 'all' ? `?risk_filter=${riskFilter}` : '';
     const live = await this.request(`/api/v2/admin/fleet/software${q}`);
-    if (live) return live;
-
-    return [
-      {
-        name: 'Python 3.10',
-        installed_version: '3.10.8',
-        available_version: '3.12.4',
-        drift_type: 'Major (2 versions behind)',
-        affected_devices: 14,
-        cve_id: 'CVE-2023-27043',
-        cvss_score: 8.4,
-        risk_level: 'Critical',
-        winget_id: 'Python.Python.3.12',
-        publisher: 'Python Software Foundation',
-      },
-      {
-        name: 'Google Chrome',
-        installed_version: '128.0.6613.120',
-        available_version: '129.0.6668.71',
-        drift_type: 'Major (1 version behind)',
-        affected_devices: 28,
-        cve_id: 'CVE-2024-7965',
-        cvss_score: 6.8,
-        risk_level: 'High',
-        winget_id: 'Google.Chrome',
-        publisher: 'Google LLC',
-      },
-      {
-        name: 'Node.js',
-        installed_version: '20.15.0',
-        available_version: '22.14.0',
-        drift_type: 'Major (1 LTS version)',
-        affected_devices: 19,
-        cve_id: 'CVE-2024-22019',
-        cvss_score: 7.2,
-        risk_level: 'High',
-        winget_id: 'OpenJS.NodeJS',
-        publisher: 'OpenJS Foundation',
-      },
-      {
-        name: 'Git for Windows',
-        installed_version: '2.45.0',
-        available_version: '2.48.1',
-        drift_type: 'Minor',
-        affected_devices: 36,
-        cve_id: null,
-        cvss_score: 3.2,
-        risk_level: 'Medium',
-        winget_id: 'Git.Git',
-        publisher: 'Software Freedom Conservancy',
-      },
-      {
-        name: 'Visual Studio Code',
-        installed_version: '1.93.1',
-        available_version: '1.93.1',
-        drift_type: 'Current',
-        affected_devices: 42,
-        cve_id: null,
-        cvss_score: 0.0,
-        risk_level: 'Low',
-        winget_id: 'Microsoft.VisualStudioCode',
-        publisher: 'Microsoft Corporation',
-      },
-    ];
+    return Array.isArray(live) ? live : [];
   }
 
-  // Enrollment Tokens
+  // Real Enrollment Tokens
   async getEnrollmentTokens() {
     const live = await this.request('/api/v2/admin/enrollment-tokens');
-    if (live) return live;
-
-    return [
-      {
-        id: 'tok-lab-01',
-        name: 'Lab 1 Workstations',
-        lab_name: 'Lab 1',
-        max_uses: 50,
-        current_uses: 24,
-        created_at: '2026-09-01T08:00:00Z',
-        expires_at: '2026-12-31T23:59:59Z',
-        status: 'Active',
-      },
-      {
-        id: 'tok-lab-02',
-        name: 'Lab 2 Workstations',
-        lab_name: 'Lab 2',
-        max_uses: 30,
-        current_uses: 18,
-        created_at: '2026-09-15T10:30:00Z',
-        expires_at: '2026-11-30T23:59:59Z',
-        status: 'Active',
-      },
-    ];
+    return Array.isArray(live) ? live : [];
   }
 
-  async createEnrollmentToken(name, labName, maxUses = 50) {
-    return {
-      id: `tok-${Date.now().toString(36)}`,
-      name,
-      lab_name: labName,
-      token: `srt_${Math.random().toString(36).substring(2, 15)}_${Math.random().toString(36).substring(2, 15)}`,
-      max_uses: maxUses,
-      status: 'Active',
-    };
+  async createEnrollmentToken(name, labId = null, maxUses = 50) {
+    const res = await this.request('/api/v2/admin/enrollment-tokens', {
+      method: 'POST',
+      body: JSON.stringify({ name, lab_id: labId, max_uses: maxUses }),
+    });
+    return res;
   }
 
-  // Staged Remediation Pipeline
-  async getRemediationPipelines() {
-    return [
-      {
-        id: 'rem-stage-python-cve',
-        target_app: 'Python 3.10.8 (CVE-2023-27043)',
-        winget_id: 'Python.Python.3.12',
-        stage: 3,
-        pilot_count: 5,
-        pilot_success: 5,
-        fleet_count: 24,
-        fleet_success: 0,
-        status: 'Pilot Verified - Ready for Fleet Authorization',
-        hmac_signature: 'hmac_sha256_d92ef74a9840283b74912048b',
-        logs: [
-          '[PILOT-01] [DRY_RUN] Evaluated candidate Python.Python.3.12: Exit code 0.',
-          '[PILOT-01] [EXECUTED] winget upgrade --id Python.Python.3.12 --silent: SUCCESS.',
-          '[PILOT-02] [EXECUTED] Telemetry verified post-install: Python 3.12.4 operational.',
-          '[EVALUATION] Zero regression anomalies detected across pilot machines.',
-        ],
-      },
-    ];
+  async revokeEnrollmentToken(tokenId) {
+    return await this.request(`/api/v2/admin/enrollment-tokens/${tokenId}`, {
+      method: 'DELETE',
+    });
   }
 
-  // RFC-4180 CSV Reports Generator
-  generateCSV(type = 'inventory') {
+  // Real RFC-4180 CSV Reports Generator
+  async generateCSV(type = 'inventory') {
     if (type === 'inventory') {
-      const header = 'Device Hostname,IP Address,Operating System,Software Name,Installed Version,Available Version,Risk Level,CVE Identifier,CVSS Score\r\n';
-      const rows = [
-        'WS-LAB01-01,10.0.12.101,Windows 11 Pro 23H2,Google Chrome,128.0.6613.120,129.0.6668.71,High,CVE-2024-7965,6.8',
-        'WS-LAB01-02,10.0.12.102,Windows 11 Pro 23H2,Visual Studio Code,1.93.1,1.93.1,Low,,0.0',
-        'WS-LAB02-14,10.0.14.214,Windows 10 Enterprise 22H2,Python,3.10.8,3.12.4,Critical,CVE-2023-27043,8.4',
-        'WS-LAB02-09,10.0.15.109,Windows 11 Enterprise 23H2,Node.js,20.15.0,22.14.0,High,CVE-2024-22019,7.2',
-      ].join('\r\n');
-      return header + rows;
+      const software = await this.getFleetSoftware();
+      let csv = 'Software Name,Installed Version,Available Version,Risk Level,CVE Identifier,CVSS Score\r\n';
+      if (software.length === 0) {
+        csv += 'No fleet software records collected yet.,,,,\r\n';
+      } else {
+        software.forEach((s) => {
+          csv += `"${s.name || ''}","${s.installed_version || ''}","${s.available_version || ''}","${s.risk_level || 'Low'}","${s.cve_id || ''}","${s.cvss_score || 0}"\r\n`;
+        });
+      }
+      return csv;
     }
-    if (type === 'drivers') {
-      const header = 'Device Hostname,Hardware Name,Device Instance ID,Manufacturer,Setup Class,Config Manager Code,Status Description\r\n';
-      const rows = [
-        'WS-LAB02-14,Intel I225-V 2.5GbE Controller,PCI\\VEN_8086&DEV_15F3,Intel,Net,10,This device cannot start (Code 10)',
-        'WS-LAB02-09,Broadcom 802.11ac Wireless,PCI\\VEN_14E4&DEV_43A0,Broadcom,Net,28,The drivers for this device are not installed (Code 28)',
-      ].join('\r\n');
-      return header + rows;
+    if (type === 'devices') {
+      const devices = await this.getDevices();
+      let csv = 'Device ID,Hostname,IP Address,OS Release,Status,Risk Level,Last Heartbeat\r\n';
+      if (devices.length === 0) {
+        csv += 'No enrolled devices in fleet.,,,,,,\r\n';
+      } else {
+        devices.forEach((d) => {
+          csv += `"${d.device_id || ''}","${d.hostname || ''}","${d.ip_address || ''}","${d.os_release || ''}","${d.status || ''}","${d.risk_level || ''}","${d.last_seen || ''}"\r\n`;
+        });
+      }
+      return csv;
     }
+    return '';
   }
 }
 

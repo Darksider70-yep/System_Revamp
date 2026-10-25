@@ -8,6 +8,8 @@ import {
   Server,
   RefreshCw,
   Laptop,
+  Sun,
+  Moon,
 } from 'lucide-react';
 
 export function TitleBar({
@@ -18,6 +20,8 @@ export function TitleBar({
   refreshRate,
   onChangeRefreshRate,
   serverOnline,
+  theme = 'dark',
+  onToggleTheme,
 }) {
   const [isMaximized, setIsMaximized] = useState(false);
 
@@ -56,7 +60,7 @@ export function TitleBar({
               width: '24px',
               height: '24px',
               borderRadius: '6px',
-              background: '#0284c7',
+              background: 'var(--color-primary)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -81,7 +85,7 @@ export function TitleBar({
           style={{
             display: 'flex',
             alignItems: 'center',
-            background: 'var(--bg-base)',
+            background: 'var(--bg-subtle)',
             padding: '2px',
             borderRadius: 'var(--radius-sm)',
             border: '1px solid var(--border-subtle)',
@@ -95,12 +99,13 @@ export function TitleBar({
               gap: '6px',
               padding: '4px 10px',
               borderRadius: 'var(--radius-xs)',
-              background: activeMode === 'endpoint' ? '#1e293b' : 'transparent',
+              background: activeMode === 'endpoint' ? 'var(--bg-card)' : 'transparent',
               border: activeMode === 'endpoint' ? '1px solid var(--border-default)' : '1px solid transparent',
               color: activeMode === 'endpoint' ? 'var(--text-primary)' : 'var(--text-muted)',
               fontSize: '11px',
               fontWeight: activeMode === 'endpoint' ? 600 : 500,
               cursor: 'pointer',
+              boxShadow: activeMode === 'endpoint' ? 'var(--shadow-sm)' : 'none',
             }}
           >
             <Laptop size={12} />
@@ -115,12 +120,13 @@ export function TitleBar({
               gap: '6px',
               padding: '4px 10px',
               borderRadius: 'var(--radius-xs)',
-              background: activeMode === 'fleet' ? '#1e293b' : 'transparent',
+              background: activeMode === 'fleet' ? 'var(--bg-card)' : 'transparent',
               border: activeMode === 'fleet' ? '1px solid var(--border-default)' : '1px solid transparent',
               color: activeMode === 'fleet' ? 'var(--text-primary)' : 'var(--text-muted)',
               fontSize: '11px',
               fontWeight: activeMode === 'fleet' ? 600 : 500,
               cursor: 'pointer',
+              boxShadow: activeMode === 'fleet' ? 'var(--shadow-sm)' : 'none',
             }}
           >
             <Server size={12} />
@@ -139,7 +145,7 @@ export function TitleBar({
               width: '6px',
               height: '6px',
               borderRadius: '50%',
-              background: isScanning ? '#0ea5e9' : realtimeProtected ? '#10b981' : '#f43f5e',
+              background: isScanning ? 'var(--color-primary)' : realtimeProtected ? 'var(--color-emerald)' : 'var(--color-rose)',
             }}
           />
           <span>
@@ -148,17 +154,38 @@ export function TitleBar({
         </div>
       </div>
 
-      {/* Middle & Right Section: Auto-Refresh & Window Controls */}
-      <div className="no-drag" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+      {/* Middle & Right Section: Theme Toggle, Auto-Refresh & Window Controls */}
+      <div className="no-drag" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        {/* Theme Toggle Button */}
+        <button
+          onClick={onToggleTheme}
+          title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} mode`}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: '28px',
+            height: '24px',
+            borderRadius: 'var(--radius-xs)',
+            background: 'var(--bg-card)',
+            border: '1px solid var(--border-subtle)',
+            color: 'var(--text-primary)',
+            cursor: 'pointer',
+            transition: 'background 0.15s ease',
+          }}
+        >
+          {theme === 'dark' ? <Sun size={13} color="#f59e0b" /> : <Moon size={13} color="#0284c7" />}
+        </button>
+
         {/* Auto Refresh Selector */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
           <RefreshCw size={11} color="var(--text-dim)" className={refreshRate !== 'off' ? 'animate-spin' : ''} />
           <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>Refresh:</span>
           <select
             value={refreshRate}
             onChange={(e) => onChangeRefreshRate(e.target.value)}
             style={{
-              background: 'var(--bg-base)',
+              background: 'var(--bg-card)',
               border: '1px solid var(--border-subtle)',
               color: 'var(--text-primary)',
               fontSize: '11px',
@@ -177,7 +204,7 @@ export function TitleBar({
         </div>
 
         {/* Windows Window Controls */}
-        <div style={{ display: 'flex', alignItems: 'center' }}>
+        <div style={{ display: 'flex', alignItems: 'center', marginLeft: '4px' }}>
           <button
             onClick={handleMinimize}
             title="Minimize"
@@ -191,11 +218,11 @@ export function TitleBar({
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
-              borderRadius: '4px',
+              borderRadius: 'var(--radius-xs)',
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.background = '#1e293b';
-              e.currentTarget.style.color = '#fff';
+              e.currentTarget.style.background = 'var(--bg-card-hover)';
+              e.currentTarget.style.color = 'var(--text-primary)';
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.background = 'transparent';
@@ -218,11 +245,11 @@ export function TitleBar({
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
-              borderRadius: '4px',
+              borderRadius: 'var(--radius-xs)',
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.background = '#1e293b';
-              e.currentTarget.style.color = '#fff';
+              e.currentTarget.style.background = 'var(--bg-card-hover)';
+              e.currentTarget.style.color = 'var(--text-primary)';
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.background = 'transparent';
@@ -245,11 +272,11 @@ export function TitleBar({
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
-              borderRadius: '4px',
+              borderRadius: 'var(--radius-xs)',
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.background = '#e11d48';
-              e.currentTarget.style.color = '#fff';
+              e.currentTarget.style.background = 'var(--color-rose)';
+              e.currentTarget.style.color = '#ffffff';
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.background = 'transparent';

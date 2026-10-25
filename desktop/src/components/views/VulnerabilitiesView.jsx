@@ -5,9 +5,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   Search,
-  ExternalLink,
-  ShieldCheck,
-  RotateCw,
 } from 'lucide-react';
 
 export function VulnerabilitiesView({ software = [], onUpgradeSoftware }) {
@@ -46,17 +43,21 @@ export function VulnerabilitiesView({ software = [], onUpgradeSoftware }) {
         display: 'flex',
         flexDirection: 'column',
         gap: '20px',
-        padding: '28px 32px',
+        padding: '24px 28px',
         overflowY: 'auto',
         height: '100%',
+        color: 'var(--text-primary)',
       }}
     >
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div>
-          <h2 className="font-display" style={{ fontSize: '22px', fontWeight: 700, color: '#f8fafc', marginBottom: '4px' }}>
-            Software Vulnerabilities & Updates
-          </h2>
+          <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
+            Endpoint Packages
+          </div>
+          <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>
+            Software Vulnerabilities & Package Updates
+          </h1>
           <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
             Traversing Windows registry software and comparing installed binaries against upstream winget packages.
           </p>
@@ -68,39 +69,38 @@ export function VulnerabilitiesView({ software = [], onUpgradeSoftware }) {
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '8px',
-              padding: '10px 18px',
-              borderRadius: 'var(--radius-full)',
-              background: 'linear-gradient(135deg, #10b981, #059669)',
+              gap: '6px',
+              padding: '7px 14px',
+              borderRadius: 'var(--radius-sm)',
+              background: 'var(--color-emerald)',
               border: 'none',
               color: '#ffffff',
-              fontSize: '13px',
+              fontSize: '12px',
               fontWeight: 600,
               cursor: 'pointer',
-              boxShadow: '0 4px 16px rgba(16, 185, 129, 0.3)',
             }}
           >
-            <Download size={15} />
-            <span>Update All Vulnerable ({outdated.length})</span>
+            <Download size={13} />
+            <span>Update All Outdated ({outdated.length})</span>
           </button>
         )}
       </div>
 
       {/* Search */}
       <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-        <Search size={16} color="var(--text-dim)" style={{ position: 'absolute', left: '12px' }} />
+        <Search size={14} color="var(--text-dim)" style={{ position: 'absolute', left: '12px' }} />
         <input
           type="text"
-          placeholder="Filter applications by name or publisher..."
+          placeholder="Filter applications by name, publisher, or winget ID..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           style={{
             width: '100%',
-            padding: '10px 14px 10px 36px',
-            borderRadius: 'var(--radius-md)',
-            background: 'rgba(16, 24, 44, 0.8)',
+            padding: '9px 12px 9px 34px',
+            borderRadius: 'var(--radius-sm)',
+            background: 'var(--bg-card)',
             border: '1px solid var(--border-subtle)',
-            color: '#f8fafc',
+            color: 'var(--text-primary)',
             fontSize: '13px',
             outline: 'none',
           }}
@@ -108,10 +108,12 @@ export function VulnerabilitiesView({ software = [], onUpgradeSoftware }) {
       </div>
 
       {/* Software Table */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
         {filtered.length === 0 ? (
-          <div className="glass-panel" style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>
-            No installed software matched your query.
+          <div className="minimal-card" style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>
+            {software.length === 0
+              ? 'No installed software records collected yet. Run an on-demand scan to inspect installed apps.'
+              : 'No installed software matched your query.'}
           </div>
         ) : (
           filtered.map((item, idx) => {
@@ -119,15 +121,14 @@ export function VulnerabilitiesView({ software = [], onUpgradeSoftware }) {
 
             return (
               <div
-                key={item.winget_id || item.name || idx}
-                className="glass-panel"
+                key={idx}
+                className="minimal-card"
                 style={{
-                  padding: '16px 20px',
+                  padding: '14px 18px',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   gap: '16px',
-                  borderLeft: `3px solid ${isOutdated ? '#f59e0b' : '#10b981'}`,
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flex: 1, minWidth: 0 }}>
@@ -135,71 +136,73 @@ export function VulnerabilitiesView({ software = [], onUpgradeSoftware }) {
                     style={{
                       width: '36px',
                       height: '36px',
-                      borderRadius: '8px',
-                      background: isOutdated ? 'rgba(245, 158, 11, 0.15)' : 'rgba(16, 185, 129, 0.12)',
+                      borderRadius: 'var(--radius-sm)',
+                      background: 'var(--bg-subtle)',
+                      border: '1px solid var(--border-subtle)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                       flexShrink: 0,
                     }}
                   >
-                    <Package size={18} color={isOutdated ? '#f59e0b' : '#10b981'} />
+                    <Package size={18} color={isOutdated ? 'var(--color-amber)' : 'var(--color-primary)'} />
                   </div>
 
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: '14px', fontWeight: 600, color: '#f8fafc', marginBottom: '2px' }}>
-                      {item.name}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '2px' }}>
+                      <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                        {item.name}
+                      </span>
+                      {isOutdated ? (
+                        <span className="badge-clean badge-amber">Update Available</span>
+                      ) : (
+                        <span className="badge-clean badge-emerald">Up to Date</span>
+                      )}
                     </div>
-                    <div style={{ fontSize: '11px', color: 'var(--text-dim)' }}>
-                      Publisher: {item.publisher || 'Independent Software Vendor'}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '11px', color: 'var(--text-dim)' }}>
+                      <span>Publisher: {item.publisher || 'Unknown'}</span>
+                      {item.winget_id && (
+                        <>
+                          <span>•</span>
+                          <span className="font-mono">{item.winget_id}</span>
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>
 
-                {/* Version info */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexShrink: 0 }}>
                   <div style={{ textAlign: 'right' }}>
-                    <div className="font-mono" style={{ fontSize: '12px', color: '#f8fafc' }}>
-                      v{item.version}
+                    <div className="font-mono" style={{ fontSize: '12px', color: 'var(--text-primary)' }}>
+                      v{item.version || '1.0.0'}
                     </div>
-                    {isOutdated ? (
-                      <div className="font-mono" style={{ fontSize: '11px', color: '#fbbf24' }}>
-                        Update: v{item.available_version}
+                    {isOutdated && (
+                      <div className="font-mono" style={{ fontSize: '11px', color: 'var(--color-emerald-text)' }}>
+                        &rarr; v{item.available_version}
                       </div>
-                    ) : (
-                      <div style={{ fontSize: '11px', color: '#10b981' }}>Current</div>
                     )}
                   </div>
 
-                  {isOutdated && item.winget_id && (
+                  {isOutdated && onUpgradeSoftware && item.winget_id && (
                     <button
                       disabled={upgradingId === item.winget_id}
                       onClick={() => handleUpgrade(item.winget_id)}
                       style={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: '6px',
-                        padding: '8px 14px',
-                        borderRadius: 'var(--radius-sm)',
-                        background: 'linear-gradient(135deg, #06b6d4, #0284c7)',
+                        gap: '5px',
+                        padding: '6px 12px',
+                        borderRadius: 'var(--radius-xs)',
+                        background: 'var(--color-emerald)',
                         border: 'none',
                         color: '#ffffff',
-                        fontSize: '12px',
+                        fontSize: '11px',
                         fontWeight: 600,
-                        cursor: 'pointer',
+                        cursor: upgradingId === item.winget_id ? 'not-allowed' : 'pointer',
                       }}
                     >
-                      {upgradingId === item.winget_id ? (
-                        <>
-                          <RotateCw size={13} className="animate-spin" />
-                          <span>Updating...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Download size={13} />
-                          <span>Update</span>
-                        </>
-                      )}
+                      <Download size={12} />
+                      <span>{upgradingId === item.winget_id ? 'Upgrading...' : 'Upgrade'}</span>
                     </button>
                   )}
                 </div>
@@ -211,3 +214,5 @@ export function VulnerabilitiesView({ software = [], onUpgradeSoftware }) {
     </div>
   );
 }
+
+export default VulnerabilitiesView;

@@ -4,13 +4,15 @@ import {
   Search,
   CheckCircle2,
   AlertTriangle,
-  Clock,
-  Filter,
   RefreshCw,
   Cpu,
-  Package,
-  Layers,
+  Terminal,
+  Copy,
+  Check,
   ChevronRight,
+  ShieldCheck,
+  KeyRound,
+  ExternalLink,
 } from 'lucide-react';
 import { desktopApi } from '../../api/client';
 import { DeviceDetailModal } from './DeviceDetailModal';
@@ -19,30 +21,44 @@ export function DevicesView() {
   const [devices, setDevices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [filter, setFilter] = useState('all'); // 'all', 'online', 'critical'
+  const [filter, setFilter] = useState('all'); // 'all', 'online', 'issues'
   const [selectedDevice, setSelectedDevice] = useState(null);
+  const [copiedScript, setCopiedScript] = useState(false);
 
   const loadDevices = async () => {
     setLoading(true);
-    const list = await desktopApi.getDevices();
-    setDevices(list || []);
-    setLoading(false);
+    try {
+      const list = await desktopApi.getDevices();
+      setDevices(Array.isArray(list) ? list : []);
+    } catch {
+      setDevices([]);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
     loadDevices();
   }, []);
 
+  const handleCopyInstallCommand = () => {
+    const cmd = `powershell -ExecutionPolicy Bypass -Command "Invoke-WebRequest -Uri 'http://127.0.0.1:8000/installer/windows/install-agent.ps1' -OutFile 'install-agent.ps1'; .\\install-agent.ps1 -ServerUrl 'http://127.0.0.1:8000'"`;
+    navigator.clipboard.writeText(cmd);
+    setCopiedScript(true);
+    setTimeout(() => setCopiedScript(false), 2200);
+  };
+
   const filtered = devices.filter((d) => {
     if (filter === 'online' && d.status !== 'online') return false;
-    if (filter === 'critical' && d.risk_level !== 'Critical') return false;
+    if (filter === 'issues' && (d.risk_level === 'Low' && (!d.driver_issues || d.driver_issues === 0))) return false;
 
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
       const matchHost = d.hostname?.toLowerCase().includes(q);
       const matchIp = d.ip_address?.toLowerCase().includes(q);
       const matchLab = d.lab_name?.toLowerCase().includes(q);
-      if (!matchHost && !matchIp && !matchLab) return false;
+      const matchOs = d.os_release?.toLowerCase().includes(q);
+      if (!matchHost && !matchIp && !matchLab && !matchOs) return false;
     }
     return true;
   });
@@ -53,216 +69,375 @@ export function DevicesView() {
         display: 'flex',
         flexDirection: 'column',
         gap: '20px',
-        padding: '28px 32px',
+        padding: '24px 28px',
         overflowY: 'auto',
         height: '100%',
+        color: 'var(--text-primary)',
       }}
     >
-      {/* Header Strip */}
+      {/* Top Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div>
-          <h2 className="font-display" style={{ fontSize: '22px', fontWeight: 700, color: '#f8fafc', marginBottom: '4px' }}>
+          <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
+            Fleet Telemetry Directory
+          </div>
+          <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)' }}>
             Workstations & Lab Endpoints
-          </h2>
-          <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-            Authoritative fleet inventory of academic computers, telemetry heartbeats, and hardware health.
-          </p>
+          </h1>
         </div>
 
         <button
           onClick={loadDevices}
+          disabled={loading}
           style={{
             display: 'flex',
             alignItems: 'center',
             gap: '6px',
-            padding: '8px 16px',
-            borderRadius: 'var(--radius-full)',
-            background: 'rgba(255, 255, 255, 0.05)',
-            border: '1px solid var(--border-subtle)',
-            color: 'var(--text-main)',
+            padding: '7px 14px',
+            borderRadius: 'var(--radius-sm)',
+            background: 'var(--bg-card)',
+            border: '1px solid var(--border-default)',
+            color: 'var(--text-primary)',
             fontSize: '12px',
-            cursor: 'pointer',
+            fontWeight: 500,
+            cursor: loading ? 'not-allowed' : 'pointer',
+            boxShadow: 'var(--shadow-sm)',
           }}
         >
-          <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+          <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
           <span>Refresh Fleet</span>
         </button>
       </div>
 
       {/* Filter and Search Bar */}
-      <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+      <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
         <div style={{ flex: 1, position: 'relative', display: 'flex', alignItems: 'center' }}>
-          <Search size={16} color="var(--text-dim)" style={{ position: 'absolute', left: '12px' }} />
+          <Search size={14} color="var(--text-dim)" style={{ position: 'absolute', left: '12px' }} />
           <input
             type="text"
-            placeholder="Search by hostname, IP address, or lab room..."
+            placeholder="Search by hostname, IP address, lab, or OS..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             style={{
               width: '100%',
-              padding: '10px 14px 10px 36px',
-              borderRadius: 'var(--radius-md)',
-              background: 'rgba(16, 24, 44, 0.8)',
+              padding: '9px 12px 9px 34px',
+              borderRadius: 'var(--radius-sm)',
+              background: 'var(--bg-card)',
               border: '1px solid var(--border-subtle)',
-              color: '#f8fafc',
+              color: 'var(--text-primary)',
               fontSize: '13px',
               outline: 'none',
+              transition: 'border-color 0.15s ease',
             }}
           />
         </div>
 
-        <div style={{ display: 'flex', gap: '6px' }}>
+        <div
+          style={{
+            display: 'flex',
+            gap: '2px',
+            background: 'var(--bg-subtle)',
+            padding: '2px',
+            borderRadius: 'var(--radius-sm)',
+            border: '1px solid var(--border-subtle)',
+          }}
+        >
           <button
             onClick={() => setFilter('all')}
             style={{
-              padding: '8px 14px',
-              borderRadius: 'var(--radius-sm)',
-              background: filter === 'all' ? 'rgba(6, 182, 212, 0.2)' : 'rgba(255, 255, 255, 0.04)',
-              border: `1px solid ${filter === 'all' ? '#06b6d4' : 'transparent'}`,
-              color: filter === 'all' ? '#38bdf8' : 'var(--text-muted)',
+              padding: '5px 12px',
+              borderRadius: 'var(--radius-xs)',
+              background: filter === 'all' ? 'var(--bg-card)' : 'transparent',
+              border: filter === 'all' ? '1px solid var(--border-default)' : '1px solid transparent',
+              color: filter === 'all' ? 'var(--text-primary)' : 'var(--text-muted)',
               fontSize: '12px',
-              fontWeight: 500,
+              fontWeight: filter === 'all' ? 600 : 500,
               cursor: 'pointer',
+              boxShadow: filter === 'all' ? 'var(--shadow-sm)' : 'none',
             }}
           >
             All ({devices.length})
           </button>
+
           <button
             onClick={() => setFilter('online')}
             style={{
-              padding: '8px 14px',
-              borderRadius: 'var(--radius-sm)',
-              background: filter === 'online' ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255, 255, 255, 0.04)',
-              border: `1px solid ${filter === 'online' ? '#10b981' : 'transparent'}`,
-              color: filter === 'online' ? '#34d399' : 'var(--text-muted)',
+              padding: '5px 12px',
+              borderRadius: 'var(--radius-xs)',
+              background: filter === 'online' ? 'var(--bg-card)' : 'transparent',
+              border: filter === 'online' ? '1px solid var(--border-default)' : '1px solid transparent',
+              color: filter === 'online' ? 'var(--color-emerald-text)' : 'var(--text-muted)',
               fontSize: '12px',
-              fontWeight: 500,
+              fontWeight: filter === 'online' ? 600 : 500,
               cursor: 'pointer',
+              boxShadow: filter === 'online' ? 'var(--shadow-sm)' : 'none',
             }}
           >
             Online
           </button>
+
           <button
-            onClick={() => setFilter('critical')}
+            onClick={() => setFilter('issues')}
             style={{
-              padding: '8px 14px',
-              borderRadius: 'var(--radius-sm)',
-              background: filter === 'critical' ? 'rgba(244, 63, 94, 0.2)' : 'rgba(255, 255, 255, 0.04)',
-              border: `1px solid ${filter === 'critical' ? '#f43f5e' : 'transparent'}`,
-              color: filter === 'critical' ? '#fb7185' : 'var(--text-muted)',
+              padding: '5px 12px',
+              borderRadius: 'var(--radius-xs)',
+              background: filter === 'issues' ? 'var(--bg-card)' : 'transparent',
+              border: filter === 'issues' ? '1px solid var(--border-default)' : '1px solid transparent',
+              color: filter === 'issues' ? 'var(--color-amber-text)' : 'var(--text-muted)',
               fontSize: '12px',
-              fontWeight: 500,
+              fontWeight: filter === 'issues' ? 600 : 500,
               cursor: 'pointer',
+              boxShadow: filter === 'issues' ? 'var(--shadow-sm)' : 'none',
             }}
           >
-            Critical Risk
+            Needs Attention
           </button>
         </div>
       </div>
 
-      {/* Devices List */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        {filtered.length === 0 ? (
-          <div className="glass-panel" style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>
-            No workstations match your current filter.
+      {/* Main Content Area */}
+      {devices.length === 0 ? (
+        /* Launch-Ready Empty Onboarding State */
+        <div
+          className="minimal-card"
+          style={{
+            padding: '48px 32px',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            textAlign: 'center',
+            maxWidth: '680px',
+            margin: '20px auto 0 auto',
+            width: '100%',
+          }}
+        >
+          <div
+            style={{
+              width: '52px',
+              height: '52px',
+              borderRadius: 'var(--radius-md)',
+              background: 'var(--bg-subtle)',
+              border: '1px solid var(--border-subtle)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: '16px',
+            }}
+          >
+            <Monitor size={24} color="var(--color-primary)" />
           </div>
-        ) : (
-          filtered.map((device) => {
-            const isCritical = device.risk_level === 'Critical';
-            const isMedium = device.risk_level === 'Medium';
 
-            return (
-              <div
-                key={device.device_id}
-                className="glass-panel-interactive"
-                onClick={() => setSelectedDevice(device)}
+          <h3 style={{ fontSize: '17px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '6px' }}>
+            No Workstations Enrolled
+          </h3>
+          <p style={{ fontSize: '13px', color: 'var(--text-muted)', maxWidth: '460px', lineHeight: 1.5, marginBottom: '24px' }}>
+            There are currently no machines enrolled in this fleet server. Deploy the System Revamp lightweight daemon to local or lab computers to start streaming live hardware and vulnerability telemetry.
+          </p>
+
+          {/* Quick Deploy Script Box */}
+          <div
+            style={{
+              width: '100%',
+              background: 'var(--bg-input)',
+              border: '1px solid var(--border-subtle)',
+              borderRadius: 'var(--radius-sm)',
+              padding: '12px 14px',
+              textAlign: 'left',
+              marginBottom: '20px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--text-dim)', fontWeight: 600 }}>
+                <Terminal size={12} />
+                <span>POWERSHELL SILENT AGENT INSTALLER</span>
+              </div>
+              <button
+                onClick={handleCopyInstallCommand}
                 style={{
-                  padding: '16px 20px',
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'space-between',
+                  gap: '5px',
+                  background: 'var(--bg-card)',
+                  border: '1px solid var(--border-default)',
+                  borderRadius: 'var(--radius-xs)',
+                  padding: '3px 8px',
+                  color: 'var(--text-primary)',
+                  fontSize: '11px',
                   cursor: 'pointer',
-                  borderLeft: `4px solid ${
-                    isCritical ? '#f43f5e' : isMedium ? '#f59e0b' : '#10b981'
-                  }`,
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                  <div
-                    style={{
-                      width: '40px',
-                      height: '40px',
-                      borderRadius: '10px',
-                      background: isCritical
-                        ? 'rgba(244, 63, 94, 0.15)'
-                        : isMedium
-                        ? 'rgba(245, 158, 11, 0.15)'
-                        : 'rgba(16, 185, 129, 0.15)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <Monitor
-                      size={20}
-                      color={isCritical ? '#f43f5e' : isMedium ? '#f59e0b' : '#10b981'}
+                {copiedScript ? <Check size={11} color="var(--color-emerald)" /> : <Copy size={11} />}
+                <span>{copiedScript ? 'Copied' : 'Copy'}</span>
+              </button>
+            </div>
+            <div
+              className="font-mono"
+              style={{
+                fontSize: '11px',
+                color: 'var(--color-primary)',
+                wordBreak: 'break-all',
+                userSelect: 'all',
+              }}
+            >
+              irm http://127.0.0.1:8000/install-agent.ps1 | iex
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button
+              onClick={loadDevices}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '8px 16px',
+                borderRadius: 'var(--radius-sm)',
+                background: 'var(--color-primary)',
+                border: 'none',
+                color: '#ffffff',
+                fontSize: '12px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
+              <span>Check For Incoming Heartbeats</span>
+            </button>
+          </div>
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="minimal-card" style={{ padding: '36px', textAlign: 'center', color: 'var(--text-muted)' }}>
+          No enrolled workstations matched your query.
+        </div>
+      ) : (
+        /* Workstation Table / Matrix */
+        <div className="minimal-card" style={{ overflow: 'hidden' }}>
+          {/* Table Header Row */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1.6fr 1.2fr 1.2fr 1fr 1fr 1fr 36px',
+              padding: '10px 18px',
+              background: 'var(--bg-subtle)',
+              borderBottom: '1px solid var(--border-subtle)',
+              fontSize: '11px',
+              fontWeight: 600,
+              textTransform: 'uppercase',
+              letterSpacing: '0.05em',
+              color: 'var(--text-dim)',
+            }}
+          >
+            <div>Workstation</div>
+            <div>IP Address / Lab</div>
+            <div>Operating System</div>
+            <div>Risk Posture</div>
+            <div>Driver Health</div>
+            <div>Last Heartbeat</div>
+            <div></div>
+          </div>
+
+          {/* Table Rows */}
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            {filtered.map((device) => {
+              const isCritical = device.risk_level === 'Critical';
+              const isMedium = device.risk_level === 'Medium';
+              const isOnline = device.status === 'online';
+
+              return (
+                <div
+                  key={device.device_id}
+                  onClick={() => setSelectedDevice(device)}
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1.6fr 1.2fr 1.2fr 1fr 1fr 1fr 36px',
+                    alignItems: 'center',
+                    padding: '12px 18px',
+                    borderBottom: '1px solid var(--border-subtle)',
+                    cursor: 'pointer',
+                    transition: 'background 0.1s ease',
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.background = 'var(--bg-card-hover)';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.background = 'transparent';
+                  }}
+                >
+                  {/* Hostname & Node ID */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <div
+                      style={{
+                        width: '8px',
+                        height: '8px',
+                        borderRadius: '50%',
+                        background: isOnline ? 'var(--color-emerald)' : 'var(--text-dim)',
+                        flexShrink: 0,
+                      }}
                     />
-                  </div>
-
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '3px' }}>
-                      <span className="font-display" style={{ fontSize: '15px', fontWeight: 700, color: '#f8fafc' }}>
+                    <div>
+                      <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
                         {device.hostname}
-                      </span>
-                      <span
-                        style={{
-                          fontSize: '11px',
-                          fontWeight: 600,
-                          padding: '2px 8px',
-                          borderRadius: 'var(--radius-full)',
-                          background: isCritical
-                            ? 'rgba(244, 63, 94, 0.15)'
-                            : isMedium
-                            ? 'rgba(245, 158, 11, 0.15)'
-                            : 'rgba(16, 185, 129, 0.15)',
-                          color: isCritical ? '#fb7185' : isMedium ? '#fbbf24' : '#34d399',
-                        }}
-                      >
-                        {device.risk_level} Risk
-                      </span>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '11px', color: 'var(--text-dim)' }}>
-                      <span>IP: {device.ip_address}</span>
-                      <span>•</span>
-                      <span>{device.lab_name}</span>
-                      <span>•</span>
-                      <span>{device.os_release}</span>
+                      </div>
+                      <div className="font-mono" style={{ fontSize: '10px', color: 'var(--text-dim)' }}>
+                        {device.device_id?.slice(0, 16)}...
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-                  <div style={{ textAlign: 'right', fontSize: '12px' }}>
-                    <div style={{ color: '#f8fafc', fontWeight: 500 }}>
-                      {device.driver_issues > 0 ? (
-                        <span style={{ color: '#fbbf24' }}>{device.driver_issues} Driver Error</span>
-                      ) : (
-                        <span style={{ color: '#10b981' }}>Drivers OK</span>
-                      )}
+                  {/* IP & Lab */}
+                  <div style={{ fontSize: '12px' }}>
+                    <div className="font-mono" style={{ color: 'var(--text-primary)' }}>
+                      {device.ip_address || '—'}
                     </div>
                     <div style={{ fontSize: '11px', color: 'var(--text-dim)' }}>
-                      Last heartbeat: {device.last_seen}
+                      {device.lab_name || 'Unassigned'}
                     </div>
                   </div>
 
-                  <ChevronRight size={18} color="var(--text-dim)" />
+                  {/* OS */}
+                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+                    {device.os_release || 'Windows'}
+                  </div>
+
+                  {/* Risk Badge */}
+                  <div>
+                    <span
+                      className={`badge-clean ${
+                        isCritical ? 'badge-rose' : isMedium ? 'badge-amber' : 'badge-emerald'
+                      }`}
+                    >
+                      {device.risk_level || 'Low'}
+                    </span>
+                  </div>
+
+                  {/* Driver Health */}
+                  <div style={{ fontSize: '12px' }}>
+                    {device.driver_issues > 0 ? (
+                      <span style={{ color: 'var(--color-amber-text)', fontWeight: 600 }}>
+                        {device.driver_issues} Error(s)
+                      </span>
+                    ) : (
+                      <span style={{ color: 'var(--color-emerald-text)' }}>
+                        Healthy
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Heartbeat */}
+                  <div style={{ fontSize: '12px', color: 'var(--text-dim)' }}>
+                    {device.last_seen || 'Just now'}
+                  </div>
+
+                  {/* Chevron Action */}
+                  <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                    <ChevronRight size={14} color="var(--text-dim)" />
+                  </div>
                 </div>
-              </div>
-            );
-          })
-        )}
-      </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Deep Inspection Modal */}
       {selectedDevice && (
@@ -274,3 +449,5 @@ export function DevicesView() {
     </div>
   );
 }
+
+export default DevicesView;

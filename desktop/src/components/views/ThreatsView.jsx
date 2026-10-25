@@ -1,9 +1,8 @@
 import React from 'react';
-import { FileCheck, ShieldCheck, AlertTriangle, Fingerprint, Lock } from 'lucide-react';
+import { FileCheck, ShieldCheck, Fingerprint, Lock } from 'lucide-react';
 
 export function ThreatsView({ software = [] }) {
   const verifiedCount = software.filter((s) => s.signature_status === 'Valid').length;
-  const unsignedCount = software.filter((s) => s.signature_status === 'NotSigned').length;
 
   return (
     <div
@@ -11,116 +10,123 @@ export function ThreatsView({ software = [] }) {
         display: 'flex',
         flexDirection: 'column',
         gap: '20px',
-        padding: '28px 32px',
+        padding: '24px 28px',
         overflowY: 'auto',
         height: '100%',
+        color: 'var(--text-primary)',
       }}
     >
       {/* Header */}
       <div>
-        <h2 className="font-display" style={{ fontSize: '22px', fontWeight: 700, color: '#f8fafc', marginBottom: '4px' }}>
+        <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
+          Integrity & Cryptography
+        </div>
+        <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>
           Binary Integrity & Authenticode Audit
-        </h2>
+        </h1>
         <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
           Validating Microsoft Authenticode digital certificates, publisher identities, and SHA-256 hashes for running executables.
         </p>
       </div>
 
       {/* Metric Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
-        <div className="glass-panel" style={{ padding: '20px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-            <ShieldCheck size={20} color="#10b981" />
-            <span style={{ fontSize: '13px', color: 'var(--text-dim)' }}>Valid Certificates</span>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px' }}>
+        <div className="minimal-card" style={{ padding: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+            <ShieldCheck size={16} color="var(--color-emerald)" />
+            <span style={{ fontSize: '12px', color: 'var(--text-dim)', fontWeight: 600 }}>Valid Certificates</span>
           </div>
-          <div className="font-display" style={{ fontSize: '24px', fontWeight: 700, color: '#10b981' }}>
+          <div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--color-emerald)' }}>
             {verifiedCount} Binaries
           </div>
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
+          <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
             Root CA trusted & Authenticode verified
           </div>
         </div>
 
-        <div className="glass-panel" style={{ padding: '20px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-            <Fingerprint size={20} color="#06b6d4" />
-            <span style={{ fontSize: '13px', color: 'var(--text-dim)' }}>SHA-256 Hashing</span>
+        <div className="minimal-card" style={{ padding: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+            <Fingerprint size={16} color="var(--color-primary)" />
+            <span style={{ fontSize: '12px', color: 'var(--text-dim)', fontWeight: 600 }}>SHA-256 Hash Verification</span>
           </div>
-          <div className="font-display" style={{ fontSize: '24px', fontWeight: 700, color: '#06b6d4' }}>
+          <div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--color-primary)' }}>
             Active
           </div>
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
+          <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
             Zero-upload local cryptographic verification
           </div>
         </div>
 
-        <div className="glass-panel" style={{ padding: '20px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-            <Lock size={20} color="#38bdf8" />
-            <span style={{ fontSize: '13px', color: 'var(--text-dim)' }}>Execution Policy</span>
+        <div className="minimal-card" style={{ padding: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+            <Lock size={16} color="var(--color-emerald)" />
+            <span style={{ fontSize: '12px', color: 'var(--text-dim)', fontWeight: 600 }}>Execution Policy</span>
           </div>
-          <div className="font-display" style={{ fontSize: '24px', fontWeight: 700, color: '#38bdf8' }}>
+          <div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--color-emerald)' }}>
             Enforced
           </div>
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
+          <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
             Unauthorized unsigned scripts flagged
           </div>
         </div>
       </div>
 
       {/* Signature Audit Table */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        <h3 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-muted)' }}>Audited Executable Binaries</h3>
-        {software.slice(0, 15).map((app, idx) => (
-          <div
-            key={idx}
-            className="glass-panel"
-            style={{
-              padding: '14px 18px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <div
-                style={{
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '8px',
-                  background: 'rgba(16, 185, 129, 0.12)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <FileCheck size={16} color="#10b981" />
-              </div>
-              <div>
-                <div style={{ fontSize: '13px', fontWeight: 600, color: '#f8fafc' }}>{app.name}</div>
-                <div style={{ fontSize: '11px', color: 'var(--text-dim)' }}>
-                  Signer: {app.publisher || 'Verified Software Publisher'}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <h3 style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          Audited Executable Binaries
+        </h3>
+
+        {software.length === 0 ? (
+          <div className="minimal-card" style={{ padding: '36px', textAlign: 'center', color: 'var(--text-muted)' }}>
+            No executables audited yet. Run an on-demand scan to inspect system binaries.
+          </div>
+        ) : (
+          software.slice(0, 15).map((app, idx) => (
+            <div
+              key={idx}
+              className="minimal-card"
+              style={{
+                padding: '12px 16px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <div
+                  style={{
+                    width: '30px',
+                    height: '30px',
+                    borderRadius: 'var(--radius-xs)',
+                    background: 'var(--bg-subtle)',
+                    border: '1px solid var(--border-subtle)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <FileCheck size={14} color="var(--color-emerald)" />
+                </div>
+                <div>
+                  <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>{app.name}</div>
+                  <div style={{ fontSize: '11px', color: 'var(--text-dim)' }}>
+                    Signer: {app.publisher || 'Verified Software Publisher'}
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <span
-                style={{
-                  padding: '3px 8px',
-                  borderRadius: 'var(--radius-full)',
-                  background: 'rgba(16, 185, 129, 0.15)',
-                  color: '#10b981',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                }}
-              >
-                Authenticode Valid
-              </span>
+              <div>
+                <span className="badge-clean badge-emerald">
+                  Authenticode Valid
+                </span>
+              </div>
             </div>
-          </div>
-        ))}
+          ))
+        )}
       </div>
     </div>
   );
 }
+
+export default ThreatsView;

@@ -5,18 +5,18 @@ import {
   ShieldCheck,
   CheckCircle2,
   FileText,
-  Calendar,
   Lock,
+  RefreshCw,
 } from 'lucide-react';
 import { desktopApi } from '../../api/client';
 
 export function ReportsView() {
   const [downloading, setDownloading] = useState(null);
 
-  const handleExportCSV = (type) => {
+  const handleExportCSV = async (type) => {
     setDownloading(type);
-    setTimeout(() => {
-      const csvData = desktopApi.generateCSV(type);
+    try {
+      const csvData = await desktopApi.generateCSV(type);
       const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -25,8 +25,9 @@ export function ReportsView() {
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+    } finally {
       setDownloading(null);
-    }, 600);
+    }
   };
 
   return (
@@ -34,100 +35,64 @@ export function ReportsView() {
       style={{
         display: 'flex',
         flexDirection: 'column',
-        gap: '24px',
-        padding: '28px 32px',
+        gap: '20px',
+        padding: '24px 28px',
         overflowY: 'auto',
         height: '100%',
+        color: 'var(--text-primary)',
       }}
     >
       {/* Header */}
       <div>
-        <h2 className="font-display" style={{ fontSize: '22px', fontWeight: 700, color: '#f8fafc', marginBottom: '4px' }}>
+        <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
+          Compliance & Auditing
+        </div>
+        <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>
           Compliance & Regulatory Telemetry Reports
-        </h2>
+        </h1>
         <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
           Export authoritative RFC-4180 CSV compliance datasets for institutional IT audits and cyber insurance verification.
         </p>
       </div>
 
-      {/* Compliance Overview Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
-        <div className="glass-panel" style={{ padding: '20px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-            <span style={{ fontSize: '12px', color: 'var(--text-dim)', fontWeight: 600 }}>CISA KEV Drift</span>
-            <ShieldCheck size={18} color="#10b981" />
-          </div>
-          <div className="font-display" style={{ fontSize: '26px', fontWeight: 800, color: '#10b981' }}>
-            0 Exploits
-          </div>
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
-            Zero known exploited vulnerabilities
-          </div>
-        </div>
-
-        <div className="glass-panel" style={{ padding: '20px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-            <span style={{ fontSize: '12px', color: 'var(--text-dim)', fontWeight: 600 }}>Authenticode Verification</span>
-            <Lock size={18} color="#06b6d4" />
-          </div>
-          <div className="font-display" style={{ fontSize: '26px', fontWeight: 800, color: '#06b6d4' }}>
-            98.8%
-          </div>
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
-            Root CA signed executables
-          </div>
-        </div>
-
-        <div className="glass-panel" style={{ padding: '20px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-            <span style={{ fontSize: '12px', color: 'var(--text-dim)', fontWeight: 600 }}>PnP Driver Health</span>
-            <CheckCircle2 size={18} color="#38bdf8" />
-          </div>
-          <div className="font-display" style={{ fontSize: '26px', fontWeight: 800, color: '#38bdf8' }}>
-            96.4%
-          </div>
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
-            Zero Code 28/10 missing hardware
-          </div>
-        </div>
-      </div>
-
       {/* Available Export Datasets */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        <h3 className="font-display" style={{ fontSize: '15px', fontWeight: 700, color: '#f8fafc' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <h3 style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
           RFC-4180 Audit Datasets
         </h3>
 
-        {/* Dataset 1 */}
+        {/* Dataset 1: Software & Vulnerabilities */}
         <div
-          className="glass-panel"
+          className="minimal-card"
           style={{
-            padding: '20px 24px',
+            padding: '16px 20px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
             <div
               style={{
-                width: '44px',
-                height: '44px',
-                borderRadius: '10px',
-                background: 'rgba(6, 182, 212, 0.15)',
+                width: '38px',
+                height: '38px',
+                borderRadius: 'var(--radius-sm)',
+                background: 'var(--bg-subtle)',
+                border: '1px solid var(--border-subtle)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <FileSpreadsheet size={22} color="#06b6d4" />
+              <FileSpreadsheet size={18} color="var(--color-primary)" />
             </div>
+
             <div>
-              <div style={{ fontSize: '14px', fontWeight: 700, color: '#f8fafc', marginBottom: '2px' }}>
-                Fleet Software Inventory & CVE Exposure Dataset
+              <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                Fleet Software Inventory & CVE Drift Report
               </div>
-              <div style={{ fontSize: '12px', color: 'var(--text-dim)' }}>
-                Includes device hostname, operating system, installed version, upstream winget target, CVE IDs, and CVSS scores.
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                Authoritative registry and winget software inventory across all connected lab workstations.
               </div>
             </div>
           </div>
@@ -139,77 +104,83 @@ export function ReportsView() {
               display: 'flex',
               alignItems: 'center',
               gap: '6px',
-              padding: '10px 18px',
-              borderRadius: 'var(--radius-sm)',
-              background: 'linear-gradient(135deg, #06b6d4, #0284c7)',
-              border: 'none',
-              color: '#ffffff',
+              padding: '7px 14px',
+              borderRadius: 'var(--radius-xs)',
+              background: 'var(--bg-card)',
+              border: '1px solid var(--border-default)',
+              color: 'var(--text-primary)',
               fontSize: '12px',
-              fontWeight: 600,
-              cursor: 'pointer',
+              fontWeight: 500,
+              cursor: downloading === 'inventory' ? 'not-allowed' : 'pointer',
+              boxShadow: 'var(--shadow-sm)',
             }}
           >
-            <Download size={14} />
-            <span>{downloading === 'inventory' ? 'Generating...' : 'Export CSV'}</span>
+            {downloading === 'inventory' ? <RefreshCw size={12} className="animate-spin" /> : <Download size={12} />}
+            <span>Export CSV</span>
           </button>
         </div>
 
-        {/* Dataset 2 */}
+        {/* Dataset 2: Hardware & Devices */}
         <div
-          className="glass-panel"
+          className="minimal-card"
           style={{
-            padding: '20px 24px',
+            padding: '16px 20px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
             <div
               style={{
-                width: '44px',
-                height: '44px',
-                borderRadius: '10px',
-                background: 'rgba(16, 185, 129, 0.15)',
+                width: '38px',
+                height: '38px',
+                borderRadius: 'var(--radius-sm)',
+                background: 'var(--bg-subtle)',
+                border: '1px solid var(--border-subtle)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <FileSpreadsheet size={22} color="#10b981" />
+              <FileText size={18} color="var(--color-emerald)" />
             </div>
+
             <div>
-              <div style={{ fontSize: '14px', fontWeight: 700, color: '#f8fafc', marginBottom: '2px' }}>
-                Hardware Driver PnP Diagnostics & Fault Dataset
+              <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                Enrolled Workstations & Telemetry Heartbeats
               </div>
-              <div style={{ fontSize: '12px', color: 'var(--text-dim)' }}>
-                Lists all hardware devices with ConfigManager error codes (Code 28, 10, 22), Class GUIDs, and manufacturers.
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                Comprehensive list of workstations, OS builds, IP addresses, driver error flags, and last seen timestamps.
               </div>
             </div>
           </div>
 
           <button
-            onClick={() => handleExportCSV('drivers')}
-            disabled={downloading === 'drivers'}
+            onClick={() => handleExportCSV('devices')}
+            disabled={downloading === 'devices'}
             style={{
               display: 'flex',
               alignItems: 'center',
               gap: '6px',
-              padding: '10px 18px',
-              borderRadius: 'var(--radius-sm)',
-              background: 'linear-gradient(135deg, #10b981, #059669)',
-              border: 'none',
-              color: '#ffffff',
+              padding: '7px 14px',
+              borderRadius: 'var(--radius-xs)',
+              background: 'var(--bg-card)',
+              border: '1px solid var(--border-default)',
+              color: 'var(--text-primary)',
               fontSize: '12px',
-              fontWeight: 600,
-              cursor: 'pointer',
+              fontWeight: 500,
+              cursor: downloading === 'devices' ? 'not-allowed' : 'pointer',
+              boxShadow: 'var(--shadow-sm)',
             }}
           >
-            <Download size={14} />
-            <span>{downloading === 'drivers' ? 'Generating...' : 'Export CSV'}</span>
+            {downloading === 'devices' ? <RefreshCw size={12} className="animate-spin" /> : <Download size={12} />}
+            <span>Export CSV</span>
           </button>
         </div>
       </div>
     </div>
   );
 }
+
+export default ReportsView;

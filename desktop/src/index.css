@@ -1,35 +1,100 @@
-:root {
-  /* Minimal Enterprise Palette (Solid, Calm, No Glass, No Neon) */
-  --bg-base: #0b0f19;
-  --bg-sidebar: #0f172a;
-  --bg-header: #0f172a;
-  --bg-card: #131d31;
-  --bg-card-hover: #18253f;
-  --bg-card-active: #1e2e4d;
-  --bg-input: #090d16;
-  
+/* ==========================================================================
+   System Revamp Desktop — Minimal Theme System (Light & Dark Mode)
+   Aesthetic: Clean, Solid Surfaces, Zero Glassmorphism, Strict Softness (>=8px radius)
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+/* Default Light Theme */
+:root, [data-theme="light"] {
+  --bg-canvas: #f8fafc;
+  --bg-base: #f8fafc;
+  --bg-primary: #f8fafc;
+  --bg-sidebar: #ffffff;
+  --bg-header: #ffffff;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f1f5f9;
+  --bg-card-active: #e2e8f0;
+  --bg-input: #ffffff;
+  --bg-subtle: #f1f5f9;
+
+  --border-subtle: #e2e8f0;
+  --border-default: #cbd5e1;
+  --border-focus: #0284c7;
+
+  --text-primary: #0f172a;
+  --text-main: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  --text-dim: #94a3b8;
+
+  --color-primary: #0284c7;
+  --color-primary-hover: #0369a1;
+  --color-primary-bg: rgba(2, 132, 199, 0.08);
+
+  --color-emerald: #059669;
+  --color-emerald-bg: rgba(5, 150, 105, 0.1);
+  --color-emerald-text: #065f46;
+
+  --color-amber: #d97706;
+  --color-amber-bg: rgba(217, 119, 6, 0.1);
+  --color-amber-text: #92400e;
+
+  --color-rose: #e11d48;
+  --color-rose-bg: rgba(225, 29, 72, 0.1);
+  --color-rose-text: #9f1239;
+
+  --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -2px rgba(0, 0, 0, 0.04);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+}
+
+/* Dark Theme */
+[data-theme="dark"] {
+  --bg-canvas: #090d16;
+  --bg-base: #090d16;
+  --bg-primary: #090d16;
+  --bg-sidebar: #0f1523;
+  --bg-header: #0f1523;
+  --bg-card: #131b2e;
+  --bg-card-hover: #18223a;
+  --bg-card-active: #1e2b49;
+  --bg-input: #070a11;
+  --bg-subtle: #0d1424;
+
   --border-subtle: #1e293b;
   --border-default: #334155;
-  --border-focus: #0ea5e9;
-
-  --color-primary: #0ea5e9;
-  --color-primary-hover: #38bdf8;
-  --color-emerald: #10b981;
-  --color-emerald-bg: rgba(16, 185, 129, 0.12);
-  --color-emerald-text: #34d399;
-  --color-amber: #f59e0b;
-  --color-amber-bg: rgba(245, 158, 11, 0.12);
-  --color-amber-text: #fbbf24;
-  --color-rose: #f43f5e;
-  --color-rose-bg: rgba(244, 63, 94, 0.12);
-  --color-rose-text: #fb7185;
+  --border-focus: #38bdf8;
 
   --text-primary: #f8fafc;
+  --text-main: #f8fafc;
   --text-secondary: #cbd5e1;
   --text-muted: #94a3b8;
   --text-dim: #64748b;
 
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --color-primary: #0284c7;
+  --color-primary-hover: #38bdf8;
+  --color-primary-bg: rgba(2, 132, 199, 0.15);
+
+  --color-emerald: #10b981;
+  --color-emerald-bg: rgba(16, 185, 129, 0.12);
+  --color-emerald-text: #34d399;
+
+  --color-amber: #f59e0b;
+  --color-amber-bg: rgba(245, 158, 11, 0.12);
+  --color-amber-text: #fbbf24;
+
+  --color-rose: #f43f5e;
+  --color-rose-bg: rgba(244, 63, 94, 0.12);
+  --color-rose-text: #fb7185;
+
+  --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 10px 20px -3px rgba(0, 0, 0, 0.6);
+}
+
+:root {
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
 
   --radius-xs: 6px;
@@ -37,10 +102,6 @@
   --radius-md: 10px;
   --radius-lg: 12px;
   --radius-full: 9999px;
-
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -2px rgba(0, 0, 0, 0.3);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
 }
 
 * {
@@ -52,12 +113,13 @@
 
 body {
   font-family: var(--font-sans);
-  background-color: var(--bg-base);
+  background-color: var(--bg-canvas);
   color: var(--text-primary);
   overflow: hidden;
   height: 100vh;
   width: 100vw;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 /* Scrollbars */
@@ -69,14 +131,14 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: var(--border-default);
   border-radius: var(--radius-full);
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: var(--text-muted);
 }
 
-/* Custom Draggable Header */
+/* Draggable Region */
 .drag-region {
   -webkit-app-region: drag;
 }
@@ -85,82 +147,57 @@ body {
 }
 
 /* Minimal Solid Cards (Zero Glassmorphism) */
-.minimal-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
-}
-
-.minimal-card-interactive {
+.minimal-card, .glass-panel {
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
   transition: background 0.15s ease, border-color 0.15s ease;
 }
-.minimal-card-interactive:hover {
+
+.minimal-card-interactive, .glass-panel-interactive {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.minimal-card-interactive:hover, .glass-panel-interactive:hover {
   background: var(--bg-card-hover);
   border-color: var(--border-default);
 }
 
-/* Minimal Table Styles */
-.minimal-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-.minimal-table th {
-  padding: 10px 14px;
-  text-align: left;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-dim);
-  border-bottom: 1px solid var(--border-subtle);
-}
-.minimal-table td {
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--border-subtle);
-  color: var(--text-secondary);
-}
-.minimal-table tr:hover td {
-  background: var(--bg-card-hover);
-}
-
-/* Typography Utilities */
-.font-mono {
-  font-family: var(--font-mono);
-}
-
-/* Minimal Badges */
+/* Minimal Clean Badges */
 .badge-clean {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px 8px;
+  padding: 3px 8px;
   border-radius: var(--radius-xs);
   font-size: 11px;
   font-weight: 600;
 }
 .badge-emerald {
   background: var(--color-emerald-bg);
-  border: 1px solid rgba(16, 185, 129, 0.25);
+  border: 1px solid rgba(16, 185, 129, 0.3);
   color: var(--color-emerald-text);
 }
 .badge-amber {
   background: var(--color-amber-bg);
-  border: 1px solid rgba(245, 158, 11, 0.25);
+  border: 1px solid rgba(245, 158, 11, 0.3);
   color: var(--color-amber-text);
 }
 .badge-rose {
   background: var(--color-rose-bg);
-  border: 1px solid rgba(244, 63, 94, 0.25);
+  border: 1px solid rgba(244, 63, 94, 0.3);
   color: var(--color-rose-text);
 }
 .badge-neutral {
-  background: #1e293b;
+  background: var(--bg-subtle);
   border: 1px solid var(--border-subtle);
   color: var(--text-muted);
+}
+
+.font-mono {
+  font-family: var(--font-mono);
 }

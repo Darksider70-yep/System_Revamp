@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Server,
   Monitor,
   Cpu,
   Package,
@@ -36,6 +35,8 @@ export function OverviewView({ onNavigate }) {
     );
   }
 
+  const healthScore = data.fleet_health_score !== null ? data.fleet_health_score : 100;
+
   return (
     <div
       style={{
@@ -45,6 +46,7 @@ export function OverviewView({ onNavigate }) {
         padding: '24px 28px',
         overflowY: 'auto',
         height: '100%',
+        color: 'var(--text-primary)',
       }}
     >
       {/* Clean Minimal Header */}
@@ -60,6 +62,7 @@ export function OverviewView({ onNavigate }) {
 
         <button
           onClick={fetchOverview}
+          disabled={loading}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -70,7 +73,8 @@ export function OverviewView({ onNavigate }) {
             border: '1px solid var(--border-default)',
             color: 'var(--text-primary)',
             fontSize: '12px',
-            cursor: 'pointer',
+            cursor: loading ? 'not-allowed' : 'pointer',
+            boxShadow: 'var(--shadow-sm)',
           }}
         >
           <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
@@ -79,16 +83,16 @@ export function OverviewView({ onNavigate }) {
       </div>
 
       {/* 4 Minimal Metric Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '14px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px' }}>
         <div className="minimal-card" style={{ padding: '16px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
             <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 600, textTransform: 'uppercase' }}>
               Fleet Health
             </span>
             <Activity size={16} color="var(--color-emerald)" />
           </div>
           <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--color-emerald)', marginBottom: '2px' }}>
-            {data.fleet_health_score}%
+            {healthScore}%
           </div>
           <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
             Driver & vulnerability posture
@@ -100,7 +104,7 @@ export function OverviewView({ onNavigate }) {
           onClick={() => onNavigate('fleet-devices')}
           style={{ padding: '16px', cursor: 'pointer' }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
             <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 600, textTransform: 'uppercase' }}>
               Workstations
             </span>
@@ -119,7 +123,7 @@ export function OverviewView({ onNavigate }) {
           onClick={() => onNavigate('fleet-software')}
           style={{ padding: '16px', cursor: 'pointer' }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
             <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 600, textTransform: 'uppercase' }}>
               CVE Vulnerabilities
             </span>
@@ -138,7 +142,7 @@ export function OverviewView({ onNavigate }) {
           onClick={() => onNavigate('fleet-drivers')}
           style={{ padding: '16px', cursor: 'pointer' }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
             <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 600, textTransform: 'uppercase' }}>
               Driver Errors
             </span>
@@ -154,7 +158,7 @@ export function OverviewView({ onNavigate }) {
       </div>
 
       {/* Middle Row: Labs & OS Distribution */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '16px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '14px' }}>
         {/* Monitored Labs */}
         <div className="minimal-card" style={{ padding: '18px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
@@ -164,42 +168,48 @@ export function OverviewView({ onNavigate }) {
             <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>{data.labs.length} Sites</span>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            {data.labs.map((lab) => (
-              <div
-                key={lab.id}
-                style={{
-                  padding: '12px 14px',
-                  borderRadius: 'var(--radius-sm)',
-                  background: 'var(--bg-base)',
-                  border: '1px solid var(--border-subtle)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <div>
-                  <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                    {lab.name}
-                  </div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-dim)' }}>
-                    {lab.devices_count} Workstations
-                  </div>
-                </div>
-
-                <div>
-                  {lab.issues_count === 0 ? (
-                    <span className="badge-clean badge-emerald">
-                      <CheckCircle2 size={12} /> Healthy
-                    </span>
-                  ) : (
-                    <span className="badge-clean badge-amber">
-                      <AlertTriangle size={12} /> {lab.issues_count} Issue(s)
-                    </span>
-                  )}
-                </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            {data.labs.length === 0 ? (
+              <div style={{ padding: '20px', textAlign: 'center', fontSize: '12px', color: 'var(--text-muted)' }}>
+                No lab sites registered yet.
               </div>
-            ))}
+            ) : (
+              data.labs.map((lab) => (
+                <div
+                  key={lab.id}
+                  style={{
+                    padding: '10px 14px',
+                    borderRadius: 'var(--radius-sm)',
+                    background: 'var(--bg-subtle)',
+                    border: '1px solid var(--border-subtle)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                      {lab.name}
+                    </div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-dim)' }}>
+                      {lab.devices_count} Workstations
+                    </div>
+                  </div>
+
+                  <div>
+                    {lab.issues_count === 0 ? (
+                      <span className="badge-clean badge-emerald">
+                        <CheckCircle2 size={12} /> Healthy
+                      </span>
+                    ) : (
+                      <span className="badge-clean badge-amber">
+                        <AlertTriangle size={12} /> {lab.issues_count} Issue(s)
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
 
@@ -209,25 +219,31 @@ export function OverviewView({ onNavigate }) {
             Operating Systems
           </h3>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {data.os_distribution.map((item, idx) => (
-              <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
-                  <span style={{ color: 'var(--text-primary)' }}>{item.os}</span>
-                  <span className="font-mono" style={{ color: 'var(--text-dim)' }}>{item.count} ({item.percentage}%)</span>
-                </div>
-                <div style={{ width: '100%', height: '4px', background: 'var(--bg-base)', borderRadius: '2px', overflow: 'hidden' }}>
-                  <div
-                    style={{
-                      width: `${item.percentage}%`,
-                      height: '100%',
-                      background: idx === 0 ? '#0284c7' : idx === 1 ? '#8b5cf6' : '#10b981',
-                      borderRadius: '2px',
-                    }}
-                  />
-                </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            {data.os_distribution.length === 0 ? (
+              <div style={{ padding: '20px', textAlign: 'center', fontSize: '12px', color: 'var(--text-muted)' }}>
+                Awaiting incoming OS telemetry.
               </div>
-            ))}
+            ) : (
+              data.os_distribution.map((item, idx) => (
+                <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
+                    <span style={{ color: 'var(--text-primary)' }}>{item.os}</span>
+                    <span className="font-mono" style={{ color: 'var(--text-dim)' }}>{item.count} ({item.percentage}%)</span>
+                  </div>
+                  <div style={{ width: '100%', height: '4px', background: 'var(--bg-subtle)', borderRadius: '2px', overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        width: `${item.percentage}%`,
+                        height: '100%',
+                        background: idx === 0 ? 'var(--color-primary)' : idx === 1 ? '#8b5cf6' : 'var(--color-emerald)',
+                        borderRadius: '2px',
+                      }}
+                    />
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
       </div>
@@ -239,36 +255,44 @@ export function OverviewView({ onNavigate }) {
         </h3>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          {data.recent_scans.map((scan, idx) => (
-            <div
-              key={idx}
-              style={{
-                padding: '10px 14px',
-                borderRadius: 'var(--radius-xs)',
-                background: 'var(--bg-base)',
-                border: '1px solid var(--border-subtle)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                fontSize: '12px',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <HardDrive size={14} color="var(--color-primary)" />
-                <span className="font-mono" style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{scan.hostname}</span>
-                <span style={{ color: 'var(--text-dim)' }}>ID: {scan.device_id}</span>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <span style={{ color: 'var(--text-dim)' }}>{scan.timestamp}</span>
-                <span className={`badge-clean ${scan.status === 'OK' ? 'badge-emerald' : 'badge-amber'}`}>
-                  {scan.status}
-                </span>
-              </div>
+          {data.recent_scans.length === 0 ? (
+            <div style={{ padding: '24px', textAlign: 'center', fontSize: '12px', color: 'var(--text-muted)' }}>
+              No incoming heartbeats recorded yet. Workstations report telemetry every 60 seconds once enrolled.
             </div>
-          ))}
+          ) : (
+            data.recent_scans.map((scan, idx) => (
+              <div
+                key={idx}
+                style={{
+                  padding: '9px 12px',
+                  borderRadius: 'var(--radius-xs)',
+                  background: 'var(--bg-subtle)',
+                  border: '1px solid var(--border-subtle)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  fontSize: '12px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <HardDrive size={14} color="var(--color-primary)" />
+                  <span className="font-mono" style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{scan.hostname}</span>
+                  <span style={{ color: 'var(--text-dim)' }}>ID: {scan.device_id}</span>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <span style={{ color: 'var(--text-dim)' }}>{scan.timestamp}</span>
+                  <span className={`badge-clean ${scan.status === 'OK' ? 'badge-emerald' : 'badge-amber'}`}>
+                    {scan.status}
+                  </span>
+                </div>
+              </div>
+            ))
+          )}
         </div>
       </div>
     </div>
   );
 }
+
+export default OverviewView;

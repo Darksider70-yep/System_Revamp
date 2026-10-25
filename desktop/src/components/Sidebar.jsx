@@ -33,7 +33,7 @@ export function Sidebar({
 
   const fleetNav = [
     { id: 'fleet-overview', label: 'Fleet Overview', icon: LayoutDashboard, badge: 'Live' },
-    { id: 'fleet-devices', label: 'Workstations', icon: Monitor, badge: '48' },
+    { id: 'fleet-devices', label: 'Workstations', icon: Monitor, badge: null },
     { id: 'fleet-software', label: 'Fleet Software & CVEs', icon: Package, badge: 'Risk' },
     { id: 'fleet-drivers', label: 'Fleet Drivers', icon: Cpu, badge: 'Errors' },
     { id: 'fleet-remediation', label: 'Staged Remediation', icon: GitBranch, badge: '5-Stage' },
@@ -78,7 +78,8 @@ export function Sidebar({
               fontSize: '10px',
               padding: '1px 6px',
               borderRadius: 'var(--radius-xs)',
-              background: '#1e293b',
+              background: 'var(--bg-subtle)',
+              border: '1px solid var(--border-subtle)',
               color: 'var(--text-muted)',
             }}
           >
@@ -99,7 +100,7 @@ export function Sidebar({
                 justifyContent: 'space-between',
                 padding: '8px 12px',
                 borderRadius: 'var(--radius-sm)',
-                background: isActive ? '#1e293b' : 'transparent',
+                background: isActive ? 'var(--bg-card)' : 'transparent',
                 border: isActive ? '1px solid var(--border-default)' : '1px solid transparent',
                 color: isActive ? 'var(--text-primary)' : 'var(--text-muted)',
                 fontSize: '13px',
@@ -107,12 +108,13 @@ export function Sidebar({
                 cursor: 'pointer',
                 textAlign: 'left',
                 width: '100%',
+                boxShadow: isActive ? 'var(--shadow-sm)' : 'none',
                 transition: 'background 0.1s ease',
               }}
               onMouseEnter={(e) => {
                 if (!isActive) {
-                  e.currentTarget.style.background = '#141e33';
-                  e.currentTarget.style.color = '#f8fafc';
+                  e.currentTarget.style.background = 'var(--bg-card-hover)';
+                  e.currentTarget.style.color = 'var(--text-primary)';
                 }
               }}
               onMouseLeave={(e) => {
@@ -137,7 +139,8 @@ export function Sidebar({
                     fontWeight: 600,
                     padding: '1px 5px',
                     borderRadius: 'var(--radius-xs)',
-                    background: '#090d16',
+                    background: 'var(--bg-subtle)',
+                    border: '1px solid var(--border-subtle)',
                     color: 'var(--text-dim)',
                   }}
                 >
@@ -168,7 +171,7 @@ export function Sidebar({
                 width: '32px',
                 height: '18px',
                 borderRadius: '10px',
-                background: realtimeProtected ? 'var(--color-emerald)' : '#334155',
+                background: realtimeProtected ? 'var(--color-emerald)' : 'var(--border-default)',
                 display: 'flex',
                 alignItems: 'center',
                 padding: '2px',
@@ -203,12 +206,12 @@ export function Sidebar({
               <span>RAM Load</span>
               <span className="font-mono" style={{ color: 'var(--text-primary)' }}>{metrics.memoryPercent || 0}%</span>
             </div>
-            <div style={{ width: '100%', height: '4px', background: 'var(--bg-base)', borderRadius: '2px', overflow: 'hidden' }}>
+            <div style={{ width: '100%', height: '4px', background: 'var(--bg-subtle)', borderRadius: '2px', overflow: 'hidden' }}>
               <div
                 style={{
                   width: `${metrics.memoryPercent || 0}%`,
                   height: '100%',
-                  background: '#0284c7',
+                  background: 'var(--color-primary)',
                   borderRadius: '2px',
                 }}
               />
