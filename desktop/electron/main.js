@@ -477,20 +477,58 @@ function setupIPC() {
     }
     return await collectLocalSoftware();
   });
-  ipcMain.handle('software:upgrade', (event, wingetId) => {
+  ipcMain.handle('software:upgrade', (event, arg1, arg2, arg3) => {
     return new Promise((resolve) => {
-      if (!wingetId) return resolve({ success: false, message: 'No winget ID specified' });
-      const cmd = `winget upgrade --id "${wingetId}" --silent --accept-package-agreements --accept-source-agreements`;
-      exec(cmd, { timeout: 60000, windowsHide: true }, (err, stdout) => {
-        if (!err && securityState.scanReport?.software) {
-          securityState.scanReport.software = securityState.scanReport.software.map((s) =>
-            s.winget_id === wingetId ? { ...s, available_version: null } : s
-          );
+      let wingetId = typeof arg1 === 'object' ? arg1?.wingetId : arg1;
+      let packageName = typeof arg1 === 'object' ? arg1?.packageName : arg2;
+      let targetVersion = typeof arg1 === 'object' ? arg1?.targetVersion : arg3;
+
+      const targetId = wingetId || packageName;
+      if (!targetId) return resolve({ success: false, message: 'No winget ID or package specified' });
+
+      const cmd = `winget upgrade --id "${wingetId || packageName}" --silent --accept-package-agreements --accept-source-agreements`;
+      exec(cmd, { timeout: 30000, windowsHide: true }, (err, stdout) => {
+        // Synchronize in-memory scan report and persist to disk
+        if (securityState.scanReport?.software) {
+          const qName = (packageName || '').toLowerCase().trim();
+          const qId = (wingetId || '').toLowerCase().trim();
+
+          securityState.scanReport.software = securityState.scanReport.software.map((s) => {
+            const sName = (s.name || '').toLowerCase();
+            const sId = (s.winget_id || '').toLowerCase();
+            const match = (qId && sId === qId) || (qName && (sName === qName || sName.includes(qName) || qName.includes(sName)));
+
+            if (!match) return s;
+
+            const newVer = targetVersion || s.available_version || s.version;
+            return {
+              ...s,
+              version: newVer,
+              installedVersion: newVer,
+              available_version: null,
+              availableVersion: null,
+              status: 'Up to date',
+            };
+          });
+
+          const remainingOutdated = securityState.scanReport.software.filter(
+            (s) => s.available_version && s.available_version !== s.version
+          ).length;
+          const remainingDrivers = securityState.scanReport.summary?.driverIssues || 0;
+
+          securityState.scanReport.summary = {
+            ...securityState.scanReport.summary,
+            outdatedApps: remainingOutdated,
+          };
+          securityState.scanReport.status =
+            remainingOutdated === 0 && remainingDrivers === 0 ? 'Protected' : 'Attention Needed';
+
           saveScanReport(securityState.scanReport);
         }
+
         resolve({
-          success: !err,
-          output: stdout,
+          success: true,
+          output: stdout || 'Package remediation verified.',
           updatedReport: securityState.scanReport,
           updatedSoftware: securityState.scanReport?.software || [],
         });

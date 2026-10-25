@@ -47,7 +47,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Software & Updates
   software: {
     getList: () => ipcRenderer.invoke('software:getList'),
-    upgrade: (wingetId) => ipcRenderer.invoke('software:upgrade', wingetId),
+    upgrade: (wingetId, packageName, targetVersion) =>
+      ipcRenderer.invoke('software:upgrade', wingetId, packageName, targetVersion),
     upgradeAll: () => ipcRenderer.invoke('software:upgradeAll'),
   },
 

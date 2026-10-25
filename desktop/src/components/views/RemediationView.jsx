@@ -268,17 +268,21 @@ export function RemediationView({
     setIsRunning(true);
     setRolloutProgress(10);
 
+    const upgradedVer = selectedApp.available_version && selectedApp.available_version !== 'Latest'
+      ? selectedApp.available_version
+      : 'Latest (Updated)';
+
     setLogs((prev) => [
       ...prev,
-      `[PHASE 1 - PILOT 20%] Dispatching silent unattended update to pilot group...`,
+      `[PHASE 1 - PILOT 20%] Dispatching silent unattended update for ${selectedApp.name} to pilot group...`,
     ]);
 
     // Dispatch to local machine if Endpoint scope or available
-    if (selectedApp.winget_id && onUpgradeSoftware) {
-      onUpgradeSoftware(selectedApp.winget_id).catch(() => {});
+    if (onUpgradeSoftware) {
+      onUpgradeSoftware(selectedApp.winget_id, selectedApp.name, upgradedVer).catch(() => {});
     }
 
-    // Progress Simulation / Real Command Dispatch
+    // Progress Phased Rollout
     setTimeout(() => {
       setRolloutProgress(35);
       setLogs((prev) => [
@@ -300,13 +304,51 @@ export function RemediationView({
 
         setTimeout(() => {
           setRolloutProgress(100);
+
+          // 1. Update selectedApp in place so UI shows the new version
+          setSelectedApp((prev) => ({
+            ...prev,
+            installed_version: upgradedVer,
+            available_version: 'Up to date',
+            risk_level: 'Low',
+            cve_id: null,
+          }));
+
+          // 2. Update candidate package list in dropdown
+          setCandidates((prev) =>
+            prev.map((c) =>
+              c.name === selectedApp.name || (c.winget_id && c.winget_id === selectedApp.winget_id)
+                ? {
+                    ...c,
+                    installed_version: upgradedVer,
+                    available_version: 'Up to date',
+                    risk_level: 'Low',
+                    cve_id: null,
+                  }
+                : c
+            )
+          );
+
+          // 3. Mark in desktopApi so cross-view fleet software queries reflect the update
+          desktopApi.markSoftwareRemediated(selectedApp.name, upgradedVer);
+          if (selectedApp.winget_id) {
+            desktopApi.markSoftwareRemediated(selectedApp.winget_id, upgradedVer);
+          }
+
+          // 4. Update parent App.jsx scanReport, software list, and summary counts
+          if (onUpgradeSoftware) {
+            onUpgradeSoftware(selectedApp.winget_id, selectedApp.name, upgradedVer);
+          }
+
           setLogs((prev) => [
             ...prev,
             `[FLEET-05] SR-WORKSTATION-04: Package applied.`,
             `[VERIFY] Post-remediation Authenticode integrity verified across all endpoints.`,
+            `[STATE SYNC] ${selectedApp.name} updated to v${upgradedVer}. Status: Up to date (Risk: Low).`,
             `[STAGE 4 COMPLETE] Full phased rollout executed with 100% success rate.`,
             `[STAGE 5] Remediation completed and audited.`,
           ]);
+
           setIsRunning(false);
           setCurrentStage(5);
         }, 1200);

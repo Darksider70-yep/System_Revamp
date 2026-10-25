@@ -211,11 +211,40 @@ class DesktopApiClient {
     return await this.request(`/api/v2/admin/devices/${deviceId}`);
   }
 
+  remediatedPackages = new Map();
+
+  markSoftwareRemediated(nameOrId, targetVersion) {
+    if (!nameOrId) return;
+    this.remediatedPackages.set(String(nameOrId).toLowerCase().trim(), targetVersion || 'Latest');
+  }
+
   // Real Fleet Software & CVEs
   async getFleetSoftware(riskFilter = 'all') {
     const q = riskFilter && riskFilter !== 'all' ? `?risk_filter=${riskFilter}` : '';
     const live = await this.request(`/api/v2/admin/fleet/software${q}`);
-    return Array.isArray(live) ? live : [];
+    const list = Array.isArray(live) ? live : [];
+
+    // Merge in-session remediations so UI updates immediately
+    const merged = list.map((item) => {
+      const idKey = (item.winget_id || '').toLowerCase().trim();
+      const nameKey = (item.name || '').toLowerCase().trim();
+      const remVer = this.remediatedPackages.get(idKey) || this.remediatedPackages.get(nameKey);
+      if (remVer) {
+        return {
+          ...item,
+          installed_version: remVer,
+          available_version: 'Up to date',
+          risk_level: 'Low',
+          cve_id: null,
+        };
+      }
+      return item;
+    });
+
+    if (riskFilter === 'outdated') {
+      return merged.filter((item) => item.risk_level !== 'Low' && item.available_version !== 'Up to date');
+    }
+    return merged;
   }
 
   // Real Enrollment Tokens

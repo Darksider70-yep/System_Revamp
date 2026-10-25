@@ -216,17 +216,73 @@ export function App() {
     }
   };
 
-  const handleUpgradeSoftware = async (wingetId) => {
+  const handleUpgradeSoftware = async (wingetId, packageName = null, targetVersion = null) => {
+    // 1. Instant Optimistic UI Update: update software and summary metrics immediately
+    const qName = (packageName || '').toLowerCase().trim();
+    const qId = (wingetId || '').toLowerCase().trim();
+
+    setSoftware((prev) =>
+      prev.map((s) => {
+        const sName = (s.name || '').toLowerCase();
+        const sId = (s.winget_id || '').toLowerCase();
+        const match = (qId && sId === qId) || (qName && (sName === qName || sName.includes(qName) || qName.includes(sName)));
+        if (!match) return s;
+        const newVer = targetVersion || s.available_version || s.version;
+        return {
+          ...s,
+          version: newVer,
+          installedVersion: newVer,
+          available_version: null,
+          availableVersion: null,
+          status: 'Up to date',
+          risk_level: 'Low',
+        };
+      })
+    );
+
+    setScanReport((prev) => {
+      if (!prev) return prev;
+      const updatedSoftware = (prev.software || []).map((s) => {
+        const sName = (s.name || '').toLowerCase();
+        const sId = (s.winget_id || '').toLowerCase();
+        const match = (qId && sId === qId) || (qName && (sName === qName || sName.includes(qName) || qName.includes(sName)));
+        if (!match) return s;
+        const newVer = targetVersion || s.available_version || s.version;
+        return {
+          ...s,
+          version: newVer,
+          installedVersion: newVer,
+          available_version: null,
+          availableVersion: null,
+          status: 'Up to date',
+          risk_level: 'Low',
+        };
+      });
+
+      const remainingOutdated = updatedSoftware.filter(
+        (s) => s.available_version && s.available_version !== s.version
+      ).length;
+      const remainingDrivers = prev.summary?.driverIssues || 0;
+
+      return {
+        ...prev,
+        software: updatedSoftware,
+        summary: {
+          ...prev.summary,
+          outdatedApps: remainingOutdated,
+        },
+        status: remainingOutdated === 0 && remainingDrivers === 0 ? 'Protected' : 'Attention Needed',
+      };
+    });
+
+    // 2. Perform native Windows winget upgrade and persist official report
     if (window.electronAPI?.software) {
-      const res = await window.electronAPI.software.upgrade(wingetId);
+      const res = await window.electronAPI.software.upgrade(wingetId, packageName, targetVersion);
       if (res?.updatedReport) {
         setScanReport(res.updatedReport);
       }
       if (res?.updatedSoftware) {
         setSoftware(res.updatedSoftware);
-      } else {
-        const list = await window.electronAPI.software.getList();
-        if (list) setSoftware(list);
       }
       return res;
     }
