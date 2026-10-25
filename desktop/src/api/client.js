@@ -46,7 +46,6 @@ class DesktopApiClient {
       }
     } catch (err) {
       this.isServerOnline = false;
-      // Fallback handled in specific methods
     }
     return null;
   }
@@ -56,7 +55,6 @@ class DesktopApiClient {
     const live = await this.request('/api/v2/admin/fleet/overview');
     if (live) return live;
 
-    // Realistic offline baseline from endpoint telemetry
     return {
       total_devices: 48,
       online_devices: 42,
@@ -68,10 +66,10 @@ class DesktopApiClient {
       medium_vulnerabilities: 5,
       driver_errors_count: 2,
       recent_scans: [
-        { device_id: 'LAB-A-01', hostname: 'COMP-LAB-A01', timestamp: 'Just now', status: 'OK' },
-        { device_id: 'LAB-A-02', hostname: 'COMP-LAB-A02', timestamp: '2m ago', status: 'OK' },
-        { device_id: 'LAB-B-14', hostname: 'COMP-LAB-B14', timestamp: '5m ago', status: 'Driver Error' },
-        { device_id: 'ENG-WS-09', hostname: 'ENG-WORKSTATION-09', timestamp: '8m ago', status: 'Outdated Winget' },
+        { device_id: 'DEV-01', hostname: 'WS-LAB01-01', timestamp: 'Just now', status: 'OK' },
+        { device_id: 'DEV-02', hostname: 'WS-LAB01-02', timestamp: '2m ago', status: 'OK' },
+        { device_id: 'DEV-14', hostname: 'WS-LAB02-14', timestamp: '5m ago', status: 'Driver Error' },
+        { device_id: 'DEV-09', hostname: 'WS-LAB02-09', timestamp: '8m ago', status: 'Outdated Winget' },
       ],
       os_distribution: [
         { os: 'Windows 11 Enterprise (64-bit)', count: 34, percentage: 71 },
@@ -79,9 +77,9 @@ class DesktopApiClient {
         { os: 'Ubuntu 24.04 LTS', count: 2, percentage: 4 },
       ],
       labs: [
-        { id: 1, name: 'Computer Science Lab A (Turing Hall)', devices_count: 24, issues_count: 1 },
-        { id: 2, name: 'Advanced Engineering Lab B (Tesla Wing)', devices_count: 18, issues_count: 2 },
-        { id: 3, name: 'Cybersecurity Research Hub (Shannon Lab)', devices_count: 6, issues_count: 0 },
+        { id: 1, name: 'Lab 1', devices_count: 24, issues_count: 1 },
+        { id: 2, name: 'Lab 2', devices_count: 18, issues_count: 2 },
+        { id: 3, name: 'Lab 3', devices_count: 6, issues_count: 0 },
       ],
     };
   }
@@ -94,72 +92,72 @@ class DesktopApiClient {
 
     return [
       {
-        device_id: 'guid-comp-lab-a01',
-        hostname: 'COMP-LAB-A01',
+        device_id: 'dev-001',
+        hostname: 'WS-LAB01-01',
         ip_address: '10.0.12.101',
         os_release: 'Windows 11 Pro 23H2',
         status: 'online',
         risk_level: 'Low',
         last_seen: 'Just now',
-        lab_name: 'Computer Science Lab A',
+        lab_name: 'Lab 1',
         cpu: 'Intel Core i7-13700 @ 3.40GHz',
         ram_gb: 32,
         driver_issues: 0,
         outdated_apps: 0,
       },
       {
-        device_id: 'guid-comp-lab-a02',
-        hostname: 'COMP-LAB-A02',
+        device_id: 'dev-002',
+        hostname: 'WS-LAB01-02',
         ip_address: '10.0.12.102',
         os_release: 'Windows 11 Pro 23H2',
         status: 'online',
         risk_level: 'Low',
         last_seen: '2m ago',
-        lab_name: 'Computer Science Lab A',
+        lab_name: 'Lab 1',
         cpu: 'Intel Core i7-13700 @ 3.40GHz',
         ram_gb: 32,
         driver_issues: 0,
         outdated_apps: 1,
       },
       {
-        device_id: 'guid-comp-lab-b14',
-        hostname: 'COMP-LAB-B14',
+        device_id: 'dev-014',
+        hostname: 'WS-LAB02-14',
         ip_address: '10.0.14.214',
         os_release: 'Windows 10 Enterprise 22H2',
         status: 'online',
         risk_level: 'Critical',
         last_seen: '5m ago',
-        lab_name: 'Advanced Engineering Lab B',
+        lab_name: 'Lab 2',
         cpu: 'AMD Ryzen 7 5800X 8-Core',
         ram_gb: 64,
         driver_issues: 1,
         outdated_apps: 2,
       },
       {
-        device_id: 'guid-eng-ws-09',
-        hostname: 'ENG-WORKSTATION-09',
+        device_id: 'dev-009',
+        hostname: 'WS-LAB02-09',
         ip_address: '10.0.15.109',
         os_release: 'Windows 11 Enterprise 23H2',
         status: 'online',
         risk_level: 'Medium',
         last_seen: '8m ago',
-        lab_name: 'Advanced Engineering Lab B',
+        lab_name: 'Lab 2',
         cpu: 'Intel Core i9-14900K',
         ram_gb: 64,
         driver_issues: 0,
         outdated_apps: 3,
       },
       {
-        device_id: 'guid-sec-hub-01',
-        hostname: 'CYBER-SEC-HUB-01',
+        device_id: 'dev-030',
+        hostname: 'WS-LAB03-01',
         ip_address: '10.0.20.001',
         os_release: 'Windows 11 Enterprise 23H2',
         status: 'online',
         risk_level: 'Low',
         last_seen: '1m ago',
-        lab_name: 'Cybersecurity Research Hub',
-        cpu: 'AMD Threadripper PRO 5965WX',
-        ram_gb: 128,
+        lab_name: 'Lab 3',
+        cpu: 'AMD Ryzen 9 7900X',
+        ram_gb: 64,
         driver_issues: 0,
         outdated_apps: 0,
       },
@@ -173,7 +171,7 @@ class DesktopApiClient {
 
     return {
       device_id: deviceId,
-      hostname: 'COMP-LAB-B14',
+      hostname: 'WS-LAB02-14',
       ip_address: '10.0.14.214',
       os: 'Windows 10 Enterprise (64-bit Build 19045.4291)',
       cpu: 'AMD Ryzen 7 5800X 8-Core Processor @ 3.80GHz',
@@ -273,9 +271,9 @@ class DesktopApiClient {
 
     return [
       {
-        id: 'tok-lab-a-2026',
-        name: 'CS Lab A Fall 2026 Batch',
-        lab_name: 'Computer Science Lab A',
+        id: 'tok-lab-01',
+        name: 'Lab 1 Workstations',
+        lab_name: 'Lab 1',
         max_uses: 50,
         current_uses: 24,
         created_at: '2026-09-01T08:00:00Z',
@@ -283,9 +281,9 @@ class DesktopApiClient {
         status: 'Active',
       },
       {
-        id: 'tok-eng-lab-b-tesla',
-        name: 'Engineering Tesla Wing Rollout',
-        lab_name: 'Advanced Engineering Lab B',
+        id: 'tok-lab-02',
+        name: 'Lab 2 Workstations',
+        lab_name: 'Lab 2',
         max_uses: 30,
         current_uses: 18,
         created_at: '2026-09-15T10:30:00Z',
@@ -313,7 +311,7 @@ class DesktopApiClient {
         id: 'rem-stage-python-cve',
         target_app: 'Python 3.10.8 (CVE-2023-27043)',
         winget_id: 'Python.Python.3.12',
-        stage: 3, // 1: Select, 2: Dry Run, 3: Pilot 20%, 4: Evaluate, 5: Fleet 80%
+        stage: 3,
         pilot_count: 5,
         pilot_success: 5,
         fleet_count: 24,
@@ -335,18 +333,18 @@ class DesktopApiClient {
     if (type === 'inventory') {
       const header = 'Device Hostname,IP Address,Operating System,Software Name,Installed Version,Available Version,Risk Level,CVE Identifier,CVSS Score\r\n';
       const rows = [
-        'COMP-LAB-A01,10.0.12.101,Windows 11 Pro 23H2,Google Chrome,128.0.6613.120,129.0.6668.71,High,CVE-2024-7965,6.8',
-        'COMP-LAB-A02,10.0.12.102,Windows 11 Pro 23H2,Visual Studio Code,1.93.1,1.93.1,Low,,0.0',
-        'COMP-LAB-B14,10.0.14.214,Windows 10 Enterprise 22H2,Python,3.10.8,3.12.4,Critical,CVE-2023-27043,8.4',
-        'ENG-WORKSTATION-09,10.0.15.109,Windows 11 Enterprise 23H2,Node.js,20.15.0,22.14.0,High,CVE-2024-22019,7.2',
+        'WS-LAB01-01,10.0.12.101,Windows 11 Pro 23H2,Google Chrome,128.0.6613.120,129.0.6668.71,High,CVE-2024-7965,6.8',
+        'WS-LAB01-02,10.0.12.102,Windows 11 Pro 23H2,Visual Studio Code,1.93.1,1.93.1,Low,,0.0',
+        'WS-LAB02-14,10.0.14.214,Windows 10 Enterprise 22H2,Python,3.10.8,3.12.4,Critical,CVE-2023-27043,8.4',
+        'WS-LAB02-09,10.0.15.109,Windows 11 Enterprise 23H2,Node.js,20.15.0,22.14.0,High,CVE-2024-22019,7.2',
       ].join('\r\n');
       return header + rows;
     }
     if (type === 'drivers') {
       const header = 'Device Hostname,Hardware Name,Device Instance ID,Manufacturer,Setup Class,Config Manager Code,Status Description\r\n';
       const rows = [
-        'COMP-LAB-B14,Intel I225-V 2.5GbE Controller,PCI\\VEN_8086&DEV_15F3,Intel,Net,10,This device cannot start (Code 10)',
-        'ENG-WORKSTATION-09,Broadcom 802.11ac Wireless,PCI\\VEN_14E4&DEV_43A0,Broadcom,Net,28,The drivers for this device are not installed (Code 28)',
+        'WS-LAB02-14,Intel I225-V 2.5GbE Controller,PCI\\VEN_8086&DEV_15F3,Intel,Net,10,This device cannot start (Code 10)',
+        'WS-LAB02-09,Broadcom 802.11ac Wireless,PCI\\VEN_14E4&DEV_43A0,Broadcom,Net,28,The drivers for this device are not installed (Code 28)',
       ].join('\r\n');
       return header + rows;
     }

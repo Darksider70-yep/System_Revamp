@@ -12,18 +12,18 @@ import {
 } from 'lucide-react';
 
 export function RemediationView({ targetSoftware }) {
-  const [currentStage, setCurrentStage] = useState(2); // 1: Select, 2: Dry Run, 3: Pilot 20%, 4: Evaluate, 5: Fleet 80%
+  const [currentStage, setCurrentStage] = useState(2);
   const [isRunning, setIsRunning] = useState(false);
   const [logs, setLogs] = useState([
-    '[INIT] Staged rollout initialized for Python 3.10.8 -> Python 3.12.4 (CVE-2023-27043).',
-    '[HMAC] Command cryptographically authorized via HMAC-SHA256 token.',
-    '[DRY_RUN] Evaluated candidate Python.Python.3.12 across target pilot nodes: SUCCESS (Exit Code 0).',
+    '[INIT] Staged rollout initialized for target package.',
+    '[HMAC] Command cryptographically authorized via HMAC-SHA256 signature.',
+    '[DRY_RUN] Evaluated candidate package across target pilot nodes: SUCCESS (Exit Code 0).',
   ]);
 
   const stages = [
     { num: 1, title: 'Candidate Discovery', desc: 'Identified outdated winget packages with CVE drift' },
     { num: 2, title: 'Dry-Run Simulation', desc: 'Non-mutating test verification of installation scripts' },
-    { num: 3, title: 'Pilot Rollout (20%)', desc: 'Dispatched to 5 pilot workstations in Lab A' },
+    { num: 3, title: 'Pilot Rollout (20%)', desc: 'Dispatched to 5 pilot workstations in Lab 1' },
     { num: 4, title: 'Health Assessment', desc: 'Analyzing post-remediation crash and telemetry metrics' },
     { num: 5, title: 'Fleet Rollout (80%)', desc: 'Production push to remaining 19 lab endpoints' },
   ];
@@ -36,27 +36,27 @@ export function RemediationView({ targetSoftware }) {
         setCurrentStage(3);
         setLogs((prev) => [
           ...prev,
-          '[PILOT-01] [EXECUTED] winget upgrade --id Python.Python.3.12 --silent: Exit Code 0.',
-          '[PILOT-02] [EXECUTED] winget upgrade --id Python.Python.3.12 --silent: Exit Code 0.',
-          '[PILOT] 5 of 5 pilot nodes successfully updated. Telemetry verified healthy.',
+          '[PILOT-01] [EXECUTED] winget upgrade --silent: Exit Code 0.',
+          '[PILOT-02] [EXECUTED] winget upgrade --silent: Exit Code 0.',
+          '[PILOT] 5 of 5 pilot nodes updated. Telemetry verified healthy.',
         ]);
       } else if (currentStage === 3) {
         setCurrentStage(4);
         setLogs((prev) => [
           ...prev,
-          '[EVALUATE] Monitoring pilot nodes for 5 minutes. 0 crash dumps detected.',
-          '[EVALUATE] Post-install Authenticode certificate verification: Valid (PSF).',
+          '[EVALUATE] Monitoring pilot nodes. 0 crash dumps detected.',
+          '[EVALUATE] Post-install Authenticode certificate verification: Valid.',
         ]);
       } else if (currentStage === 4) {
         setCurrentStage(5);
         setLogs((prev) => [
           ...prev,
           '[FLEET] Authorized 80% rollout via HMAC-SHA256 signature.',
-          '[FLEET] Dispatched upgrade commands to remaining 19 endpoints in batches of 5.',
-          '[COMPLETE] Full fleet remediation completed with 100% success rate!',
+          '[FLEET] Dispatched upgrade commands to remaining endpoints.',
+          '[COMPLETE] Full fleet remediation completed with 100% success rate.',
         ]);
       }
-    }, 1500);
+    }, 1200);
   };
 
   return (
@@ -64,15 +64,15 @@ export function RemediationView({ targetSoftware }) {
       style={{
         display: 'flex',
         flexDirection: 'column',
-        gap: '24px',
-        padding: '28px 32px',
+        gap: '20px',
+        padding: '24px 28px',
         overflowY: 'auto',
         height: '100%',
       }}
     >
       {/* Header */}
       <div>
-        <h2 className="font-display" style={{ fontSize: '22px', fontWeight: 700, color: '#f8fafc', marginBottom: '4px' }}>
+        <h2 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>
           5-Stage Staged Remediation Pipeline
         </h2>
         <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
@@ -82,37 +82,37 @@ export function RemediationView({ targetSoftware }) {
 
       {/* Target Software Card */}
       <div
-        className="glass-panel"
+        className="minimal-card"
         style={{
-          padding: '20px 24px',
+          padding: '16px 20px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          borderLeft: '4px solid #06b6d4',
+          borderLeft: '4px solid #0ea5e9',
         }}
       >
         <div>
-          <span style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-dim)', fontWeight: 600 }}>
-            Remediation Target Package
+          <span style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-dim)', fontWeight: 600 }}>
+            Target Package
           </span>
-          <div className="font-display" style={{ fontSize: '18px', fontWeight: 700, color: '#f8fafc', marginTop: '2px' }}>
-            {targetSoftware?.name || 'Python 3.10.8'} &rarr; <span style={{ color: '#34d399' }}>{targetSoftware?.available_version || '3.12.4'}</span>
+          <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '2px' }}>
+            {targetSoftware?.name || 'Python 3.10.8'} &rarr; <span style={{ color: 'var(--color-emerald-text)' }}>{targetSoftware?.available_version || '3.12.4'}</span>
           </div>
           <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
-            Winget ID: <span className="font-mono">{targetSoftware?.winget_id || 'Python.Python.3.12'}</span> • Resolves: <span style={{ color: '#fb7185' }}>CVE-2023-27043 (CVSS 8.4)</span>
+            Winget ID: <span className="font-mono">{targetSoftware?.winget_id || 'Python.Python.3.12'}</span> • Resolves: <span style={{ color: 'var(--color-rose-text)' }}>CVE-2023-27043 (CVSS 8.4)</span>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Lock size={15} color="#10b981" />
-          <span className="font-mono" style={{ fontSize: '11px', color: '#10b981' }}>HMAC-SHA256 AUTHORIZED</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <Lock size={14} color="var(--color-emerald)" />
+          <span className="font-mono" style={{ fontSize: '11px', color: 'var(--color-emerald)' }}>HMAC-SHA256 AUTHORIZED</span>
         </div>
       </div>
 
       {/* 5-Stage Visual Progress Bar */}
-      <div className="glass-panel" style={{ padding: '24px' }}>
-        <h3 className="font-display" style={{ fontSize: '15px', fontWeight: 700, color: '#f8fafc', marginBottom: '16px' }}>
-          Rollout Execution Stages
+      <div className="minimal-card" style={{ padding: '20px' }}>
+        <h3 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '16px' }}>
+          Rollout Stages
         </h3>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', position: 'relative' }}>
@@ -120,11 +120,11 @@ export function RemediationView({ targetSoftware }) {
           <div
             style={{
               position: 'absolute',
-              top: '20px',
-              left: '30px',
-              right: '30px',
+              top: '16px',
+              left: '24px',
+              right: '24px',
               height: '2px',
-              background: 'rgba(255, 255, 255, 0.1)',
+              background: 'var(--border-subtle)',
               zIndex: 0,
             }}
           />
@@ -148,33 +148,32 @@ export function RemediationView({ targetSoftware }) {
               >
                 <div
                   style={{
-                    width: '42px',
-                    height: '42px',
+                    width: '34px',
+                    height: '34px',
                     borderRadius: '50%',
                     background: isCompleted
-                      ? '#10b981'
+                      ? 'var(--color-emerald)'
                       : isCurrent
-                      ? 'linear-gradient(135deg, #06b6d4, #0284c7)'
-                      : 'rgba(16, 24, 44, 0.9)',
+                      ? '#0284c7'
+                      : 'var(--bg-base)',
                     border: `2px solid ${
-                      isCompleted ? '#10b981' : isCurrent ? '#06b6d4' : 'rgba(255, 255, 255, 0.1)'
+                      isCompleted ? 'var(--color-emerald)' : isCurrent ? '#0ea5e9' : 'var(--border-default)'
                     }`,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     color: '#fff',
-                    fontWeight: 700,
-                    fontSize: '13px',
+                    fontWeight: 600,
+                    fontSize: '12px',
                     marginBottom: '8px',
-                    boxShadow: isCurrent ? '0 0 16px rgba(6, 182, 212, 0.5)' : 'none',
                   }}
                 >
-                  {isCompleted ? <CheckCircle2 size={18} /> : stage.num}
+                  {isCompleted ? <CheckCircle2 size={16} /> : stage.num}
                 </div>
-                <div style={{ fontSize: '12px', fontWeight: 600, color: isCurrent ? '#38bdf8' : '#f8fafc', marginBottom: '2px' }}>
+                <div style={{ fontSize: '12px', fontWeight: 600, color: isCurrent ? 'var(--color-primary)' : 'var(--text-primary)', marginBottom: '2px' }}>
                   {stage.title}
                 </div>
-                <div style={{ fontSize: '10px', color: 'var(--text-dim)', lineHeight: 1.2 }}>
+                <div style={{ fontSize: '11px', color: 'var(--text-dim)', lineHeight: 1.2 }}>
                   {stage.desc}
                 </div>
               </div>
@@ -183,37 +182,37 @@ export function RemediationView({ targetSoftware }) {
         </div>
 
         {/* Action Trigger */}
-        <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end' }}>
+        <div style={{ marginTop: '20px', display: 'flex', justifyContent: 'flex-end' }}>
           <button
             onClick={handleNextStage}
             disabled={isRunning || currentStage === 5}
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '8px',
-              padding: '10px 24px',
-              borderRadius: 'var(--radius-full)',
-              background: currentStage === 5 ? 'rgba(16, 185, 129, 0.2)' : 'linear-gradient(135deg, #06b6d4, #0284c7)',
-              border: 'none',
-              color: '#ffffff',
-              fontSize: '13px',
+              gap: '6px',
+              padding: '8px 18px',
+              borderRadius: 'var(--radius-sm)',
+              background: currentStage === 5 ? 'var(--color-emerald-bg)' : '#0284c7',
+              border: currentStage === 5 ? '1px solid rgba(16, 185, 129, 0.3)' : 'none',
+              color: currentStage === 5 ? 'var(--color-emerald-text)' : '#ffffff',
+              fontSize: '12px',
               fontWeight: 600,
               cursor: isRunning || currentStage === 5 ? 'not-allowed' : 'pointer',
             }}
           >
             {isRunning ? (
               <>
-                <RotateCw size={14} className="animate-spin" />
+                <RotateCw size={13} className="animate-spin" />
                 <span>Executing Stage...</span>
               </>
             ) : currentStage === 5 ? (
               <>
-                <CheckCircle2 size={14} color="#10b981" />
-                <span>Remediation Completed</span>
+                <CheckCircle2 size={13} color="var(--color-emerald)" />
+                <span>Rollout Completed</span>
               </>
             ) : (
               <>
-                <Play size={14} />
+                <Play size={13} />
                 <span>Advance to Stage {currentStage + 1} &rarr;</span>
               </>
             )}
@@ -221,27 +220,27 @@ export function RemediationView({ targetSoftware }) {
         </div>
       </div>
 
-      {/* Live Subprocess Console Stream */}
-      <div className="glass-panel" style={{ padding: '20px', background: 'rgba(5, 8, 17, 0.85)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-          <Terminal size={16} color="#06b6d4" />
-          <span style={{ fontSize: '13px', fontWeight: 600, color: '#f8fafc' }}>
-            Live Endpoint Subprocess Logs
+      {/* Subprocess Console Stream */}
+      <div className="minimal-card" style={{ padding: '16px', background: 'var(--bg-input)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+          <Terminal size={14} color="var(--color-primary)" />
+          <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>
+            Endpoint Subprocess Logs
           </span>
         </div>
 
         <div
           className="font-mono"
           style={{
-            fontSize: '12px',
-            color: '#94a3b8',
-            lineHeight: 1.6,
-            maxHeight: '180px',
+            fontSize: '11px',
+            color: 'var(--text-muted)',
+            lineHeight: 1.5,
+            maxHeight: '160px',
             overflowY: 'auto',
           }}
         >
           {logs.map((line, idx) => (
-            <div key={idx} style={{ color: line.includes('SUCCESS') || line.includes('COMPLETE') ? '#34d399' : '#94a3b8' }}>
+            <div key={idx} style={{ color: line.includes('SUCCESS') || line.includes('COMPLETE') ? 'var(--color-emerald-text)' : 'var(--text-muted)' }}>
               {line}
             </div>
           ))}

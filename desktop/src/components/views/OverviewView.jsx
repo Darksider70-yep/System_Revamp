@@ -4,16 +4,12 @@ import {
   Monitor,
   Cpu,
   Package,
-  ShieldCheck,
-  AlertTriangle,
-  CheckCircle2,
   Activity,
-  Layers,
-  ArrowUpRight,
+  CheckCircle2,
+  AlertTriangle,
   RefreshCw,
   HardDrive,
 } from 'lucide-react';
-import fleetGridImg from '../../assets/cyber_fleet_grid.jpg';
 import { desktopApi } from '../../api/client';
 
 export function OverviewView({ onNavigate }) {
@@ -34,8 +30,8 @@ export function OverviewView({ onNavigate }) {
   if (loading || !data) {
     return (
       <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>
-        <RefreshCw size={24} className="animate-spin" style={{ margin: '0 auto 12px' }} />
-        <div>Connecting to Fleet Operations Database...</div>
+        <RefreshCw size={20} className="animate-spin" style={{ margin: '0 auto 10px' }} />
+        <div>Connecting to fleet database...</div>
       </div>
     );
   }
@@ -45,119 +41,91 @@ export function OverviewView({ onNavigate }) {
       style={{
         display: 'flex',
         flexDirection: 'column',
-        gap: '24px',
-        padding: '28px 32px',
+        gap: '20px',
+        padding: '24px 28px',
         overflowY: 'auto',
         height: '100%',
       }}
     >
-      {/* Sci-Fi Fleet Command Center Banner */}
-      <div
-        className="cyber-card"
-        style={{
-          height: '180px',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'flex-end',
-          padding: '24px 28px',
-          position: 'relative',
-        }}
-      >
-        <img
-          src={fleetGridImg}
-          alt="Cyber Fleet Command Center"
-          style={{
-            position: 'absolute',
-            inset: 0,
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-            opacity: 0.38,
-            filter: 'brightness(0.9) contrast(1.1)',
-          }}
-        />
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            background: 'linear-gradient(to top, rgba(9, 14, 28, 0.95) 15%, rgba(9, 14, 28, 0.4) 100%)',
-          }}
-        />
-
-        <div style={{ position: 'relative', zIndex: 1 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-            <span
-              style={{
-                fontSize: '11px',
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                letterSpacing: '0.08em',
-                color: '#38bdf8',
-                padding: '3px 8px',
-                borderRadius: 'var(--radius-full)',
-                background: 'rgba(6, 182, 212, 0.2)',
-                border: '1px solid rgba(6, 182, 212, 0.4)',
-              }}
-            >
-              Enterprise Operations Center
-            </span>
-            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>• Academic Workstation Fleet</span>
+      {/* Clean Minimal Header */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div>
+          <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
+            Fleet Operations
           </div>
-
-          <h1
-            className="font-display"
-            style={{ fontSize: '26px', fontWeight: 800, color: '#f8fafc', letterSpacing: '-0.02em' }}
-          >
-            Fleet Intelligence & Telemetry Overview
+          <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)' }}>
+            Workstations & Health Overview
           </h1>
         </div>
+
+        <button
+          onClick={fetchOverview}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            padding: '7px 14px',
+            borderRadius: 'var(--radius-sm)',
+            background: 'var(--bg-card)',
+            border: '1px solid var(--border-default)',
+            color: 'var(--text-primary)',
+            fontSize: '12px',
+            cursor: 'pointer',
+          }}
+        >
+          <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
+          <span>Refresh</span>
+        </button>
       </div>
 
-      {/* Top 4 Fleet Metric Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '16px' }}>
-        {/* Metric 1: Health Score */}
-        <div className="glass-panel" style={{ padding: '20px' }}>
+      {/* 4 Minimal Metric Cards */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '14px' }}>
+        <div className="minimal-card" style={{ padding: '16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-            <span style={{ fontSize: '12px', color: 'var(--text-dim)', fontWeight: 600 }}>Fleet Health Index</span>
-            <Activity size={18} color="#10b981" />
+            <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 600, textTransform: 'uppercase' }}>
+              Fleet Health
+            </span>
+            <Activity size={16} color="var(--color-emerald)" />
           </div>
-          <div className="font-display" style={{ fontSize: '32px', fontWeight: 800, color: '#10b981', marginBottom: '4px' }}>
+          <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--color-emerald)', marginBottom: '2px' }}>
             {data.fleet_health_score}%
           </div>
           <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-            Authoritative risk & driver posture
+            Driver & vulnerability posture
           </div>
         </div>
 
-        {/* Metric 2: Monitored Workstations */}
         <div
-          className="glass-panel-interactive"
+          className="minimal-card-interactive"
           onClick={() => onNavigate('fleet-devices')}
-          style={{ padding: '20px', cursor: 'pointer' }}
+          style={{ padding: '16px', cursor: 'pointer' }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-            <span style={{ fontSize: '12px', color: 'var(--text-dim)', fontWeight: 600 }}>Active Workstations</span>
-            <Monitor size={18} color="#06b6d4" />
+            <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 600, textTransform: 'uppercase' }}>
+              Workstations
+            </span>
+            <Monitor size={16} color="var(--color-primary)" />
           </div>
-          <div className="font-display" style={{ fontSize: '32px', fontWeight: 800, color: '#f8fafc', marginBottom: '4px' }}>
-            {data.online_devices} <span style={{ fontSize: '16px', color: 'var(--text-dim)', fontWeight: 400 }}>/ {data.total_devices}</span>
+          <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '2px' }}>
+            {data.online_devices} <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 400 }}>/ {data.total_devices}</span>
           </div>
           <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-            {data.offline_devices} endpoints offline &gt; 15m
+            {data.offline_devices} offline &gt; 15m
           </div>
         </div>
 
-        {/* Metric 3: Critical Vulnerabilities */}
         <div
-          className="glass-panel-interactive"
+          className="minimal-card-interactive"
           onClick={() => onNavigate('fleet-software')}
-          style={{ padding: '20px', cursor: 'pointer' }}
+          style={{ padding: '16px', cursor: 'pointer' }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-            <span style={{ fontSize: '12px', color: 'var(--text-dim)', fontWeight: 600 }}>CVE Vulnerabilities</span>
-            <Package size={18} color="#f59e0b" />
+            <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 600, textTransform: 'uppercase' }}>
+              CVE Vulnerabilities
+            </span>
+            <Package size={16} color="var(--color-amber)" />
           </div>
-          <div className="font-display" style={{ fontSize: '32px', fontWeight: 800, color: '#fbbf24', marginBottom: '4px' }}>
+          <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--color-amber)', marginBottom: '2px' }}>
             {data.critical_vulnerabilities + data.high_vulnerabilities}
           </div>
           <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
@@ -165,44 +133,45 @@ export function OverviewView({ onNavigate }) {
           </div>
         </div>
 
-        {/* Metric 4: Broken Hardware Drivers */}
         <div
-          className="glass-panel-interactive"
+          className="minimal-card-interactive"
           onClick={() => onNavigate('fleet-drivers')}
-          style={{ padding: '20px', cursor: 'pointer' }}
+          style={{ padding: '16px', cursor: 'pointer' }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-            <span style={{ fontSize: '12px', color: 'var(--text-dim)', fontWeight: 600 }}>PnP Driver Errors</span>
-            <Cpu size={18} color="#f43f5e" />
+            <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 600, textTransform: 'uppercase' }}>
+              Driver Errors
+            </span>
+            <Cpu size={16} color="var(--color-rose)" />
           </div>
-          <div className="font-display" style={{ fontSize: '32px', fontWeight: 800, color: '#f43f5e', marginBottom: '4px' }}>
+          <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--color-rose)', marginBottom: '2px' }}>
             {data.driver_errors_count}
           </div>
           <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-            Code 28 missing / Code 10 failed start
+            Code 28 missing / Code 10 failed
           </div>
         </div>
       </div>
 
-      {/* Middle Row: Labs Breakdown & OS Distribution */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '20px' }}>
-        {/* Monitored Labs / Departments */}
-        <div className="glass-panel" style={{ padding: '24px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-            <h3 className="font-display" style={{ fontSize: '16px', fontWeight: 700, color: '#f8fafc' }}>
-              Academic Computer Labs & Workstation Groups
+      {/* Middle Row: Labs & OS Distribution */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '16px' }}>
+        {/* Monitored Labs */}
+        <div className="minimal-card" style={{ padding: '18px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+            <h3 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>
+              Workstation Groups / Labs
             </h3>
-            <span style={{ fontSize: '12px', color: 'var(--text-dim)' }}>{data.labs.length} Configured Sites</span>
+            <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>{data.labs.length} Sites</span>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {data.labs.map((lab) => (
               <div
                 key={lab.id}
                 style={{
-                  padding: '14px 16px',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'rgba(255, 255, 255, 0.03)',
+                  padding: '12px 14px',
+                  borderRadius: 'var(--radius-sm)',
+                  background: 'var(--bg-base)',
                   border: '1px solid var(--border-subtle)',
                   display: 'flex',
                   alignItems: 'center',
@@ -210,22 +179,22 @@ export function OverviewView({ onNavigate }) {
                 }}
               >
                 <div>
-                  <div style={{ fontSize: '13px', fontWeight: 600, color: '#f8fafc', marginBottom: '2px' }}>
+                  <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
                     {lab.name}
                   </div>
                   <div style={{ fontSize: '11px', color: 'var(--text-dim)' }}>
-                    {lab.devices_count} Workstations Enrolled
+                    {lab.devices_count} Workstations
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div>
                   {lab.issues_count === 0 ? (
-                    <span style={{ fontSize: '11px', color: '#10b981', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <CheckCircle2 size={13} /> Healthy
+                    <span className="badge-clean badge-emerald">
+                      <CheckCircle2 size={12} /> Healthy
                     </span>
                   ) : (
-                    <span style={{ fontSize: '11px', color: '#f59e0b', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <AlertTriangle size={13} /> {lab.issues_count} Issue(s)
+                    <span className="badge-clean badge-amber">
+                      <AlertTriangle size={12} /> {lab.issues_count} Issue(s)
                     </span>
                   )}
                 </div>
@@ -234,26 +203,26 @@ export function OverviewView({ onNavigate }) {
           </div>
         </div>
 
-        {/* Operating System Distribution */}
-        <div className="glass-panel" style={{ padding: '24px' }}>
-          <h3 className="font-display" style={{ fontSize: '16px', fontWeight: 700, color: '#f8fafc', marginBottom: '16px' }}>
-            Fleet OS Architecture
+        {/* Operating Systems */}
+        <div className="minimal-card" style={{ padding: '18px' }}>
+          <h3 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '14px' }}>
+            Operating Systems
           </h3>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {data.os_distribution.map((item, idx) => (
-              <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
-                  <span style={{ color: '#f8fafc', fontWeight: 500 }}>{item.os}</span>
-                  <span className="font-mono" style={{ color: 'var(--text-dim)' }}>{item.count} pcs ({item.percentage}%)</span>
+                  <span style={{ color: 'var(--text-primary)' }}>{item.os}</span>
+                  <span className="font-mono" style={{ color: 'var(--text-dim)' }}>{item.count} ({item.percentage}%)</span>
                 </div>
-                <div style={{ width: '100%', height: '6px', background: 'rgba(255, 255, 255, 0.06)', borderRadius: '3px', overflow: 'hidden' }}>
+                <div style={{ width: '100%', height: '4px', background: 'var(--bg-base)', borderRadius: '2px', overflow: 'hidden' }}>
                   <div
                     style={{
                       width: `${item.percentage}%`,
                       height: '100%',
-                      background: idx === 0 ? 'linear-gradient(90deg, #06b6d4, #0284c7)' : idx === 1 ? '#8b5cf6' : '#10b981',
-                      borderRadius: '3px',
+                      background: idx === 0 ? '#0284c7' : idx === 1 ? '#8b5cf6' : '#10b981',
+                      borderRadius: '2px',
                     }}
                   />
                 </div>
@@ -263,48 +232,36 @@ export function OverviewView({ onNavigate }) {
         </div>
       </div>
 
-      {/* Live Telemetry Activity Feed */}
-      <div className="glass-panel" style={{ padding: '24px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-          <h3 className="font-display" style={{ fontSize: '16px', fontWeight: 700, color: '#f8fafc' }}>
-            Recent Inbound Telemetry Heartbeats
-          </h3>
-          <span style={{ fontSize: '12px', color: 'var(--text-dim)' }}>Outbound TLS Stream</span>
-        </div>
+      {/* Live Telemetry Feed */}
+      <div className="minimal-card" style={{ padding: '18px' }}>
+        <h3 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '12px' }}>
+          Recent Telemetry Heartbeats
+        </h3>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
           {data.recent_scans.map((scan, idx) => (
             <div
               key={idx}
               style={{
-                padding: '12px 16px',
-                borderRadius: 'var(--radius-md)',
-                background: 'rgba(255, 255, 255, 0.02)',
-                border: '1px solid rgba(255, 255, 255, 0.04)',
+                padding: '10px 14px',
+                borderRadius: 'var(--radius-xs)',
+                background: 'var(--bg-base)',
+                border: '1px solid var(--border-subtle)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 fontSize: '12px',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <HardDrive size={15} color="#06b6d4" />
-                <span className="font-mono" style={{ color: '#f8fafc', fontWeight: 600 }}>{scan.hostname}</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <HardDrive size={14} color="var(--color-primary)" />
+                <span className="font-mono" style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{scan.hostname}</span>
                 <span style={{ color: 'var(--text-dim)' }}>ID: {scan.device_id}</span>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <span style={{ color: 'var(--text-dim)' }}>{scan.timestamp}</span>
-                <span
-                  style={{
-                    padding: '2px 8px',
-                    borderRadius: 'var(--radius-full)',
-                    background: scan.status === 'OK' ? 'rgba(16, 185, 129, 0.12)' : 'rgba(245, 158, 11, 0.12)',
-                    color: scan.status === 'OK' ? '#10b981' : '#f59e0b',
-                    fontSize: '11px',
-                    fontWeight: 600,
-                  }}
-                >
+                <span className={`badge-clean ${scan.status === 'OK' ? 'badge-emerald' : 'badge-amber'}`}>
                   {scan.status}
                 </span>
               </div>

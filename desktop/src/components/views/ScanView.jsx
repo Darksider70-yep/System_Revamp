@@ -36,53 +36,46 @@ export function ScanView({
       style={{
         display: 'flex',
         flexDirection: 'column',
-        gap: '24px',
-        padding: '28px 32px',
+        gap: '20px',
+        padding: '24px 28px',
         overflowY: 'auto',
         height: '100%',
       }}
     >
-      {/* Active Scan Progress Header */}
+      {/* Active Scan Progress Card */}
       <div
-        className="glass-panel"
+        className="minimal-card"
         style={{
-          padding: '32px',
+          padding: '28px',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           textAlign: 'center',
-          position: 'relative',
         }}
       >
-        {/* Circular Progress Gauge */}
-        <div style={{ position: 'relative', width: '160px', height: '160px', marginBottom: '20px' }}>
-          <svg style={{ width: '160px', height: '160px', transform: 'rotate(-90deg)' }}>
+        {/* Circular Progress Gauge (Minimal Solid) */}
+        <div style={{ position: 'relative', width: '130px', height: '130px', marginBottom: '16px' }}>
+          <svg style={{ width: '130px', height: '130px', transform: 'rotate(-90deg)' }}>
             <circle
-              cx="80"
-              cy="80"
-              r="70"
-              stroke="rgba(255, 255, 255, 0.08)"
-              strokeWidth="8"
+              cx="65"
+              cy="65"
+              r="56"
+              stroke="var(--border-subtle)"
+              strokeWidth="6"
               fill="transparent"
             />
             <circle
-              cx="80"
-              cy="80"
-              r="70"
-              stroke="url(#scanGradient)"
-              strokeWidth="8"
-              strokeDasharray={440}
-              strokeDashoffset={440 - (440 * currentPercent) / 100}
+              cx="65"
+              cy="65"
+              r="56"
+              stroke="#0ea5e9"
+              strokeWidth="6"
+              strokeDasharray={351}
+              strokeDashoffset={351 - (351 * currentPercent) / 100}
               strokeLinecap="round"
               fill="transparent"
-              style={{ transition: 'stroke-dashoffset 0.4s ease' }}
+              style={{ transition: 'stroke-dashoffset 0.3s ease' }}
             />
-            <defs>
-              <linearGradient id="scanGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#06b6d4" />
-                <stop offset="100%" stopColor="#10b981" />
-              </linearGradient>
-            </defs>
           </svg>
 
           {/* Centered Percentage */}
@@ -96,17 +89,17 @@ export function ScanView({
               justifyContent: 'center',
             }}
           >
-            <span className="font-display" style={{ fontSize: '36px', fontWeight: 700, color: '#f8fafc' }}>
+            <span style={{ fontSize: '28px', fontWeight: 700, color: 'var(--text-primary)' }}>
               {currentPercent}%
             </span>
-            <span style={{ fontSize: '11px', color: 'var(--text-dim)', textTransform: 'uppercase' }}>
+            <span style={{ fontSize: '10px', color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
               {isScanning ? 'Auditing' : 'Complete'}
             </span>
           </div>
         </div>
 
         {/* Status Text */}
-        <h2 className="font-display" style={{ fontSize: '20px', fontWeight: 600, color: '#f8fafc', marginBottom: '6px' }}>
+        <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>
           {currentLabel}
         </h2>
         <p
@@ -118,32 +111,32 @@ export function ScanView({
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
-            marginBottom: '20px',
+            marginBottom: '18px',
           }}
         >
           {currentItem}
         </p>
 
-        {/* Buttons */}
-        <div style={{ display: 'flex', gap: '12px' }}>
+        {/* Minimal Buttons */}
+        <div style={{ display: 'flex', gap: '10px' }}>
           {isScanning ? (
             <button
               onClick={onCancelScan}
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '8px',
-                padding: '10px 20px',
-                borderRadius: 'var(--radius-full)',
-                background: 'rgba(244, 63, 94, 0.15)',
+                gap: '6px',
+                padding: '8px 16px',
+                borderRadius: 'var(--radius-sm)',
+                background: 'var(--color-rose-bg)',
                 border: '1px solid rgba(244, 63, 94, 0.3)',
-                color: '#f43f5e',
-                fontSize: '13px',
+                color: 'var(--color-rose-text)',
+                fontSize: '12px',
                 fontWeight: 600,
                 cursor: 'pointer',
               }}
             >
-              <XCircle size={15} />
+              <XCircle size={14} />
               <span>Cancel Scan</span>
             </button>
           ) : (
@@ -153,19 +146,19 @@ export function ScanView({
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '8px',
-                  padding: '10px 24px',
-                  borderRadius: 'var(--radius-full)',
-                  background: 'linear-gradient(135deg, #06b6d4, #0284c7)',
+                  gap: '6px',
+                  padding: '9px 18px',
+                  borderRadius: 'var(--radius-sm)',
+                  background: '#0284c7',
                   border: 'none',
                   color: '#ffffff',
-                  fontSize: '13px',
+                  fontSize: '12px',
                   fontWeight: 600,
                   cursor: 'pointer',
                 }}
               >
-                <Search size={15} />
-                <span>Start Deep Scan</span>
+                <Search size={14} />
+                <span>Start Full Scan</span>
               </button>
               {scanReport && (
                 <button
@@ -173,19 +166,19 @@ export function ScanView({
                   style={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '8px',
-                    padding: '10px 20px',
-                    borderRadius: 'var(--radius-full)',
-                    background: 'rgba(255, 255, 255, 0.06)',
-                    border: '1px solid rgba(255, 255, 255, 0.12)',
-                    color: '#f8fafc',
-                    fontSize: '13px',
+                    gap: '6px',
+                    padding: '9px 16px',
+                    borderRadius: 'var(--radius-sm)',
+                    background: 'var(--bg-base)',
+                    border: '1px solid var(--border-default)',
+                    color: 'var(--text-primary)',
+                    fontSize: '12px',
                     fontWeight: 500,
                     cursor: 'pointer',
                   }}
                 >
-                  <span>Review Protection Center</span>
-                  <ArrowRight size={14} />
+                  <span>Return to Protection</span>
+                  <ArrowRight size={13} />
                 </button>
               )}
             </>
@@ -194,8 +187,10 @@ export function ScanView({
       </div>
 
       {/* Step Breakdown Cards */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        <h3 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-muted)' }}>Scan Pipeline Stages</h3>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <h3 style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          Inspection Pipeline
+        </h3>
         {steps.map((s) => {
           const Icon = s.icon;
           const isDone = currentPercent > (s.id * 25);
@@ -204,48 +199,51 @@ export function ScanView({
           return (
             <div
               key={s.id}
-              className="glass-panel"
+              className="minimal-card"
               style={{
-                padding: '14px 18px',
+                padding: '12px 16px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 borderLeft: `3px solid ${
-                  isDone ? '#10b981' : isCurrent ? '#06b6d4' : 'rgba(255, 255, 255, 0.1)'
+                  isDone ? 'var(--color-emerald)' : isCurrent ? 'var(--color-primary)' : 'var(--border-subtle)'
                 }`,
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <div
                   style={{
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '8px',
+                    width: '30px',
+                    height: '30px',
+                    borderRadius: '6px',
                     background: isDone
-                      ? 'rgba(16, 185, 129, 0.15)'
+                      ? 'var(--color-emerald-bg)'
                       : isCurrent
-                      ? 'rgba(6, 182, 212, 0.15)'
-                      : 'rgba(255, 255, 255, 0.05)',
+                      ? 'rgba(14, 165, 233, 0.12)'
+                      : 'var(--bg-base)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  <Icon size={16} color={isDone ? '#10b981' : isCurrent ? '#06b6d4' : '#64748b'} />
+                  <Icon
+                    size={15}
+                    color={isDone ? 'var(--color-emerald)' : isCurrent ? 'var(--color-primary)' : 'var(--text-dim)'}
+                  />
                 </div>
                 <div>
-                  <div style={{ fontSize: '13px', fontWeight: 600, color: '#f8fafc' }}>{s.label}</div>
+                  <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>{s.label}</div>
                   <div style={{ fontSize: '11px', color: 'var(--text-dim)' }}>
-                    {isDone ? 'Completed with zero corruptions' : isCurrent ? 'Actively querying system...' : 'Queued'}
+                    {isDone ? 'Verified' : isCurrent ? 'Actively querying system...' : 'Queued'}
                   </div>
                 </div>
               </div>
 
               <div>
                 {isDone ? (
-                  <CheckCircle2 size={18} color="#10b981" />
+                  <CheckCircle2 size={16} color="var(--color-emerald)" />
                 ) : isCurrent ? (
-                  <RotateCw size={16} color="#06b6d4" className="animate-spin" />
+                  <RotateCw size={14} color="var(--color-primary)" className="animate-spin" />
                 ) : (
                   <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>Pending</span>
                 )}

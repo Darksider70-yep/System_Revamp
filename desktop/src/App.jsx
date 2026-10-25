@@ -212,7 +212,7 @@ export function App() {
             minWidth: 0,
             height: '100%',
             overflow: 'hidden',
-            background: 'radial-gradient(ellipse at 50% 0%, #0d162a 0%, #050811 80%)',
+            background: 'var(--bg-base)',
           }}
         >
           {/* Endpoint Views */}

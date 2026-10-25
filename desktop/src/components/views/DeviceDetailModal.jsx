@@ -35,8 +35,7 @@ export function DeviceDetailModal({ device, onClose }) {
       style={{
         position: 'fixed',
         inset: 0,
-        background: 'rgba(5, 8, 17, 0.75)',
-        backdropFilter: 'blur(16px)',
+        background: 'rgba(0, 0, 0, 0.65)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -45,15 +44,15 @@ export function DeviceDetailModal({ device, onClose }) {
       }}
     >
       <div
-        className="cyber-card"
+        className="minimal-card"
         style={{
           width: '840px',
           maxHeight: '85vh',
           display: 'flex',
           flexDirection: 'column',
-          background: 'rgba(12, 18, 34, 0.95)',
-          border: '1px solid rgba(6, 182, 212, 0.3)',
-          boxShadow: '0 24px 64px rgba(0, 0, 0, 0.8), 0 0 32px rgba(6, 182, 212, 0.2)',
+          background: 'var(--bg-card)',
+          border: '1px solid var(--border-default)',
+          boxShadow: 'var(--shadow-lg)',
         }}
       >
         {/* Modal Header */}
