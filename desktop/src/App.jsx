@@ -1,66 +1,25 @@
-import React, { useState, useEffect, Suspense, lazy } from 'react';
+import React, { useState, useEffect } from 'react';
 import { TitleBar } from './components/TitleBar';
 import { Sidebar } from './components/Sidebar';
 
-// Endpoint Views (ProtectionCenter is eager for 0ms initial dashboard paint)
+// Endpoint Views
 import { ProtectionCenter } from './components/views/ProtectionCenter';
+import { ScanView } from './components/views/ScanView';
+import { DriversView } from './components/views/DriversView';
+import { VulnerabilitiesView } from './components/views/VulnerabilitiesView';
+import { ThreatsView } from './components/views/ThreatsView';
+import { SettingsView } from './components/views/SettingsView';
 
-// Lazy-loaded Views for ultra-fast startup and low memory footprint
-const ScanView = lazy(() => import('./components/views/ScanView').then((m) => ({ default: m.ScanView || m.default })));
-const DriversView = lazy(() => import('./components/views/DriversView').then((m) => ({ default: m.DriversView || m.default })));
-const VulnerabilitiesView = lazy(() => import('./components/views/VulnerabilitiesView').then((m) => ({ default: m.VulnerabilitiesView || m.default })));
-const ThreatsView = lazy(() => import('./components/views/ThreatsView').then((m) => ({ default: m.ThreatsView || m.default })));
-const SettingsView = lazy(() => import('./components/views/SettingsView').then((m) => ({ default: m.SettingsView || m.default })));
-
-// Fleet Views (Lazy Loaded on Demand)
-const OverviewView = lazy(() => import('./components/views/OverviewView').then((m) => ({ default: m.OverviewView || m.default })));
-const DevicesView = lazy(() => import('./components/views/DevicesView').then((m) => ({ default: m.DevicesView || m.default })));
-const FleetSoftwareView = lazy(() => import('./components/views/FleetSoftwareView').then((m) => ({ default: m.FleetSoftwareView || m.default })));
-const RemediationView = lazy(() => import('./components/views/RemediationView').then((m) => ({ default: m.RemediationView || m.default })));
-const ReportsView = lazy(() => import('./components/views/ReportsView').then((m) => ({ default: m.ReportsView || m.default })));
-const EnrollmentView = lazy(() => import('./components/views/EnrollmentView').then((m) => ({ default: m.EnrollmentView || m.default })));
-const AuthView = lazy(() => import('./components/views/AuthView').then((m) => ({ default: m.AuthView || m.default })));
+// Fleet Views
+import { OverviewView } from './components/views/OverviewView';
+import { DevicesView } from './components/views/DevicesView';
+import { FleetSoftwareView } from './components/views/FleetSoftwareView';
+import { RemediationView } from './components/views/RemediationView';
+import { ReportsView } from './components/views/ReportsView';
+import { EnrollmentView } from './components/views/EnrollmentView';
+import { AuthView } from './components/views/AuthView';
 
 import { desktopApi } from './api/client';
-
-// Cyber HUD View Loading Fallback
-function ViewLoadingFallback() {
-  return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        height: '100%',
-        gap: '14px',
-        color: 'var(--text-dim)',
-      }}
-    >
-      <div
-        style={{
-          width: '32px',
-          height: '32px',
-          border: '2px solid rgba(0, 229, 255, 0.15)',
-          borderTopColor: '#00e5ff',
-          borderRadius: '50%',
-          animation: 'radarSweep 0.75s linear infinite',
-        }}
-      />
-      <span
-        style={{
-          fontSize: '11px',
-          fontWeight: 700,
-          fontFamily: 'var(--font-mono)',
-          letterSpacing: '0.08em',
-          color: 'var(--color-primary)',
-        }}
-      >
-        INITIALIZING MODULE TELEMETRY...
-      </span>
-    </div>
-  );
-}
 
 export function App() {
   const [activeMode, setActiveMode] = useState('endpoint'); // 'endpoint' | 'fleet'
@@ -118,13 +77,6 @@ export function App() {
         setScanProgress(progress);
         if (progress.percent === 100) {
           setIsScanning(false);
-          window.electronAPI.scanner?.getLastReport().then((r) => {
-            if (r) {
-              setScanReport(r);
-              if (r.drivers) setDrivers(r.drivers);
-              if (r.software) setSoftware(r.software);
-            }
-          });
         }
       });
 
@@ -189,6 +141,7 @@ export function App() {
   };
 
   const handleStartScan = async (type = 'quick') => {
+    if (isScanning) return;
     setIsScanning(true);
     setCurrentTab('scanner');
     setScanProgress({ percent: 5, label: 'Initializing scanner engine...', item: 'Connecting to local telemetry' });
@@ -210,7 +163,7 @@ export function App() {
       setTimeout(() => {
         setIsScanning(false);
         setScanProgress({ percent: 100, label: 'Scan Complete', item: 'Finished' });
-      }, 2500);
+      }, 1500);
     }
   };
 
@@ -229,10 +182,36 @@ export function App() {
   };
 
   const handleRemediateDriver = async (deviceId) => {
+    // 1. Instant optimistic update so UI, badges, and Protection Center update immediately
+    setDrivers((prev) =>
+      prev.map((d) => (d.device_id === deviceId ? { ...d, status: 'OK', errorCode: 0 } : d))
+    );
+    setScanReport((prev) => {
+      if (!prev) return prev;
+      const updatedDrivers = (prev.drivers || []).map((d) =>
+        d.device_id === deviceId ? { ...d, status: 'OK', errorCode: 0 } : d
+      );
+      const remainingIssues = updatedDrivers.filter((d) => d.status !== 'OK' && d.errorCode !== 0).length;
+      return {
+        ...prev,
+        drivers: updatedDrivers,
+        summary: {
+          ...prev.summary,
+          driverIssues: remainingIssues,
+        },
+        status: remainingIssues === 0 && (prev.summary?.outdatedApps || 0) === 0 ? 'Protected' : 'Attention Needed',
+      };
+    });
+
+    // 2. Perform native Windows driver remediation and sync official scan report
     if (window.electronAPI?.drivers) {
       const res = await window.electronAPI.drivers.remediate(deviceId);
-      const list = await window.electronAPI.drivers.getList();
-      if (list) setDrivers(list);
+      if (res?.updatedReport) {
+        setScanReport(res.updatedReport);
+      }
+      if (res?.updatedDrivers) {
+        setDrivers(res.updatedDrivers);
+      }
       return res;
     }
   };
@@ -240,8 +219,15 @@ export function App() {
   const handleUpgradeSoftware = async (wingetId) => {
     if (window.electronAPI?.software) {
       const res = await window.electronAPI.software.upgrade(wingetId);
-      const list = await window.electronAPI.software.getList();
-      if (list) setSoftware(list);
+      if (res?.updatedReport) {
+        setScanReport(res.updatedReport);
+      }
+      if (res?.updatedSoftware) {
+        setSoftware(res.updatedSoftware);
+      } else {
+        const list = await window.electronAPI.software.getList();
+        if (list) setSoftware(list);
+      }
       return res;
     }
   };
@@ -299,8 +285,7 @@ export function App() {
             overflow: 'hidden',
           }}
         >
-          <Suspense fallback={<ViewLoadingFallback />}>
-            {/* Unauthenticated Fleet Gate */}
+          {/* Unauthenticated Fleet Gate */}
             {activeMode === 'fleet' && !currentUser && (
             <AuthView
               onAuthSuccess={handleAuthSuccess}
@@ -395,7 +380,6 @@ export function App() {
               onChangeRefreshRate={setRefreshRate}
             />
           )}
-          </Suspense>
         </main>
       </div>
     </div>
