@@ -10,6 +10,7 @@ import {
   Laptop,
   Sun,
   Moon,
+  User,
 } from 'lucide-react';
 
 export function TitleBar({
@@ -20,6 +21,7 @@ export function TitleBar({
   refreshRate,
   onChangeRefreshRate,
   serverOnline,
+  currentUser,
   theme = 'dark',
   onToggleTheme,
 }) {
@@ -154,8 +156,65 @@ export function TitleBar({
         </div>
       </div>
 
-      {/* Middle & Right Section: Theme Toggle, Auto-Refresh & Window Controls */}
+      {/* Middle & Right Section: Server Health, User Chip, Theme Toggle, Auto-Refresh & Window Controls */}
       <div className="no-drag" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        {/* Server Sync Status */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '5px',
+            padding: '2px 8px',
+            borderRadius: 'var(--radius-xs)',
+            background: 'var(--bg-card)',
+            border: '1px solid var(--border-subtle)',
+            fontSize: '11px',
+            color: 'var(--text-muted)',
+          }}
+          title={serverOnline ? 'Connected to Fleet Management Server (http://127.0.0.1:8000)' : 'Standalone Endpoint Defense (Server offline)'}
+        >
+          <div
+            style={{
+              width: '6px',
+              height: '6px',
+              borderRadius: '50%',
+              background: serverOnline ? 'var(--color-emerald)' : 'var(--color-rose)',
+            }}
+          />
+          <span style={{ fontSize: '11px', fontWeight: 500 }}>{serverOnline ? 'Fleet Sync' : 'Offline'}</span>
+        </div>
+
+        {/* Current User Chip (Fleet Mode) */}
+        {currentUser && activeMode === 'fleet' && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '2px 8px',
+              borderRadius: 'var(--radius-xs)',
+              background: 'var(--bg-subtle)',
+              border: '1px solid var(--border-subtle)',
+              fontSize: '11px',
+              color: 'var(--text-primary)',
+              maxWidth: '160px',
+            }}
+          >
+            <User size={11} color="var(--color-primary)" />
+            <span
+              style={{
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                fontWeight: 600,
+              }}
+              title={currentUser.name || currentUser.email}
+            >
+              {currentUser.name || currentUser.email}
+            </span>
+          </div>
+        )}
+
         {/* Theme Toggle Button */}
         <button
           onClick={onToggleTheme}

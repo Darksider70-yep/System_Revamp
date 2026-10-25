@@ -12,6 +12,9 @@ import {
   GitBranch,
   FileSpreadsheet,
   KeyRound,
+  LogOut,
+  UserCheck,
+  Lock,
 } from 'lucide-react';
 
 export function Sidebar({
@@ -21,6 +24,8 @@ export function Sidebar({
   realtimeProtected,
   onToggleRealtime,
   metrics,
+  currentUser,
+  onLogout,
 }) {
   const endpointNav = [
     { id: 'protection', label: 'Protection Center', icon: ShieldCheck, badge: null },
@@ -152,71 +157,218 @@ export function Sidebar({
         })}
       </div>
 
-      {/* Bottom Telemetry & Real-Time Guard */}
+      {/* Bottom Section: Fleet Identity or Endpoint Telemetry */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        {/* Real-time Guard Toggle Card */}
-        <div
-          className="minimal-card"
-          style={{ padding: '12px' }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Power size={13} color={realtimeProtected ? 'var(--color-emerald)' : 'var(--text-dim)'} />
-              <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>Real-Time Guard</span>
-            </div>
-            {/* Minimal Switch */}
-            <div
-              onClick={() => onToggleRealtime(!realtimeProtected)}
-              style={{
-                width: '32px',
-                height: '18px',
-                borderRadius: '10px',
-                background: realtimeProtected ? 'var(--color-emerald)' : 'var(--border-default)',
-                display: 'flex',
-                alignItems: 'center',
-                padding: '2px',
-                cursor: 'pointer',
-                transition: 'background 0.15s ease',
-              }}
-            >
+        {activeMode === 'fleet' ? (
+          <>
+            {currentUser ? (
               <div
+                className="minimal-card"
                 style={{
-                  width: '14px',
-                  height: '14px',
-                  borderRadius: '50%',
-                  background: '#ffffff',
-                  transform: realtimeProtected ? 'translateX(14px)' : 'translateX(0)',
-                  transition: 'transform 0.15s ease',
+                  padding: '12px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px',
                 }}
-              />
-            </div>
-          </div>
-          <p style={{ fontSize: '11px', color: 'var(--text-dim)', lineHeight: 1.3 }}>
-            {realtimeProtected ? 'Background driver telemetry active.' : 'Warning: Protection paused.'}
-          </p>
-        </div>
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                    <div
+                      style={{
+                        width: '28px',
+                        height: '28px',
+                        borderRadius: 'var(--radius-xs)',
+                        background: 'var(--color-primary)',
+                        color: '#ffffff',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        flexShrink: 0,
+                      }}
+                    >
+                      {currentUser.name
+                        ? currentUser.name.slice(0, 2).toUpperCase()
+                        : currentUser.email
+                        ? currentUser.email.slice(0, 2).toUpperCase()
+                        : 'AD'}
+                    </div>
+                    <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+                      <span
+                        style={{
+                          fontSize: '12px',
+                          fontWeight: 600,
+                          color: 'var(--text-primary)',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                        title={currentUser.name || currentUser.email}
+                      >
+                        {currentUser.name || 'Administrator'}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: '10px',
+                          color: 'var(--text-dim)',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                        title={currentUser.email}
+                      >
+                        {currentUser.email}
+                      </span>
+                    </div>
+                  </div>
 
-        {/* Live RAM Bar */}
-        {metrics && (
-          <div
-            className="minimal-card"
-            style={{ padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '6px' }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--text-dim)' }}>
-              <span>RAM Load</span>
-              <span className="font-mono" style={{ color: 'var(--text-primary)' }}>{metrics.memoryPercent || 0}%</span>
-            </div>
-            <div style={{ width: '100%', height: '4px', background: 'var(--bg-subtle)', borderRadius: '2px', overflow: 'hidden' }}>
+                  <button
+                    onClick={onLogout}
+                    title="Sign Out of Fleet Management"
+                    style={{
+                      background: 'transparent',
+                      border: '1px solid var(--border-subtle)',
+                      borderRadius: 'var(--radius-xs)',
+                      color: 'var(--text-muted)',
+                      width: '26px',
+                      height: '26px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                      transition: 'all 0.15s ease',
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.background = 'var(--bg-subtle)';
+                      e.currentTarget.style.color = 'var(--color-rose)';
+                      e.currentTarget.style.borderColor = 'var(--color-rose)';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.background = 'transparent';
+                      e.currentTarget.style.color = 'var(--text-muted)';
+                      e.currentTarget.style.borderColor = 'var(--border-subtle)';
+                    }}
+                  >
+                    <LogOut size={12} />
+                  </button>
+                </div>
+
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    paddingTop: '6px',
+                    borderTop: '1px solid var(--border-subtle)',
+                    fontSize: '10px',
+                  }}
+                >
+                  <span style={{ color: 'var(--text-dim)' }}>Role:</span>
+                  <span
+                    style={{
+                      padding: '1px 6px',
+                      borderRadius: 'var(--radius-xs)',
+                      background: 'var(--bg-subtle)',
+                      border: '1px solid var(--border-subtle)',
+                      color: 'var(--color-primary)',
+                      fontWeight: 600,
+                    }}
+                  >
+                    {currentUser.role || 'SuperAdmin'}
+                  </span>
+                </div>
+              </div>
+            ) : (
               <div
+                className="minimal-card"
                 style={{
-                  width: `${metrics.memoryPercent || 0}%`,
-                  height: '100%',
-                  background: 'var(--color-primary)',
-                  borderRadius: '2px',
+                  padding: '12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
                 }}
-              />
+              >
+                <Lock size={14} color="var(--color-amber)" />
+                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    Fleet Auth Required
+                  </span>
+                  <span style={{ fontSize: '10px', color: 'var(--text-dim)' }}>
+                    Sign in to access controls
+                  </span>
+                </div>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            {/* Real-time Guard Toggle Card */}
+            <div
+              className="minimal-card"
+              style={{ padding: '12px' }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <Power size={13} color={realtimeProtected ? 'var(--color-emerald)' : 'var(--text-dim)'} />
+                  <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>Real-Time Guard</span>
+                </div>
+                {/* Minimal Switch */}
+                <div
+                  onClick={() => onToggleRealtime(!realtimeProtected)}
+                  style={{
+                    width: '32px',
+                    height: '18px',
+                    borderRadius: '10px',
+                    background: realtimeProtected ? 'var(--color-emerald)' : 'var(--border-default)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    padding: '2px',
+                    cursor: 'pointer',
+                    transition: 'background 0.15s ease',
+                  }}
+                >
+                  <div
+                    style={{
+                      width: '14px',
+                      height: '14px',
+                      borderRadius: '50%',
+                      background: '#ffffff',
+                      transform: realtimeProtected ? 'translateX(14px)' : 'translateX(0)',
+                      transition: 'transform 0.15s ease',
+                    }}
+                  />
+                </div>
+              </div>
+              <p style={{ fontSize: '11px', color: 'var(--text-dim)', lineHeight: 1.3 }}>
+                {realtimeProtected ? 'Background driver telemetry active.' : 'Warning: Protection paused.'}
+              </p>
             </div>
-          </div>
+
+            {/* Live RAM Bar */}
+            {metrics && (
+              <div
+                className="minimal-card"
+                style={{ padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '6px' }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--text-dim)' }}>
+                  <span>RAM Load</span>
+                  <span className="font-mono" style={{ color: 'var(--text-primary)' }}>{metrics.memoryPercent || 0}%</span>
+                </div>
+                <div style={{ width: '100%', height: '4px', background: 'var(--bg-subtle)', borderRadius: '2px', overflow: 'hidden' }}>
+                  <div
+                    style={{
+                      width: `${metrics.memoryPercent || 0}%`,
+                      height: '100%',
+                      background: 'var(--color-primary)',
+                      borderRadius: '2px',
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
     </aside>

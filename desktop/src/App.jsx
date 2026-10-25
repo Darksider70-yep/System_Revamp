@@ -17,11 +17,13 @@ import { FleetSoftwareView } from './components/views/FleetSoftwareView';
 import { RemediationView } from './components/views/RemediationView';
 import { ReportsView } from './components/views/ReportsView';
 import { EnrollmentView } from './components/views/EnrollmentView';
+import { AuthView } from './components/views/AuthView';
 
 import { desktopApi } from './api/client';
 
 export function App() {
   const [activeMode, setActiveMode] = useState('endpoint'); // 'endpoint' | 'fleet'
+  const [currentUser, setCurrentUser] = useState(() => desktopApi.getCurrentUser());
   const [currentTab, setCurrentTab] = useState('protection');
   const [refreshRate, setRefreshRate] = useState('10s');
   const [serverOnline, setServerOnline] = useState(false);
@@ -50,9 +52,12 @@ export function App() {
   // Staged remediation target state
   const [remediationTarget, setRemediationTarget] = useState(null);
 
-  // Check server health & Electron IPC
+  // Check server health, active session & Electron IPC
   useEffect(() => {
     desktopApi.checkServerHealth().then(setServerOnline);
+    desktopApi.verifySession().then((user) => {
+      if (user) setCurrentUser(user);
+    });
 
     if (window.electronAPI) {
       window.electronAPI.protection?.getState().then(setRealtimeProtected);
@@ -117,6 +122,17 @@ export function App() {
     } else {
       setCurrentTab('fleet-overview');
     }
+  };
+
+  const handleAuthSuccess = (user) => {
+    setCurrentUser(user);
+    setCurrentTab('fleet-overview');
+  };
+
+  const handleLogout = () => {
+    desktopApi.logout();
+    setCurrentUser(null);
+    handleSwitchMode('endpoint');
   };
 
   const handleStartScan = async (type = 'quick') => {
@@ -203,6 +219,7 @@ export function App() {
         refreshRate={refreshRate}
         onChangeRefreshRate={setRefreshRate}
         serverOnline={serverOnline}
+        currentUser={currentUser}
         theme={theme}
         onToggleTheme={handleToggleTheme}
       />
@@ -217,6 +234,8 @@ export function App() {
           realtimeProtected={realtimeProtected}
           onToggleRealtime={handleToggleRealtime}
           metrics={metrics}
+          currentUser={currentUser}
+          onLogout={handleLogout}
         />
 
         {/* Viewport Router */}
@@ -229,8 +248,16 @@ export function App() {
             background: 'var(--bg-base)',
           }}
         >
-          {/* Endpoint Views */}
-          {currentTab === 'protection' && (
+          {/* Unauthenticated Fleet Gate */}
+          {activeMode === 'fleet' && !currentUser && (
+            <AuthView
+              onAuthSuccess={handleAuthSuccess}
+              onBackToEndpoint={() => handleSwitchMode('endpoint')}
+            />
+          )}
+
+          {/* Endpoint Views (Always Accessible) */}
+          {activeMode === 'endpoint' && currentTab === 'protection' && (
             <ProtectionCenter
               scanReport={scanReport}
               isScanning={isScanning}
@@ -240,7 +267,7 @@ export function App() {
             />
           )}
 
-          {currentTab === 'scanner' && (
+          {activeMode === 'endpoint' && currentTab === 'scanner' && (
             <ScanView
               isScanning={isScanning}
               scanProgress={scanProgress}
@@ -251,57 +278,61 @@ export function App() {
             />
           )}
 
-          {currentTab === 'drivers' && (
+          {activeMode === 'endpoint' && currentTab === 'drivers' && (
             <DriversView
               drivers={drivers.length > 0 ? drivers : scanReport?.drivers || []}
               onRemediateDriver={handleRemediateDriver}
             />
           )}
 
-          {currentTab === 'software' && (
+          {activeMode === 'endpoint' && currentTab === 'software' && (
             <VulnerabilitiesView
               software={software.length > 0 ? software : scanReport?.software || []}
               onUpgradeSoftware={handleUpgradeSoftware}
             />
           )}
 
-          {currentTab === 'threats' && (
+          {activeMode === 'endpoint' && currentTab === 'threats' && (
             <ThreatsView software={software.length > 0 ? software : scanReport?.software || []} />
           )}
 
-          {/* Fleet Views */}
-          {currentTab === 'fleet-overview' && (
-            <OverviewView onNavigate={setCurrentTab} />
+          {/* Fleet Views (Authenticated Gate) */}
+          {activeMode === 'fleet' && currentUser && (
+            <>
+              {currentTab === 'fleet-overview' && (
+                <OverviewView onNavigate={setCurrentTab} />
+              )}
+
+              {currentTab === 'fleet-devices' && (
+                <DevicesView />
+              )}
+
+              {currentTab === 'fleet-software' && (
+                <FleetSoftwareView onStartRemediation={handleStartRemediation} />
+              )}
+
+              {currentTab === 'fleet-drivers' && (
+                <DriversView
+                  drivers={drivers.length > 0 ? drivers : scanReport?.drivers || []}
+                  onRemediateDriver={handleRemediateDriver}
+                />
+              )}
+
+              {currentTab === 'fleet-remediation' && (
+                <RemediationView targetSoftware={remediationTarget} />
+              )}
+
+              {currentTab === 'fleet-reports' && (
+                <ReportsView />
+              )}
+
+              {currentTab === 'fleet-enrollment' && (
+                <EnrollmentView />
+              )}
+            </>
           )}
 
-          {currentTab === 'fleet-devices' && (
-            <DevicesView />
-          )}
-
-          {currentTab === 'fleet-software' && (
-            <FleetSoftwareView onStartRemediation={handleStartRemediation} />
-          )}
-
-          {currentTab === 'fleet-drivers' && (
-            <DriversView
-              drivers={drivers.length > 0 ? drivers : scanReport?.drivers || []}
-              onRemediateDriver={handleRemediateDriver}
-            />
-          )}
-
-          {currentTab === 'fleet-remediation' && (
-            <RemediationView targetSoftware={remediationTarget} />
-          )}
-
-          {currentTab === 'fleet-reports' && (
-            <ReportsView />
-          )}
-
-          {currentTab === 'fleet-enrollment' && (
-            <EnrollmentView />
-          )}
-
-          {/* Settings */}
+          {/* Settings (Shared) */}
           {currentTab === 'settings' && (
             <SettingsView
               refreshRate={refreshRate}

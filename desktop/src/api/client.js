@@ -28,31 +28,112 @@ class DesktopApiClient {
     }
   }
 
-  async ensureAuthenticated() {
-    if (this.accessToken) return this.accessToken;
+  getCurrentUser() {
     try {
+      const stored = localStorage.getItem("sr_user");
+      return stored ? JSON.parse(stored) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async getSetupStatus() {
+    try {
+      const res = await fetch(`${this.serverUrl}/api/v2/auth/setup-status`, {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(2000),
+      });
+      if (res.ok) {
+        return await res.json();
+      }
+    } catch {}
+    return { setup_required: false, admin_count: 1 };
+  }
+
+  async login(email, password, totpCode = null) {
+    try {
+      const payload = { email: email.trim().toLowerCase(), password };
+      if (totpCode) payload.totp_code = totpCode.trim();
+
       const res = await fetch(`${this.serverUrl}/api/v2/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: 'admin@systemrevamp.local', password: 'Admin@123456' }),
-        signal: AbortSignal.timeout(2500),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(3000),
       });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.access_token) {
-          this.accessToken = data.access_token;
-          localStorage.setItem("sr_access_token", data.access_token);
-          return data.access_token;
+
+      const data = await res.json();
+      if (res.ok && data.access_token) {
+        this.accessToken = data.access_token;
+        this.isServerOnline = true;
+        localStorage.setItem("sr_access_token", data.access_token);
+        if (data.user) {
+          localStorage.setItem("sr_user", JSON.stringify(data.user));
         }
+        return { success: true, user: data.user };
+      }
+      if (data.requires_2fa || (data.detail && (data.detail.toLowerCase().includes('totp') || data.detail.toLowerCase().includes('2fa')))) {
+        return { success: false, requires_2fa: true };
+      }
+      return { success: false, error: data.detail || 'Invalid email or password' };
+    } catch (err) {
+      return { success: false, error: 'Could not connect to fleet server. Check server URL.' };
+    }
+  }
+
+  async verifySession() {
+    if (!this.accessToken) return null;
+    try {
+      const user = await this.request('/api/v2/auth/me');
+      if (user && user.email) {
+        localStorage.setItem("sr_user", JSON.stringify(user));
+        return user;
       }
     } catch {}
+    this.logout();
     return null;
   }
 
-  async request(endpoint, options = {}) {
-    if (!this.accessToken) {
-      await this.ensureAuthenticated();
+  async initialSetup(orgName, adminName, adminEmail, adminPassword) {
+    try {
+      const payload = {
+        org_name: orgName.trim(),
+        admin_name: adminName.trim(),
+        admin_email: adminEmail.trim().toLowerCase(),
+        admin_password: adminPassword,
+      };
+
+      const res = await fetch(`${this.serverUrl}/api/v2/auth/setup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(4000),
+      });
+
+      const data = await res.json();
+      if (res.ok && data.access_token) {
+        this.accessToken = data.access_token;
+        this.isServerOnline = true;
+        localStorage.setItem("sr_access_token", data.access_token);
+        if (data.user) {
+          localStorage.setItem("sr_user", JSON.stringify(data.user));
+        }
+        return { success: true, user: data.user };
+      }
+      return { success: false, error: data.detail || 'Setup failed' };
+    } catch {
+      return { success: false, error: 'Could not complete fleet setup. Check server URL.' };
     }
+  }
+
+  logout() {
+    this.accessToken = null;
+    localStorage.removeItem("sr_access_token");
+    localStorage.removeItem("sr_user");
+  }
+
+  async request(endpoint, options = {}) {
     const url = `${this.serverUrl}${endpoint}`;
     const headers = {
       'Content-Type': 'application/json',
@@ -63,14 +144,10 @@ class DesktopApiClient {
     }
 
     try {
-      let response = await fetch(url, { ...options, headers, signal: AbortSignal.timeout(3000) });
+      const response = await fetch(url, { ...options, headers, signal: AbortSignal.timeout(3000) });
       if (response.status === 401) {
-        this.accessToken = null;
-        await this.ensureAuthenticated();
-        if (this.accessToken) {
-          headers['Authorization'] = `Bearer ${this.accessToken}`;
-          response = await fetch(url, { ...options, headers, signal: AbortSignal.timeout(3000) });
-        }
+        this.logout();
+        return null;
       }
       if (response.ok) {
         this.isServerOnline = true;
