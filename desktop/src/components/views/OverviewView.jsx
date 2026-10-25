@@ -10,6 +10,7 @@ import {
   HardDrive,
 } from 'lucide-react';
 import { desktopApi } from '../../api/client';
+import { fleetOperations } from '../../assets/illustrations';
 
 export function OverviewView({ onNavigate }) {
   const [data, setData] = useState(null);
@@ -50,14 +51,25 @@ export function OverviewView({ onNavigate }) {
       }}
     >
       {/* Clean Minimal Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div>
-          <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
-            Fleet Operations
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '20px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <img
+            src={fleetOperations}
+            alt="Fleet Operations Controller"
+            style={{
+              width: '64px',
+              height: 'auto',
+              filter: 'drop-shadow(0 4px 14px rgba(6, 182, 212, 0.35))',
+            }}
+          />
+          <div>
+            <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
+              Fleet Operations
+            </div>
+            <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)' }}>
+              Workstations & Health Overview
+            </h1>
           </div>
-          <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)' }}>
-            Workstations & Health Overview
-          </h1>
         </div>
 
         <button

@@ -67,17 +67,28 @@ export function DriversView({ drivers = [], onRemediateDriver }) {
       }}
     >
       {/* Header Strip */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div>
-          <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
-            Hardware Telemetry
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '20px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <img
+            src={hardwareDrivers}
+            alt="Hardware Drivers Diagnostics"
+            style={{
+              width: '56px',
+              height: 'auto',
+              filter: 'drop-shadow(0 4px 12px rgba(6, 182, 212, 0.35))',
+            }}
+          />
+          <div>
+            <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
+              Hardware Telemetry
+            </div>
+            <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>
+              Hardware & PnP Driver Diagnostics
+            </h1>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
+              Inspecting Windows CIM PnP entities for Code 28 (missing), Code 10 (failed start), and Code 22 (disabled).
+            </p>
           </div>
-          <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>
-            Hardware & PnP Driver Diagnostics
-          </h1>
-          <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-            Inspecting Windows CIM PnP entities for Code 28 (missing), Code 10 (failed start), and Code 22 (disabled).
-          </p>
         </div>
 
         {/* Stats Badge */}

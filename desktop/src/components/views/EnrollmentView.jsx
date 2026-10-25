@@ -7,6 +7,7 @@ import {
   Plus,
 } from 'lucide-react';
 import { desktopApi } from '../../api/client';
+import { secureServer } from '../../assets/illustrations';
 
 export function EnrollmentView() {
   const [tokens, setTokens] = useState([]);
@@ -50,13 +51,24 @@ export function EnrollmentView() {
       }}
     >
       {/* Header */}
-      <div>
-        <h2 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>
-          Agent Deployment & Enrollment Tokens
-        </h2>
-        <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-          Generate cryptographically scoped enrollment tokens and deploy the background daemon across Windows and Linux workstations.
-        </p>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
+        <img
+          src={secureServer}
+          alt="Secure Fleet Server"
+          style={{
+            width: '60px',
+            height: 'auto',
+            filter: 'drop-shadow(0 4px 14px rgba(6, 182, 212, 0.35))',
+          }}
+        />
+        <div>
+          <h2 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>
+            Agent Deployment & Enrollment Tokens
+          </h2>
+          <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
+            Generate cryptographically scoped enrollment tokens and deploy the background daemon across Windows and Linux workstations.
+          </p>
+        </div>
       </div>
 
       {/* Deployment One-Liner Box */}

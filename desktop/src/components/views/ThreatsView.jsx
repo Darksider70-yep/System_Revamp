@@ -1,5 +1,6 @@
 import React from 'react';
 import { FileCheck, ShieldCheck, Fingerprint, Lock } from 'lucide-react';
+import { authenticode } from '../../assets/illustrations';
 
 export function ThreatsView({ software = [] }) {
   const verifiedCount = software.filter((s) => s.signature_status === 'Valid').length;
@@ -17,16 +18,27 @@ export function ThreatsView({ software = [] }) {
       }}
     >
       {/* Header */}
-      <div>
-        <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
-          Integrity & Cryptography
+      <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
+        <img
+          src={authenticode}
+          alt="Authenticode Digital Signatures"
+          style={{
+            width: '54px',
+            height: 'auto',
+            filter: 'drop-shadow(0 4px 12px rgba(6, 182, 212, 0.35))',
+          }}
+        />
+        <div>
+          <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
+            Integrity & Cryptography
+          </div>
+          <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>
+            Binary Integrity & Authenticode Audit
+          </h1>
+          <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
+            Validating Microsoft Authenticode digital certificates, publisher identities, and SHA-256 hashes for running executables.
+          </p>
         </div>
-        <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>
-          Binary Integrity & Authenticode Audit
-        </h1>
-        <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-          Validating Microsoft Authenticode digital certificates, publisher identities, and SHA-256 hashes for running executables.
-        </p>
       </div>
 
       {/* Metric Cards */}

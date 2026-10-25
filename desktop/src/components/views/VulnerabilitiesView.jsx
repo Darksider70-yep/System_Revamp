@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Search,
 } from 'lucide-react';
+import { vulnerability } from '../../assets/illustrations';
 
 export function VulnerabilitiesView({ software = [], onUpgradeSoftware }) {
   const [searchQuery, setSearchQuery] = useState('');
@@ -50,17 +51,28 @@ export function VulnerabilitiesView({ software = [], onUpgradeSoftware }) {
       }}
     >
       {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div>
-          <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
-            Endpoint Packages
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '20px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <img
+            src={vulnerability}
+            alt="Software Vulnerability Diagnostics"
+            style={{
+              width: '52px',
+              height: 'auto',
+              filter: 'drop-shadow(0 4px 12px rgba(225, 29, 72, 0.35))',
+            }}
+          />
+          <div>
+            <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
+              Endpoint Packages
+            </div>
+            <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>
+              Software Vulnerabilities & Package Updates
+            </h1>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
+              Traversing Windows registry software and comparing installed binaries against upstream winget packages.
+            </p>
           </div>
-          <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>
-            Software Vulnerabilities & Package Updates
-          </h1>
-          <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-            Traversing Windows registry software and comparing installed binaries against upstream winget packages.
-          </p>
         </div>
 
         {outdated.length > 0 && (

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { desktopApi } from '../../api/client';
 import { DeviceDetailModal } from './DeviceDetailModal';
+import { offlineMode } from '../../assets/illustrations';
 
 export function DevicesView() {
   const [devices, setDevices] = useState([]);
@@ -211,20 +212,16 @@ export function DevicesView() {
             width: '100%',
           }}
         >
-          <div
-            style={{
-              width: '52px',
-              height: '52px',
-              borderRadius: 'var(--radius-md)',
-              background: 'var(--bg-subtle)',
-              border: '1px solid var(--border-subtle)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: '16px',
-            }}
-          >
-            <Monitor size={24} color="var(--color-primary)" />
+          <div style={{ marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <img
+              src={offlineMode}
+              alt="No Workstations Enrolled"
+              style={{
+                width: '120px',
+                height: 'auto',
+                filter: 'drop-shadow(0 6px 18px rgba(225, 29, 72, 0.3))',
+              }}
+            />
           </div>
 
           <h3 style={{ fontSize: '17px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '6px' }}>
