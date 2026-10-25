@@ -161,22 +161,23 @@ flowchart TD
 
 ## 7. Commercialization, Licensing & EULA Framework
 
-### 7.1 Hybrid Licensing Model
-1. **Community Edition (Open Source - Apache 2.0 / MIT)**:
-   - Full agent and server core source code.
+### 7.1 Commercial & Evaluation Licensing Model
+1. **Academic & Lab Evaluation Tier (Proprietary Startup Evaluation)**:
+   - Full agent daemon, desktop application, and central management server.
    - Outbound-only telemetry, local Authenticode verification, CIM PnP driver problem detection.
    - Embedded SQLite storage, standard web console.
+   - Granted under proprietary evaluation terms for single university labs and non-production testing.
 2. **Enterprise Edition (Commercial Proprietary)**:
    - Tier 4 PostgreSQL Clustering & Patroni failover scripts.
    - Multi-tenant enterprise RBAC with SAML 2.0 / Okta / Azure AD SSO integration.
    - HSM PKCS#11 cryptographic integration.
    - Guaranteed 24/7 SLA support and quarterly war game drills.
 
-### 7.2 Transparent Pricing Model
+### 7.2 Transparent Commercial Pricing Model
 
 | Tier | Target Organization | Endpoint Count | Annual Pricing | Support Level |
 |---|---|---|---|---|
-| **Academic Community** | Single Lab / Student Clubs | Up to 100 | **Free (Open Source)** | Community Discord / GitHub Issues |
+| **Academic Evaluation** | Single Lab / Student Pilots | Up to 100 | **Free Evaluation** | Startup Community Support & Portal |
 | **Departmental Pro** | Academic Departments | Up to 1,000 | **$1,500 / year** ($1.50 / seat) | Business Hours Email & Phone (SLA: 4h) |
 | **Campus Enterprise** | University-Wide Deployments | Up to 10,000 | **$7,500 / year** ($0.75 / seat) | 24/7 Dedicated Slack Bridge (SLA: 30m P1) |
 | **Multi-Campus System**| University State Systems | 10,000+ | Custom Negotiated | Dedicated Technical Account Manager (TAM) |
