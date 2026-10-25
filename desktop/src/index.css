@@ -51,20 +51,21 @@
 
 /* Dark Theme */
 [data-theme="dark"] {
-  --bg-canvas: #090d16;
-  --bg-base: #090d16;
-  --bg-primary: #090d16;
-  --bg-sidebar: #0f1523;
-  --bg-header: #0f1523;
-  --bg-card: #131b2e;
-  --bg-card-hover: #18223a;
-  --bg-card-active: #1e2b49;
-  --bg-input: #070a11;
-  --bg-subtle: #0d1424;
+  --bg-canvas: #040812;
+  --bg-base: #040812;
+  --bg-primary: #040812;
+  --bg-sidebar: #060b17;
+  --bg-header: #060b17;
+  --bg-card: #081122;
+  --bg-card-hover: #0c1830;
+  --bg-card-active: #102142;
+  --bg-input: #050a16;
+  --bg-subtle: #070e1c;
 
-  --border-subtle: #1e293b;
-  --border-default: #334155;
-  --border-focus: #38bdf8;
+  --border-subtle: rgba(56, 189, 248, 0.12);
+  --border-default: rgba(56, 189, 248, 0.22);
+  --border-focus: #00e5ff;
+  --border-glow: rgba(0, 229, 255, 0.35);
 
   --text-primary: #f8fafc;
   --text-main: #f8fafc;
@@ -72,9 +73,9 @@
   --text-muted: #94a3b8;
   --text-dim: #64748b;
 
-  --color-primary: #0284c7;
+  --color-primary: #00e5ff;
   --color-primary-hover: #38bdf8;
-  --color-primary-bg: rgba(2, 132, 199, 0.15);
+  --color-primary-bg: rgba(0, 229, 255, 0.12);
 
   --color-emerald: #10b981;
   --color-emerald-bg: rgba(16, 185, 129, 0.12);
@@ -88,9 +89,9 @@
   --color-rose-bg: rgba(244, 63, 94, 0.12);
   --color-rose-text: #fb7185;
 
-  --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 10px 20px -3px rgba(0, 0, 0, 0.6);
+  --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 4px 8px -1px rgba(0, 0, 0, 0.55);
+  --shadow-lg: 0 12px 24px -3px rgba(0, 0, 0, 0.7);
 }
 
 :root {
@@ -146,25 +147,72 @@ body {
   -webkit-app-region: no-drag;
 }
 
-/* Minimal Solid Cards (Zero Glassmorphism) */
-.minimal-card, .glass-panel {
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
-  transition: background 0.15s ease, border-color 0.15s ease;
+/* Tech Grid Texture */
+.cyber-grid {
+  background-image: radial-gradient(rgba(14, 165, 233, 0.11) 1px, transparent 1px);
+  background-size: 18px 18px;
 }
 
-.minimal-card-interactive, .glass-panel-interactive {
+.cyber-grid-dense {
+  background-image: radial-gradient(rgba(14, 165, 233, 0.15) 1px, transparent 1px);
+  background-size: 12px 12px;
+}
+
+/* Solid Tech Panels (Zero Glassmorphism) */
+.minimal-card, .glass-panel, .tech-panel {
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
-  transition: background 0.15s ease, border-color 0.15s ease;
+  position: relative;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
-.minimal-card-interactive:hover, .glass-panel-interactive:hover {
+
+.tech-panel::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.35), transparent);
+  pointer-events: none;
+}
+
+.minimal-card-interactive, .glass-panel-interactive, .tech-panel-interactive {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  position: relative;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+.minimal-card-interactive:hover, .glass-panel-interactive:hover, .tech-panel-interactive:hover {
   background: var(--bg-card-hover);
   border-color: var(--border-default);
+}
+
+/* Diagonal Circuit Corner Accent */
+.circuit-cut {
+  position: relative;
+}
+.circuit-cut::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 26px;
+  height: 26px;
+  background: linear-gradient(135deg, transparent 50%, rgba(56, 189, 248, 0.35) 50%, rgba(56, 189, 248, 0.35) 53%, transparent 53%);
+  pointer-events: none;
+}
+
+/* Active Cyber Navigation Pill */
+.active-cyber-pill {
+  background: linear-gradient(90deg, rgba(14, 165, 233, 0.18) 0%, rgba(14, 165, 233, 0.04) 100%) !important;
+  border: 1px solid rgba(56, 189, 248, 0.45) !important;
+  box-shadow: inset 0 0 12px rgba(14, 165, 233, 0.1), 0 2px 8px rgba(0, 0, 0, 0.35);
+  color: #ffffff !important;
 }
 
 /* Minimal Clean Badges */
@@ -197,7 +245,31 @@ body {
   border: 1px solid var(--border-subtle);
   color: var(--text-muted);
 }
+.badge-cyan {
+  background: rgba(0, 229, 255, 0.12);
+  border: 1px solid rgba(0, 229, 255, 0.35);
+  color: #38bdf8;
+}
 
 .font-mono {
   font-family: var(--font-mono);
+}
+
+/* Keyframes for Subtle Radar & Scanning Animations */
+@keyframes radarSweep {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes pulseGlow {
+  0%, 100% { opacity: 0.6; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+
+.animate-radar {
+  animation: radarSweep 6s linear infinite;
+}
+
+.animate-glow {
+  animation: pulseGlow 3s ease-in-out infinite;
 }

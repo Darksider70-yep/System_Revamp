@@ -52,6 +52,7 @@ export function Sidebar({
 
   return (
     <aside
+      className="circuit-cut"
       style={{
         width: '240px',
         background: 'var(--bg-sidebar)',
@@ -59,38 +60,48 @@ export function Sidebar({
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        padding: '16px 10px',
+        padding: '16px 12px',
         flexShrink: 0,
+        position: 'relative',
       }}
     >
       {/* Top Nav Items */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+        {/* Brand Lockup from Mockup */}
         <div
           style={{
-            padding: '4px 10px 10px 10px',
-            fontSize: '11px',
-            textTransform: 'uppercase',
-            letterSpacing: '0.06em',
-            color: 'var(--text-dim)',
-            fontWeight: 600,
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'space-between',
+            gap: '10px',
+            padding: '4px 8px 14px 8px',
+            borderBottom: '1px solid rgba(56, 189, 248, 0.1)',
+            marginBottom: '8px',
           }}
         >
-          <span>{activeMode === 'endpoint' ? 'Endpoint Defense' : 'Fleet Management'}</span>
-          <span
+          <div
             style={{
-              fontSize: '10px',
-              padding: '1px 6px',
+              width: '30px',
+              height: '30px',
               borderRadius: 'var(--radius-xs)',
-              background: 'var(--bg-subtle)',
-              border: '1px solid var(--border-subtle)',
-              color: 'var(--text-muted)',
+              background: 'linear-gradient(135deg, rgba(0, 229, 255, 0.22), rgba(2, 132, 199, 0.22))',
+              border: '1px solid rgba(0, 229, 255, 0.45)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: '0 0 10px rgba(0, 229, 255, 0.25)',
+              flexShrink: 0,
             }}
           >
-            {activeMode === 'endpoint' ? 'CLIENT' : 'ADMIN'}
-          </span>
+            <ShieldCheck size={17} color="#00e5ff" />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '0.02em' }}>
+              System Revamp
+            </span>
+            <span style={{ fontSize: '10px', color: 'var(--color-primary)', fontFamily: 'var(--font-mono)' }}>
+              v2.0 // {activeMode === 'endpoint' ? 'Endpoint Defense' : 'Fleet Admin'}
+            </span>
+          </div>
         </div>
 
         {navItems.map((item) => {
@@ -100,22 +111,22 @@ export function Sidebar({
             <button
               key={item.id}
               onClick={() => onSelectTab(item.id)}
+              className={isActive ? 'active-cyber-pill' : ''}
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                padding: '8px 12px',
+                padding: '9px 12px',
                 borderRadius: 'var(--radius-sm)',
-                background: isActive ? 'var(--bg-card)' : 'transparent',
-                border: isActive ? '1px solid var(--border-default)' : '1px solid transparent',
-                color: isActive ? 'var(--text-primary)' : 'var(--text-muted)',
+                background: isActive ? undefined : 'transparent',
+                border: isActive ? undefined : '1px solid transparent',
+                color: isActive ? '#ffffff' : 'var(--text-muted)',
                 fontSize: '13px',
                 fontWeight: isActive ? 600 : 500,
                 cursor: 'pointer',
                 textAlign: 'left',
                 width: '100%',
-                boxShadow: isActive ? 'var(--shadow-sm)' : 'none',
-                transition: 'background 0.1s ease',
+                transition: 'all 0.12s ease',
               }}
               onMouseEnter={(e) => {
                 if (!isActive) {
@@ -133,7 +144,10 @@ export function Sidebar({
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <Icon
                   size={15}
-                  color={isActive ? 'var(--color-primary)' : 'var(--text-dim)'}
+                  color={isActive ? '#00e5ff' : 'var(--text-dim)'}
+                  style={{
+                    filter: isActive ? 'drop-shadow(0 0 6px rgba(0, 229, 255, 0.6))' : 'none',
+                  }}
                 />
                 <span>{item.label}</span>
               </div>
@@ -141,13 +155,13 @@ export function Sidebar({
               {item.badge && (
                 <span
                   style={{
-                    fontSize: '10px',
-                    fontWeight: 600,
+                    fontSize: '9px',
+                    fontWeight: 700,
                     padding: '1px 5px',
                     borderRadius: 'var(--radius-xs)',
-                    background: 'var(--bg-subtle)',
-                    border: '1px solid var(--border-subtle)',
-                    color: 'var(--text-dim)',
+                    background: isActive ? 'rgba(0, 229, 255, 0.15)' : 'var(--bg-subtle)',
+                    border: `1px solid ${isActive ? 'rgba(0, 229, 255, 0.4)' : 'var(--border-subtle)'}`,
+                    color: isActive ? '#00e5ff' : 'var(--text-dim)',
                   }}
                 >
                   {item.badge}
