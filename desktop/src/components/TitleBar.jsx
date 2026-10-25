@@ -8,8 +8,6 @@ import {
   Server,
   RefreshCw,
   Laptop,
-  Sun,
-  Moon,
   User,
 } from 'lucide-react';
 
@@ -22,8 +20,6 @@ export function TitleBar({
   onChangeRefreshRate,
   serverOnline,
   currentUser,
-  theme = 'dark',
-  onToggleTheme,
 }) {
   const [isMaximized, setIsMaximized] = useState(false);
 
@@ -218,27 +214,6 @@ export function TitleBar({
             </span>
           </div>
         )}
-
-        {/* Theme Toggle Button */}
-        <button
-          onClick={onToggleTheme}
-          title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} mode`}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: '28px',
-            height: '24px',
-            borderRadius: 'var(--radius-xs)',
-            background: 'var(--bg-card)',
-            border: '1px solid var(--border-subtle)',
-            color: 'var(--text-primary)',
-            cursor: 'pointer',
-            transition: 'background 0.15s ease',
-          }}
-        >
-          {theme === 'dark' ? <Sun size={13} color="#f59e0b" /> : <Moon size={13} color="#0284c7" />}
-        </button>
 
         {/* Auto Refresh Selector */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>

@@ -1,16 +1,10 @@
 import React from 'react';
 import {
-  ShieldCheck,
-  ShieldAlert,
   Zap,
   Cpu,
   Package,
   FileCheck2,
   RotateCw,
-  AlertTriangle,
-  CheckCircle2,
-  ArrowRight,
-  Server,
 } from 'lucide-react';
 import { heroShield, threatDetected } from '../../assets/illustrations';
 
@@ -289,8 +283,8 @@ export function ProtectionCenter({
         </div>
       </div>
 
-      {/* 4 Clean Metric Cards (Tech Panel Styling with Circuit Cut) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '14px' }}>
+      {/* 3 Core Endpoint Metric Cards (Tech Panel Styling with Circuit Cut) */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
         {/* Card 1: Hardware Drivers */}
         <div
           className="tech-panel-interactive circuit-cut"
@@ -348,26 +342,6 @@ export function ProtectionCenter({
           </div>
           <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
             Digital signatures & SHA-256
-          </div>
-        </div>
-
-        {/* Card 4: Fleet Operations */}
-        <div
-          className="tech-panel-interactive circuit-cut"
-          onClick={() => onNavigate('fleet-overview')}
-          style={{ padding: '16px', cursor: 'pointer' }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-            <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 600, textTransform: 'uppercase' }}>
-              Fleet Operations
-            </span>
-            <Server size={16} color="#a78bfa" />
-          </div>
-          <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '2px' }}>
-            Fleet Mode
-          </div>
-          <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-            Multi-workstation console &rarr;
           </div>
         </div>
       </div>

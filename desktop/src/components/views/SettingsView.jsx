@@ -4,12 +4,12 @@ import {
   Save,
   RotateCw,
   Sliders,
-  Sun,
-  Moon,
+  Shield,
+  CheckCircle2,
 } from 'lucide-react';
 import { desktopApi } from '../../api/client';
 
-export function SettingsView({ refreshRate, onChangeRefreshRate, theme = 'dark', onToggleTheme }) {
+export function SettingsView({ refreshRate, onChangeRefreshRate }) {
   const [autostart, setAutostart] = useState(true);
   const [closeToTray, setCloseToTray] = useState(true);
   const [notifications, setNotifications] = useState(true);
@@ -44,49 +44,47 @@ export function SettingsView({ refreshRate, onChangeRefreshRate, theme = 'dark',
         color: 'var(--text-primary)',
       }}
     >
-      <div>
-        <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
-          Preferences
+      {/* Cyber Hero Panel */}
+      <div
+        className="tech-panel cyber-grid"
+        style={{
+          padding: '24px 28px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '4px',
+        }}
+      >
+        <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
+          SYSTEM REVAMP // SYSTEM PREFERENCES
         </div>
         <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>
           System Revamp Configuration & Settings
         </h1>
-        <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-          Manage client theme preferences, background residency, fleet server API connectivity, and telemetry polling frequencies.
+        <div style={{ width: '38px', height: '2px', background: '#00e5ff', borderRadius: '2px', marginBottom: '6px', boxShadow: '0 0 6px #00e5ff' }} />
+        <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+          Manage endpoint daemon settings, telemetry polling intervals, and central fleet API connectivity.
         </p>
       </div>
 
       {/* Group 1: Appearance & Theme */}
-      <div className="minimal-card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+      <div className="tech-panel circuit-cut" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div>
             <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '2px' }}>
-              Color Theme
+              Interface Theme
             </div>
             <div style={{ fontSize: '12px', color: 'var(--text-dim)' }}>
-              Switch between solid minimal dark mode and crisp high-contrast light mode.
+              Permanent Cyber Dark Theme with near-black navy surfaces, ambient dot-matrix HUD, and electric cyan accents.
             </div>
           </div>
 
-          <button
-            onClick={onToggleTheme}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '6px 14px',
-              borderRadius: 'var(--radius-xs)',
-              background: 'var(--bg-subtle)',
-              border: '1px solid var(--border-default)',
-              color: 'var(--text-primary)',
-              fontSize: '12px',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
+          <div
+            className="badge-clean badge-cyan"
+            style={{ padding: '6px 12px', fontSize: '11px', fontWeight: 700 }}
           >
-            {theme === 'dark' ? <Sun size={13} color="#f59e0b" /> : <Moon size={13} color="#0284c7" />}
-            <span>{theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}</span>
-          </button>
+            <Shield size={12} color="#00e5ff" />
+            <span>Cyber Dark Active</span>
+          </div>
         </div>
       </div>
 
