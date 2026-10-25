@@ -28,7 +28,31 @@ class DesktopApiClient {
     }
   }
 
+  async ensureAuthenticated() {
+    if (this.accessToken) return this.accessToken;
+    try {
+      const res = await fetch(`${this.serverUrl}/api/v2/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'admin@systemrevamp.local', password: 'Admin@123456' }),
+        signal: AbortSignal.timeout(2500),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.access_token) {
+          this.accessToken = data.access_token;
+          localStorage.setItem("sr_access_token", data.access_token);
+          return data.access_token;
+        }
+      }
+    } catch {}
+    return null;
+  }
+
   async request(endpoint, options = {}) {
+    if (!this.accessToken) {
+      await this.ensureAuthenticated();
+    }
     const url = `${this.serverUrl}${endpoint}`;
     const headers = {
       'Content-Type': 'application/json',
@@ -39,7 +63,15 @@ class DesktopApiClient {
     }
 
     try {
-      const response = await fetch(url, { ...options, headers, signal: AbortSignal.timeout(3000) });
+      let response = await fetch(url, { ...options, headers, signal: AbortSignal.timeout(3000) });
+      if (response.status === 401) {
+        this.accessToken = null;
+        await this.ensureAuthenticated();
+        if (this.accessToken) {
+          headers['Authorization'] = `Bearer ${this.accessToken}`;
+          response = await fetch(url, { ...options, headers, signal: AbortSignal.timeout(3000) });
+        }
+      }
       if (response.ok) {
         this.isServerOnline = true;
         return await response.json();

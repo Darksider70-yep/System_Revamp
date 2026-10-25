@@ -1,10 +1,14 @@
 import os
+import hashlib
+import datetime
+from pathlib import Path
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
-from server.app.core.config import settings
+from server.app.core.config import settings, BASE_DIR
 from server.app.core.database import init_db, SessionLocal
-from server.app.models.models import Organization, Site, Lab, AdminUser
+from server.app.models.models import Organization, Site, Lab, AdminUser, EnrollmentToken
 from server.app.auth.password import hash_password
 from server.app.api.auth_api import router as auth_router
 from server.app.api.agent_api import router as agent_router
@@ -96,6 +100,29 @@ def seed_initial_admin(admin_email=None, admin_password=None):
                 print(f"[SERVER] Development mode: Initial SuperAdmin ready ({email})")
             else:
                 print(f"[SERVER] Initial SuperAdmin initialized for {email}")
+
+        # Seed initial enrollment token for deployment installer (always ensured)
+        default_token_str = "srt_lab_deployment"
+        token_hash = hashlib.sha256(default_token_str.encode("utf-8")).hexdigest()
+        existing_token = db.query(EnrollmentToken).filter(EnrollmentToken.token_hash == token_hash).first()
+        if not existing_token:
+            default_org = db.query(Organization).first()
+            default_lab = db.query(Lab).first()
+            if default_org:
+                init_token = EnrollmentToken(
+                    org_id=default_org.id,
+                    lab_id=default_lab.id if default_lab else None,
+                    token_hash=token_hash,
+                    name="Default Lab Deployment Token",
+                    created_by="system",
+                    expires_at=datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=365),
+                    max_uses=1000,
+                    used_count=0,
+                    is_revoked=False,
+                )
+                db.add(init_token)
+                db.commit()
+                print("[SERVER] Default deployment token initialized: srt_lab_deployment")
     except Exception as e:
         db.rollback()
         print(f"[SERVER] Error during seeding: {e}")
@@ -113,6 +140,15 @@ def root():
         "status": "online",
         "docs_url": "/docs",
     }
+
+
+@app.get("/install-agent.ps1")
+@app.get("/installer/windows/install-agent.ps1")
+def get_windows_installer():
+    script_path = BASE_DIR / "installer" / "windows" / "install-agent.ps1"
+    if script_path.exists():
+        return FileResponse(script_path, media_type="text/plain")
+    raise HTTPException(status_code=404, detail="Installer script not found")
 
 
 if __name__ == "__main__":

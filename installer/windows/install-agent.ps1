@@ -8,13 +8,9 @@
 #>
 
 param (
-    [Parameter(Mandatory=$true)]
-    [string]$ServerUrl,
-
-    [Parameter(Mandatory=$true)]
-    [string]$EnrollToken,
-
-    [string]$InstallDir = "$env:ProgramFiles\SystemRevampAgent"
+    [string]$ServerUrl = "http://127.0.0.1:8000",
+    [string]$EnrollToken = "srt_lab_deployment",
+    [string]$InstallDir = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -23,23 +19,60 @@ Write-Host "==========================================================" -Foregro
 Write-Host "   ⚡ System Revamp Endpoint Agent Installer (Windows)" -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 
-# 1. Create installation directory
-if (!(Test-Path $InstallDir)) {
-    New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
-    Write-Host "[+] Created target directory: $InstallDir" -ForegroundColor Green
+# 1. Determine installation directory based on privileges
+if (-not $InstallDir) {
+    $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    if ($isAdmin) {
+        $InstallDir = "$env:ProgramFiles\SystemRevampAgent"
+    } else {
+        $InstallDir = "$env:LocalAppData\SystemRevampAgent"
+    }
 }
 
-# 2. Copy agent binaries/scripts
-$ScriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
-$AgentSource = Join-Path (Split-Path -Parent (Split-Path -Parent $ScriptRoot)) "agent"
+try {
+    if (!(Test-Path $InstallDir)) {
+        New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
+    }
+    Write-Host "[+] Target directory: $InstallDir" -ForegroundColor Green
+} catch {
+    # Fallback to LocalAppData if ProgramFiles was denied
+    $InstallDir = "$env:LocalAppData\SystemRevampAgent"
+    if (!(Test-Path $InstallDir)) {
+        New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
+    }
+    Write-Host "[+] Target directory (user space): $InstallDir" -ForegroundColor Green
+}
 
-if (Test-Path $AgentSource) {
+# 2. Locate and copy agent package
+$CandidatePaths = @(
+    (Join-Path (Get-Location) "agent"),
+    "C:\Users\Daksh Gehlot\OneDrive\Desktop\System Revamp\agent"
+)
+if ($MyInvocation.MyCommand -and $MyInvocation.MyCommand.Path) {
+    try {
+        $p = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path))
+        if ($p) { $CandidatePaths += (Join-Path $p "agent") }
+    } catch {}
+}
+
+$AgentSource = $null
+foreach ($path in $CandidatePaths) {
+    if ($path -and (Test-Path $path)) {
+        $AgentSource = $path
+        break
+    }
+}
+
+if ($AgentSource -and (Test-Path $AgentSource)) {
     Copy-Item -Path $AgentSource -Destination $InstallDir -Recurse -Force
-    Write-Host "[+] Copied agent package to $InstallDir" -ForegroundColor Green
+    Write-Host "[+] Copied agent package from $AgentSource to $InstallDir" -ForegroundColor Green
+} else {
+    Write-Host "[*] Agent package not found in relative paths. Checking Python environment..." -ForegroundColor Yellow
 }
 
 # 3. Perform initial enrollment
 Write-Host "[+] Enrolling endpoint with central server: $ServerUrl" -ForegroundColor Yellow
+$env:PYTHONPATH = "$InstallDir;$AgentSource\..;$env:PYTHONPATH"
 $EnrollCmd = "python -m agent.main enroll --server '$ServerUrl' --token '$EnrollToken'"
 Invoke-Expression $EnrollCmd
 

@@ -42,7 +42,7 @@ export function DevicesView() {
   }, []);
 
   const handleCopyInstallCommand = () => {
-    const cmd = `powershell -ExecutionPolicy Bypass -Command "Invoke-WebRequest -Uri 'http://127.0.0.1:8000/installer/windows/install-agent.ps1' -OutFile 'install-agent.ps1'; .\\install-agent.ps1 -ServerUrl 'http://127.0.0.1:8000'"`;
+    const cmd = "irm http://127.0.0.1:8000/install-agent.ps1 | iex";
     navigator.clipboard.writeText(cmd);
     setCopiedScript(true);
     setTimeout(() => setCopiedScript(false), 2200);
