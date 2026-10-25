@@ -58,7 +58,7 @@ flowchart TD
 |---|---|---|
 | **Endpoint Agent** | `agent.main` | Outbound-only background daemon. Collects Windows Registry software, CIM PnP driver problem codes, and calculates local binary SHA-256 hashes with Authenticode signature status. Buffers reports in local SQLite queue if offline. |
 | **Central Fleet Server** | `server.main` | Centralized FastAPI service. Manages multi-tenant Org/Site/Lab hierarchies, evaluates version drift risk, matches CVEs, queues commands with HMAC signatures, and manages the fleet-wide VirusTotal cache. |
-| **Desktop Application** | `desktop/` | Ultra-premium Windows client (Electron 34 + React 18 + Vite). Dual-mode architecture combining McAfee-style holographic endpoint security (CIM PnP driver repair, deep scan, binary verification) with full fleet operations console. |
+| **Desktop Application** | `desktop/` | Ultra-premium Windows client (Electron 34 + React 18 + Vite). Dual-mode architecture combining holographic endpoint security (CIM PnP driver repair, deep scan, binary verification) with full fleet operations console. |
 | **Web Admin Console** | `frontend/` | React administrative SPA. Displays compliance gauges, lab health heatmaps, single-machine deep inspections, staged rollouts, and CSV compliance export. Built on authoritative CSS design tokens (`tokens.css`). |
 | **Keyless Connectors** | `server.services` | Upstream version and vulnerability matching against OSV.dev, NVD 2.0, endoflife.date, and PyPI without requiring individual client API keys. |
 | **Command Engine** | `agent.commands` | Allowlisted subprocess dispatcher. Validates server HMAC signatures before executing `winget`, `pnputil`, or CIM remediation calls. |

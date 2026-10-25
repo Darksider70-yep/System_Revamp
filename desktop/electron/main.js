@@ -131,7 +131,7 @@ function createWindow() {
     mainWindow?.webContents?.send('window:visibility-change', true);
   });
 
-  // Close to Tray behavior (like McAfee)
+  // Close to Tray behavior
   mainWindow.on('close', (event) => {
     if (!isQuitting) {
       event.preventDefault();

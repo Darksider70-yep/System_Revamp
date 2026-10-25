@@ -80,7 +80,7 @@ export const OverviewView = ({ onNavigate }) => {
     return Date.now() - lastSeen > 86400000;
   }).length;
 
-  // Protection Score Computation (McAfee-style Protection Score)
+  // Protection Score Computation (Central Fleet Protection Score)
   const numericScore = Math.max(
     10,
     Math.min(
@@ -158,7 +158,7 @@ export const OverviewView = ({ onNavigate }) => {
       </div>
 
       {/* =========================================================================
-          HERO PROTECTION STATUS HUB (McAfee-style Central Defense Hub)
+          HERO PROTECTION STATUS HUB (Central Fleet Defense Hub)
           ========================================================================= */}
       <div
         className="panel floating-dock"
@@ -360,7 +360,7 @@ export const OverviewView = ({ onNavigate }) => {
           </div>
         </div>
 
-        {/* Right: Instant 1-Click Action Launcher (McAfee-style Hero Actions) */}
+        {/* Right: Instant 1-Click Action Launcher (Hero Actions) */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', minWidth: '200px' }}>
           <button
             type="button"
@@ -415,7 +415,7 @@ export const OverviewView = ({ onNavigate }) => {
       </div>
 
       {/* =========================================================================
-          FOUR CORE PROTECTION SERVICE CARDS (McAfee-style Module Tiles)
+          FOUR CORE PROTECTION SERVICE CARDS (Core Protection Module Tiles)
           ========================================================================= */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 'var(--space-3)' }}>
         {/* Module 1: Endpoint Guard */}

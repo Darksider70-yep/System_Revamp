@@ -2,7 +2,7 @@
 
 An ultra-premium, enterprise-grade Windows desktop application built with **Electron 34**, **React 18**, **Vite**, and **Node.js**.
 
-Combines a **McAfee-style client endpoint security suite** with the complete **fleet administration operations console**.
+Combines an **enterprise client endpoint protection suite** with the complete **fleet administration operations console**.
 
 ---
 
@@ -10,7 +10,7 @@ Combines a **McAfee-style client endpoint security suite** with the complete **f
 
 The top bar features an instant toggle between two dedicated operational modes:
 
-### 1. 🛡️ Endpoint Protection Mode (McAfee Client)
+### 1. 🛡️ Endpoint Protection Mode (Workstation Shield)
 - **Holographic Protection Center (`ProtectionCenter.jsx`)**: Powered by an AI-generated 3D cyber shield core with pulsating radial glow rings, real-time status badges, and 1-click Quick Scan / Full Scan.
 - **Deep Scanner Engine (`ScanView.jsx`)**: Circular SVG progress gauge (0% &rarr; 100%) and a 4-stage pipeline audit (System baseline &rarr; CIM PnP devices &rarr; Registry & Winget &rarr; Authenticode).
 - **Hardware Driver Diagnostics (`DriversView.jsx`)**: Real-time detection of Windows PnP error codes (Code 28 missing, Code 10 failed start, Code 22 disabled) and 1-click PowerShell device repair.
