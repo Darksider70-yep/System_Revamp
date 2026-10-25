@@ -229,4 +229,7 @@ The complete technical and architectural documentation library is organized unde
 ---
 
 ## License
-Licensed under the [MIT License](LICENSE).
+Proprietary & Commercial Software License &copy; 2026 Daksh Gehlot / System Revamp. All rights reserved.
+
+This software is commercial and proprietary intellectual property for startup enterprise operations. Unauthorized copying, reverse engineering, redistribution, or modification is strictly prohibited. See [LICENSE](LICENSE) for complete commercial terms, evaluation licensing, and proprietary rights restrictions.
+
