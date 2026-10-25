@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Documentation Portal — System Revamp v2.0</title>
+  <meta name="description" content="Official technical specifications, architecture blueprints, API references, and security manuals for System Revamp v2.0.">
+  
+  <link rel="icon" type="image/png" href="assets/illustrations/protection-shield.png">
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  
+  <!-- Marked.js for fast Markdown parsing (with inline fallback) -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .docs-layout {
+      display: grid;
+      grid-template-columns: 290px 1fr;
+      min-height: calc(100vh - 70px);
+      max-width: 1440px;
+      margin: 0 auto;
+    }
+
+    .docs-sidebar {
+      background: rgba(10, 15, 29, 0.85);
+      border-right: 1px solid var(--border-subtle);
+      padding: 24px 18px;
+      position: sticky;
+      top: 68px;
+      height: calc(100vh - 68px);
+      overflow-y: auto;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .docs-search-input {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      outline: none;
+      transition: all var(--transition-smooth);
+    }
+
+    .docs-search-input:focus {
+      border-color: var(--cyan-primary);
+      background: rgba(6, 182, 212, 0.08);
+    }
+
+    .docs-nav-group-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-cyan);
+      margin-bottom: 8px;
+      padding-left: 8px;
+    }
+
+    .docs-nav-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .docs-nav-item a {
+      display: block;
+      padding: 7px 12px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      text-decoration: none;
+      border-radius: var(--radius-sm);
+      transition: all var(--transition-smooth);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .docs-nav-item a:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .docs-nav-item.active a {
+      color: var(--text-cyan);
+      background: var(--cyan-subtle);
+      border-left: 2px solid var(--cyan-primary);
+      font-weight: 600;
+    }
+
+    .docs-main-pane {
+      padding: 40px 50px 80px;
+      max-width: 960px;
+      width: 100%;
+      overflow-x: hidden;
+    }
+
+    .docs-breadcrumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 24px;
+    }
+
+    .docs-breadcrumb a {
+      color: var(--text-secondary);
+      text-decoration: none;
+    }
+
+    .docs-breadcrumb a:hover {
+      color: var(--text-cyan);
+    }
+
+    .doc-actions-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 16px;
+      margin-bottom: 30px;
+    }
+
+    .doc-view-raw-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-family: var(--font-mono);
+      color: var(--text-cyan);
+      background: var(--cyan-subtle);
+      border: 1px solid rgba(6, 182, 212, 0.3);
+      padding: 5px 12px;
+      border-radius: var(--radius-sm);
+      text-decoration: none;
+      transition: all var(--transition-smooth);
+    }
+
+    .doc-view-raw-btn:hover {
+      background: rgba(6, 182, 212, 0.22);
+      border-color: var(--cyan-glow);
+    }
+
+    /* Markdown Rendered Typography */
+    .markdown-body {
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+      line-height: 1.7;
+    }
+
+    .markdown-body h1 {
+      font-size: 2.2rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.03em;
+      margin: 20px 0 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 12px;
+    }
+
+    .markdown-body h2 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin: 36px 0 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      padding-bottom: 8px;
+    }
+
+    .markdown-body h3 {
+      font-size: 1.2rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin: 28px 0 12px;
+    }
+
+    .markdown-body p {
+      margin-bottom: 16px;
+    }
+
+    .markdown-body strong {
+      color: var(--text-primary);
+    }
+
+    .markdown-body a {
+      color: var(--text-cyan);
+      text-decoration: none;
+    }
+
+    .markdown-body a:hover {
+      text-decoration: underline;
+    }
+
+    .markdown-body code {
+      font-family: var(--font-mono);
+      font-size: 0.85em;
+      background: rgba(255, 255, 255, 0.07);
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: #38bdf8;
+    }
+
+    .markdown-body pre {
+      background: #02040a;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      margin: 20px 0;
+      overflow-x: auto;
+    }
+
+    .markdown-body pre code {
+      background: transparent;
+      padding: 0;
+      color: #7dd3fc;
+      font-size: 0.85rem;
+      line-height: 1.5;
+    }
+
+    .markdown-body table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 24px 0;
+      font-size: 0.88rem;
+    }
+
+    .markdown-body th {
+      background: rgba(17, 24, 44, 0.9);
+      color: var(--text-primary);
+      font-weight: 600;
+      padding: 10px 14px;
+      text-align: left;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .markdown-body td {
+      padding: 10px 14px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(10, 15, 29, 0.4);
+    }
+
+    .markdown-body blockquote {
+      border-left: 3px solid var(--cyan-primary);
+      padding-left: 16px;
+      color: var(--text-secondary);
+      margin: 18px 0;
+      font-style: italic;
+    }
+
+    .markdown-body ul, .markdown-body ol {
+      margin: 16px 0 16px 24px;
+    }
+
+    .markdown-body li {
+      margin-bottom: 6px;
+    }
+
+    .markdown-body hr {
+      border: none;
+      border-top: 1px solid var(--border-subtle);
+      margin: 32px 0;
+    }
+
+    @media (max-width: 900px) {
+      .docs-layout {
+        grid-template-columns: 1fr;
+      }
+      .docs-sidebar {
+        display: none;
+      }
+      .docs-main-pane {
+        padding: 24px 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Navigation Bar -->
+  <header class="navbar">
+    <div class="nav-container">
+      <a href="index.html#hero" class="brand-link">
+        <div class="brand-icon-wrap">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+        </div>
+        <div class="brand-text-block">
+          <div class="brand-title">
+            System Revamp
+            <span class="brand-badge">Docs</span>
+          </div>
+          <span class="brand-sub">Enterprise Documentation Portal</span>
+        </div>
+      </a>
+
+      <div class="nav-actions">
+        <a href="index.html" class="btn btn-secondary">
+          &larr; Back to Product Showcase
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <div class="docs-layout">
+    <!-- Sidebar Navigation -->
+    <aside class="docs-sidebar">
+      <input type="text" class="docs-search-input" id="docs-search" placeholder="Filter documentation topics...">
+
+      <div class="docs-nav-group">
+        <div class="docs-nav-group-title">📐 Architecture &amp; Design</div>
+        <ul class="docs-nav-list">
+          <li class="docs-nav-item" data-file="architecture.md"><a href="docs.html?doc=architecture.md">Architecture Blueprint</a></li>
+          <li class="docs-nav-item" data-file="ADR.md"><a href="docs.html?doc=ADR.md">Architecture Decision Records</a></li>
+          <li class="docs-nav-item" data-file="DESIGN.md"><a href="docs.html?doc=DESIGN.md">Design System Tokens</a></li>
+          <li class="docs-nav-item" data-file="DATA_LINEAGE.md"><a href="docs.html?doc=DATA_LINEAGE.md">Data Lineage &amp; Provenance</a></li>
+        </ul>
+      </div>
+
+      <div class="docs-nav-group">
+        <div class="docs-nav-group-title">🚀 Operations &amp; HA</div>
+        <ul class="docs-nav-list">
+          <li class="docs-nav-item" data-file="setup_and_installation.md"><a href="docs.html?doc=setup_and_installation.md">Production Setup Guide</a></li>
+          <li class="docs-nav-item" data-file="ENTERPRISE_DEPLOYMENT_GPO.md"><a href="docs.html?doc=ENTERPRISE_DEPLOYMENT_GPO.md">Enterprise Bulk GPO / Intune</a></li>
+          <li class="docs-nav-item" data-file="HIGH_AVAILABILITY.md"><a href="docs.html?doc=HIGH_AVAILABILITY.md">High Availability &amp; Clustering</a></li>
+          <li class="docs-nav-item" data-file="MONITORING_AND_OBSERVABILITY.md"><a href="docs.html?doc=MONITORING_AND_OBSERVABILITY.md">Monitoring &amp; Observability</a></li>
+          <li class="docs-nav-item" data-file="OPERATIONS_AND_RUNBOOK.md"><a href="docs.html?doc=OPERATIONS_AND_RUNBOOK.md">Operations &amp; Runbook</a></li>
+          <li class="docs-nav-item" data-file="INCIDENT_RESPONSE_PLAYBOOK.md"><a href="docs.html?doc=INCIDENT_RESPONSE_PLAYBOOK.md">Incident Response Playbook</a></li>
+          <li class="docs-nav-item" data-file="DEPLOYMENT_CHECKLIST.md"><a href="docs.html?doc=DEPLOYMENT_CHECKLIST.md">Pre-Flight Security Checklist</a></li>
+          <li class="docs-nav-item" data-file="VERSIONING_AND_UPGRADES.md"><a href="docs.html?doc=VERSIONING_AND_UPGRADES.md">Versioning &amp; SemVer Upgrades</a></li>
+        </ul>
+      </div>
+
+      <div class="docs-nav-group">
+        <div class="docs-nav-group-title">⚙️ Engineering &amp; APIs</div>
+        <ul class="docs-nav-list">
+          <li class="docs-nav-item" data-file="api_reference.md"><a href="docs.html?doc=api_reference.md">REST &amp; SSE API Reference</a></li>
+          <li class="docs-nav-item" data-file="PYTHON_SDK_EXAMPLES.md"><a href="docs.html?doc=PYTHON_SDK_EXAMPLES.md">Python SDK &amp; Automation</a></li>
+          <li class="docs-nav-item" data-file="driver_and_protection_engine.md"><a href="docs.html?doc=driver_and_protection_engine.md">Driver Diagnostics Engine</a></li>
+          <li class="docs-nav-item" data-file="offline_and_remediation.md"><a href="docs.html?doc=offline_and_remediation.md">Air-Gapped Sync &amp; Rollouts</a></li>
+          <li class="docs-nav-item" data-file="LEGACY_MIGRATION_GUIDE.md"><a href="docs.html?doc=LEGACY_MIGRATION_GUIDE.md">Legacy Migration Guide</a></li>
+        </ul>
+      </div>
+
+      <div class="docs-nav-group">
+        <div class="docs-nav-group-title">🛡️ Security &amp; Compliance</div>
+        <ul class="docs-nav-list">
+          <li class="docs-nav-item" data-file="KEY_MANAGEMENT.md"><a href="docs.html?doc=KEY_MANAGEMENT.md">Cryptographic Key Hierarchy</a></li>
+          <li class="docs-nav-item" data-file="THREAT_MODEL.md"><a href="docs.html?doc=THREAT_MODEL.md">STRIDE Threat Model</a></li>
+          <li class="docs-nav-item" data-file="ENCRYPTION_AND_DATA_PROTECTION.md"><a href="docs.html?doc=ENCRYPTION_AND_DATA_PROTECTION.md">Encryption &amp; Data Protection</a></li>
+          <li class="docs-nav-item" data-file="COMPLIANCE_AND_AUDITING.md"><a href="docs.html?doc=COMPLIANCE_AND_AUDITING.md">NIST &amp; CIS Crosswalk</a></li>
+          <li class="docs-nav-item" data-file="ENTERPRISE_STANDARDS.md"><a href="docs.html?doc=ENTERPRISE_STANDARDS.md">Enterprise Standards &amp; SLA</a></li>
+          <li class="docs-nav-item" data-file="TESTING_AND_VALIDATION.md"><a href="docs.html?doc=TESTING_AND_VALIDATION.md">Testing Strategy &amp; QA</a></li>
+          <li class="docs-nav-item" data-file="HARDCODED_AUDIT.md"><a href="docs.html?doc=HARDCODED_AUDIT.md">Zero-Mock Audit Log</a></li>
+          <li class="docs-nav-item" data-file="LICENSE"><a href="docs.html?doc=LICENSE">MIT License</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <!-- Main Content Pane -->
+    <main class="docs-main-pane">
+      <div class="docs-breadcrumb">
+        <a href="index.html">System Revamp v2.0</a>
+        <span>/</span>
+        <a href="docs.html">Documentation</a>
+        <span>/</span>
+        <span id="breadcrumb-current-doc">Architecture Blueprint</span>
+      </div>
+
+      <div class="doc-actions-bar">
+        <div style="font-family: var(--font-mono); font-size: 0.85rem; color: var(--text-cyan);" id="doc-active-filename">
+          docs/architecture.md
+        </div>
+        <a href="docs/architecture.md" class="doc-view-raw-btn" id="btn-view-raw" target="_blank" rel="noopener">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          View Raw Source
+        </a>
+      </div>
+
+      <div class="markdown-body" id="doc-content-container">
+        <p style="color: var(--text-muted);">Loading documentation content...</p>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // Documentation Viewer Controller
+    document.addEventListener('DOMContentLoaded', () => {
+      const urlParams = new URLSearchParams(window.location.search);
+      let docFile = urlParams.get('doc') || 'architecture.md';
+      
+      // Clean up parameter
+      docFile = docFile.replace(/^\.?\/?docs\//, '').replace(/^\.\.\//, '');
+
+      loadDocument(docFile);
+      initSearch();
+    });
+
+    async function loadDocument(filename) {
+      const container = document.getElementById('doc-content-container');
+      const breadcrumb = document.getElementById('breadcrumb-current-doc');
+      const filenameBadge = document.getElementById('doc-active-filename');
+      const viewRawBtn = document.getElementById('btn-view-raw');
+
+      // Update sidebar active state
+      document.querySelectorAll('.docs-nav-item').forEach(item => {
+        if (item.dataset.file.toLowerCase() === filename.toLowerCase()) {
+          item.classList.add('active');
+        } else {
+          item.classList.remove('active');
+        }
+      });
+
+      // Update breadcrumbs and badge
+      const cleanName = filename.replace('.md', '').replace(/_/g, ' ');
+      breadcrumb.textContent = cleanName.charAt(0).toUpperCase() + cleanName.slice(1);
+      filenameBadge.textContent = filename === 'LICENSE' ? 'LICENSE' : `docs/${filename}`;
+      viewRawBtn.href = filename === 'LICENSE' ? 'LICENSE' : `docs/${filename}`;
+
+      try {
+        const fetchUrl = filename === 'LICENSE' ? 'LICENSE' : `docs/${filename}`;
+        const res = await fetch(fetchUrl);
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}: Failed to load ${fetchUrl}`);
+        }
+        const markdown = await res.text();
+
+        if (typeof marked !== 'undefined') {
+          container.innerHTML = marked.parse(markdown);
+        } else {
+          container.innerHTML = renderSimpleMarkdown(markdown);
+        }
+      } catch (err) {
+        container.innerHTML = `
+          <div style="background: rgba(239, 68, 68, 0.1); border: 1px solid #ef4444; border-radius: var(--radius-md); padding: 24px; color: #fca5a5;">
+            <h3 style="color: #ef4444; margin-bottom: 8px;">Failed to Load Document</h3>
+            <p style="font-size: 0.9rem;">${err.message}</p>
+            <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 12px;">You can view the document directly at: <a href="docs/${filename}" style="color: #38bdf8;">docs/${filename}</a></p>
+          </div>
+        `;
+      }
+    }
+
+    // Offline / Fallback Lightweight Markdown Parser
+    function renderSimpleMarkdown(text) {
+      let html = text
+        .replace(/^# (.*$)/gim, '<h1>$1</h1>')
+        .replace(/^## (.*$)/gim, '<h2>$1</h2>')
+        .replace(/^### (.*$)/gim, '<h3>$1</h3>')
+        .replace(/\*\*(.*?)\*\*/gim, '<strong>$1</strong>')
+        .replace(/\*(.*?)\*/gim, '<em>$1</em>')
+        .replace(/`([^`]+)`/gim, '<code>$1</code>')
+        .replace(/\n\n/gim, '<p></p>')
+        .replace(/\n/gim, '<br>');
+      return html;
+    }
+
+    // Sidebar Search Filter
+    function initSearch() {
+      const searchInput = document.getElementById('docs-search');
+      if (!searchInput) return;
+
+      searchInput.addEventListener('input', (e) => {
+        const query = e.target.value.toLowerCase().trim();
+        document.querySelectorAll('.docs-nav-item').forEach(item => {
+          const text = item.textContent.toLowerCase();
+          const file = item.dataset.file.toLowerCase();
+          if (text.includes(query) || file.includes(query)) {
+            item.style.display = '';
+          } else {
+            item.style.display = 'none';
+          }
+        });
+      });
+    }
+  </script>
+</body>
+</html>
