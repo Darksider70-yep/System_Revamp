@@ -31,8 +31,9 @@ flowchart TD
         InstallerCache[("📦 Central LAN Installer Cache<br/>• Offline Air-Gapped Bundles<br/>• Verified Installer Binaries")]
     end
 
-    subgraph Admin_Tier ["💻 Administrative Console"]
-        AdminWeb["React 18 Admin Console (SPA)<br/>• Design Token System (tokens.css)<br/>• Zero Hard Edges & Zero Emojis<br/>• Live SSE Exposure Stream"]
+    subgraph Admin_Tier ["💻 Administrative & Endpoint Clients"]
+        AdminWeb["React Admin Console (SPA)<br/>• Design Token System (tokens.css)<br/>• Zero Hard Edges & Zero Emojis<br/>• Live SSE Exposure Stream"]
+        DesktopApp["Desktop Application (Electron 34 + React 18 + Vite)<br/>• Dual-Mode: Endpoint Protection + Fleet Ops<br/>• Hardware Driver Diagnostics & Threat Center"]
         SysAdmin["Fleet Administrator<br/>(JWT Bearer Auth + TOTP 2FA)"]
     end
 
@@ -44,7 +45,9 @@ flowchart TD
     CommandSigner --> DB
     RiskEngine --> InstallerCache
     SysAdmin --> AdminWeb
+    SysAdmin --> DesktopApp
     AdminWeb <-- "Admin REST API & SSE Exposure Stream" --> ReverseProxy
+    DesktopApp <-- "Admin REST API & Endpoint IPC" --> ReverseProxy
 ```
 
 ---
@@ -55,9 +58,11 @@ flowchart TD
 |---|---|---|
 | **Endpoint Agent** | `agent.main` | Outbound-only background daemon. Collects Windows Registry software, CIM PnP driver problem codes, and calculates local binary SHA-256 hashes with Authenticode signature status. Buffers reports in local SQLite queue if offline. |
 | **Central Fleet Server** | `server.main` | Centralized FastAPI service. Manages multi-tenant Org/Site/Lab hierarchies, evaluates version drift risk, matches CVEs, queues commands with HMAC signatures, and manages the fleet-wide VirusTotal cache. |
-| **Admin Console** | `frontend/` | React 18 SPA. Displays compliance gauges, lab health heatmaps, single-machine deep inspections, staged rollouts, and CSV compliance export. Built on authoritative CSS design tokens (`tokens.css`). |
+| **Desktop Application** | `desktop/` | Ultra-premium Windows client (Electron 34 + React 18 + Vite). Dual-mode architecture combining McAfee-style holographic endpoint security (CIM PnP driver repair, deep scan, binary verification) with full fleet operations console. |
+| **Web Admin Console** | `frontend/` | React administrative SPA. Displays compliance gauges, lab health heatmaps, single-machine deep inspections, staged rollouts, and CSV compliance export. Built on authoritative CSS design tokens (`tokens.css`). |
 | **Keyless Connectors** | `server.services` | Upstream version and vulnerability matching against OSV.dev, NVD 2.0, endoflife.date, and PyPI without requiring individual client API keys. |
 | **Command Engine** | `agent.commands` | Allowlisted subprocess dispatcher. Validates server HMAC signatures before executing `winget`, `pnputil`, or CIM remediation calls. |
+
 
 ---
 

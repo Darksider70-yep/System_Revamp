@@ -1,6 +1,6 @@
 # System Revamp v2.0 — Visual Design System & Design Tokens Specification
 
-This document defines the authoritative visual language and styling specifications for System Revamp v2.0 (Agent → Server → Admin Console).
+This document defines the authoritative visual language, color tokens, layout grid, typography, and styling specifications for System Revamp v2.0 across the Central Fleet Server, React Admin Console (`frontend/`), and Desktop Application (`desktop/`).
 
 ---
 
@@ -9,65 +9,64 @@ This document defines the authoritative visual language and styling specificatio
 - **Calm, Friendly-Professional, and Modern**: Designed specifically for enterprise fleet engineers, university lab sysadmins, and IT security auditors managing thousands of endpoints.
 - **Zero Hard Edges**: Every interactive component, container, input, table, badge, and tooltip has `border-radius > 0`. No harsh 0px square corners, no brutalist 1px black borders, no loud neons or aggressive glows.
 - **Tonal Separation over Heavy Borders**: Structural elements separate cleanly through subtle surface tone shifts, spacious 4px grid rhythm, and soft, navy-tinted diffuse shadows rather than dark dividing lines.
+- **Multi-Theme Parity**: Rigorously tuned for both **Dark Mode** (low-fatigue operations centers) and **Light Mode** (high ambient-light lab visibility).
+- **Redundant Status Encoding**: Saturated color is strictly reserved for status semantics, and **never used alone** (always paired with unambiguous Lucide React icons and textual labels to comply with WCAG AA).
 - **Honest Data Provenance**: Design never synthesizes or masks missing telemetry. Every state clearly indicates its lineage, timestamp, and staleness.
 
 ---
 
-## 2. Color System & Palette
+## 2. Color System & Design Tokens
 
 Defined exclusively as CSS custom properties in `tokens.css`. No inline hex colors exist in component code.
 
-### 2.1 Navy Blue (Primary Surface & Structural Brand)
+### 2.1 Core Neutrals & Slate Architecture
+
+| Token | Light Mode Value | Dark Mode Value | Usage |
+|---|---|---|---|
+| `--bg-base` | `#F8FAFC` (Slate 50) | `#0B0F17` (Deep Obsidian) | Root page canvas |
+| `--bg-surface` | `#FFFFFF` | `#111827` (Gray 900) | Cards, panels, sidebars, tables |
+| `--bg-surface-elevated` | `#F1F5F9` (Slate 100) | `#1F2937` (Gray 800) | Drawers, modals, popovers |
+| `--bg-surface-hover` | `#E2E8F0` (Slate 200) | `#374151` (Gray 700) | Table row hover, menu item hover |
+| `--border-subtle` | `#E2E8F0` (Slate 200) | `#1E293B` (Slate 800) | 1px data boundaries & dividers |
+| `--border-strong` | `#CBD5E1` (Slate 300) | `#334155` (Slate 700) | Active inputs, selected cards |
+| `--text-primary` | `#0F172A` (Slate 900) | `#F8FAFC` (Slate 50) | Primary headers, values, active labels |
+| `--text-secondary` | `#475569` (Slate 600) | `#94A3B8` (Slate 400) | Descriptions, table headers, metadata |
+| `--text-muted` | `#94A3B8` (Slate 400) | `#64748B` (Slate 500) | Disabled elements, placeholders |
+
+### 2.2 Navy Blue (Structural Anchor)
 Navy provides the visual anchor for headers, sidebars, and dark-mode elevation. **Navy is structural and never signals state.**
 
 | Token | Hex | Role |
-| :--- | :--- | :--- |
+|:---|:---|:---|
 | `--navy-950` | `#071426` | Deep base background in Dark Mode |
 | `--navy-900` | `#0B1F3A` | Primary card and surface background in Dark Mode; text heading in Light Mode |
 | `--navy-800` | `#12305A` | Elevated surface, hover states in Dark Mode |
 | `--navy-700` | `#1B4373` | Active tab and border emphasis |
 | `--navy-600` | `#255896` | Subtle accents and brand badges |
 
-### 2.2 Cyan (Interactive Accent, Selection & Focus)
-Cyan serves as the primary interactive accent, active navigation indicator, focus ring, and informational badge.
+### 2.3 Interactive Accents & Focus
+Cyan and Indigo serve as the primary interactive accents, active navigation indicators, focus rings, and action buttons.
 
-| Token | Hex | Role |
-| :--- | :--- | :--- |
+| Token | Hex / Value | Role |
+|:---|:---|:---|
 | `--cyan-300` | `#67E8F9` | Hover text and high-contrast dark accents |
 | `--cyan-400` | `#22D3EE` | Primary button & active link in Dark Mode |
 | `--cyan-500` | `#06B6D4` | Primary hover accent |
 | `--cyan-600` | `#0891B2` | Accessible primary button & link in Light Mode (4.5:1 contrast) |
 | `--cyan-700` | `#0E7490` | Active press state in Light Mode |
+| `--accent-primary` | `#06B6D4` / `#4F46E5` | Active brand focus ring, primary action control |
+| `--accent-hover` | `#0891B2` / `#4338CA` | Hover action button state |
+| `--accent-subtle` | `rgba(6, 182, 212, 0.12)` | Active tab pill background |
 
-### 2.3 Emerald (Healthy, Compliant & Online)
-Emerald signals healthy workstations, clean patch compliance, verified Authenticode certificates, and completed jobs.
+### 2.4 Semantic Status Scale
 
-| Token | Hex | Role |
-| :--- | :--- | :--- |
-| `--emerald-400` | `#34D399` | Healthy status solid indicator in Dark Mode |
-| `--emerald-500` | `#10B981` | Positive metric deltas, compliant checkmarks |
-| `--emerald-600` | `#059669` | High-contrast compliant text in Light Mode |
-
-### 2.4 Cool Slate Grey Scale (Neutral Surfaces, Borders & Inactive States)
-Slate gray provides comfortable reading contrast and neutral backgrounds.
-
-| Scale | Hex | Role |
-| :--- | :--- | :--- |
-| `Slate-50` | `#F8FAFC` | Light base background |
-| `Slate-100` | `#F1F5F9` | Light hover state, code background |
-| `Slate-200` | `#E2E8F0` | Subtle hairline borders |
-| `Slate-400` | `#94A3B8` | Disabled text, neutral icons |
-| `Slate-500` | `#64748B` | Secondary captions, offline badge text |
-| `Slate-700` | `#334155` | Secondary body text |
-| `Slate-900` | `#0F172A` | Primary high-contrast text |
-
-### 2.5 Scoped Severity Exception: Warm Coral / Amber (High & Critical Risk Only)
-To preserve accessibility without resorting to arbitrary rainbow hues, warm tones are **strictly reserved** for High and Critical security findings and destructive confirmations:
-
-- **Critical Risk**: Filled soft warm coral badge (`--status-critical-bg: rgba(225, 29, 72, 0.22)`, `--status-critical-solid: #E11D48`), white/high-contrast text, accompanied by `ShieldAlert` icon.
-- **High Risk**: Outlined warm amber badge (`--status-high-bg: rgba(217, 119, 6, 0.08)`, border: `rgba(217, 119, 6, 0.38)`), accompanied by `AlertCircle` icon.
-- **Medium Risk**: Cyan badge, accompanied by `AlertTriangle` icon.
-- **Low Risk / OK**: Emerald badge, accompanied by `CheckCircle2` icon.
+| Status Level | Base Hue | Badge BG (Light) | Badge Border / Text (Light) | Badge BG (Dark) | Badge Text (Dark) | Meaning & Trigger |
+|---|---|---|---|---|---|---|
+| **Critical** | Crimson Red | `#FEF2F2` | `#DC2626` | `#450A0A` | `#FCA5A5` | CVSS $\ge 7.0$, Major version jump $\ge 2$, known active malware |
+| **High** | Burnt Orange | `#FFF7ED` | `#EA580C` | `#431407` | `#FDBA74` | Major jump = 1, deprecated library, unsigned execution |
+| **Medium** | Warm Amber | `#FFFBEB` | `#D97706` | `#451A03` | `#FCD34D` | Minor version drift, optional driver updates |
+| **Low / OK** | Emerald Green | `#F0FDF4` | `#16A34A` | `#052E16` | `#86EFAC` | Patch drift, fully compliant, signed & validated |
+| **Offline / Unknown** | Neutral Gray | `#F1F5F9` | `#64748B` | `#1E293B` | `#94A3B8` | Agent heartbeat timed out, unparsable metadata |
 
 ---
 
@@ -76,10 +75,12 @@ To preserve accessibility without resorting to arbitrary rainbow hues, warm tone
 **Rule: Nothing has a 0px border radius.** Even scrollbars, tooltips, chart bars, and table containers feature rounded corners.
 
 | Semantic Token | Radius Value | Applied Elements |
-| :--- | :--- | :--- |
+|:---|:---|:---|
+| `--radius-xs` | `8px` | Micro tags, nested indicators |
 | `--radius-chip` / `--radius-input` | `10px` | Text inputs, dropdown selects, monospace tags, filter chips |
 | `--radius-button` / `--radius-container` | `14px` | Buttons, action controls, data table wrappers, timeline cards |
 | `--radius-card` / `--radius-modal` | `20px` | KPI tiles, summary panels, slide-out drawer corners, modal dialogs |
+| `--radius-dock` / `--radius-drawer` | `24px` | Outer inspection drawers, bottom action docks |
 | `--radius-pill` | `9999px` | Status badges, risk badges, toggles, filter pills, scrollbar thumbs |
 
 ---
@@ -96,17 +97,41 @@ Rather than generic black drop shadows, shadows are tinted with deep navy (`rgba
 
 ---
 
-## 5. Typography & Font Stack
+## 5. Typography Scale & Hierarchy
 
-- **Primary UI Typeface**: `Inter`, `-apple-system`, `BlinkMacSystemFont`, `Segoe UI`, `Roboto`, `sans-serif`.
-  - Clean humanist geometric sans-serif ensuring legible numbers and labels at micro-sizes.
-- **Monospace Typeface**: `JetBrains Mono`, `SFMono-Regular`, `Consolas`, `monospace`.
-  - Used for SHA-256 hashes, device GUIDs, IP addresses, SemVer versions, CVE identifiers, and terminal execution logs.
-- **Tabular Numerals**: `font-variant-numeric: tabular-nums` enabled on all tables, KPI metrics, version strings, and timers to prevent layout jittering during real-time polling updates.
+All body and UI text uses system sans-serif (`Inter`, `-apple-system`, `BlinkMacSystemFont`), while code, hashes, versions, CVE IDs, and IPs strictly use `JetBrains Mono` / `Courier New`.
+
+- **Numeric Tabularity:** `font-variant-numeric: tabular-nums` applied globally to ensure numerical columns, metrics, and timestamps remain perfectly aligned during live updates.
+- **Type Scale:**
+  - `12px` (`0.75rem`) — Micro badges, table header captions, sparkline bounds
+  - `13px` (`0.8125rem`) — Dense table body, meta tags, timestamps
+  - `14px` (`0.875rem`) — Standard body, form inputs, button labels, drawer copy
+  - `16px` (`1.0rem`) — Card headings, sub-navigation titles, modal headers
+  - `20px` (`1.25rem`) — Screen titles, modal primary headlines
+  - `28px` (`1.75rem`) — KPI hero counters and metric totals
 
 ---
 
-## 6. Shared Component Set
+## 6. Density & Layout Grid
+
+- **Spacing Rhythm:** 4px base multiplier (`4px`, `8px`, `12px`, `16px`, `24px`, `32px`).
+- **Table Density Settings:**
+  - `Compact Mode`: 32px row height, 6px cell padding, optimal for scanning >50 rows on 1080p.
+  - `Comfortable Mode`: 40px row height, 10px cell padding, standard ergonomic spacing.
+- **Presentation Mode:** Adds +10% scaling, hides tertiary subtitles, emphasizes delta badge animations for video demos and projection in operations centers.
+
+---
+
+## 7. Motion & Accessibility (WCAG AA)
+
+- **Transitions:** Capped at `150ms-240ms` with fluid cubic-bezier easing (`cubic-bezier(0.16, 1, 0.3, 1)`).
+- **Reduced Motion:** Strict `@media (prefers-reduced-motion: reduce)` override disabling all layout shifts and animations.
+- **Focus Indicators:** Visible 2px focus ring (`2px solid var(--accent-primary)`) with a `2px` offset on all keyboard interactive controls.
+- **Contrast Ratios:** Contrast exceeds `4.5:1` for standard text and `3:1` for UI components across both light and dark themes.
+
+---
+
+## 8. Shared Component Set
 
 All shared components reside in `frontend/src/components/common/` and strictly consume `tokens.css`:
 
@@ -126,12 +151,12 @@ All shared components reside in `frontend/src/components/common/` and strictly c
 
 ---
 
-## 7. Do's and Don'ts
+## 9. Do's and Don'ts
 
 | Do | Don't |
-| :--- | :--- |
+|:---|:---|
 | **Do** use `var(--radius-*)` tokens for all geometry. | **Don't** use `border-radius: 0` or sharp corners anywhere. |
-| **Do** use Lucide React icons at consistent 2px stroke. | **Don't** use emoji icons (`💻`, `🚨`, `⚡`, `🟢`, etc.) in the UI. |
+| **Do** use Lucide React icons at consistent 2px stroke. | **Don't** use emoji icons in the UI. |
 | **Do** show honest empty states when no telemetry is collected. | **Don't** display fake or plausible-looking placeholder data. |
 | **Do** reserve warm coral/amber strictly for High/Critical risks. | **Don't** use red or orange for decorative buttons or neutral cards. |
 | **Do** include an icon and a text label on every badge. | **Don't** rely on color alone to convey state (violates WCAG AA). |

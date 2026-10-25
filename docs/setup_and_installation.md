@@ -217,6 +217,23 @@ sudo ln -s /etc/nginx/sites-available/system-revamp.conf /etc/nginx/sites-enable
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
+### Step 3: Desktop Client Application Setup (Electron 34)
+For administrators and security technicians preferring a native desktop console with hardware IPC diagnostics:
+
+```powershell
+# 1. Navigate to desktop directory
+cd desktop
+
+# 2. Install dependencies & compile renderer assets
+npm install
+npm run build:renderer
+
+# 3. Launch the desktop client (production executable or dev mode)
+npm start
+# Or for live hot-reload development:
+npm run dev
+```
+
 ---
 
 ## 5. Managed Endpoint Agent Deployment

@@ -8,7 +8,7 @@
 
 ## 1. Documentation Index & Sitemap
 
-Welcome to the **System Revamp v2.0** authoritative documentation library. This documentation is structured into specialized manuals covering every aspect of the enterprise fleet platform from initial deployment to security auditing.
+Welcome to the **System Revamp v2.0** authoritative documentation library. This documentation is structured into specialized manuals covering every aspect of the enterprise fleet platform — spanning the **Central Fleet Server** (`server/`), **Managed Endpoint Agent** (`agent/`), **Desktop Application** (`desktop/`), and **Web Admin Console** (`frontend/`) — from initial deployment to security auditing.
 
 ```mermaid
 graph TD

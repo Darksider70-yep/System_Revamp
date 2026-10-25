@@ -108,20 +108,57 @@ Many universities use Microsoft Intune for mobile device management (MDM) and Bi
 
 ## 6. Upgrading from System Revamp v1.0 to v2.0
 
-If an institution previously deployed legacy System Revamp v1.0:
+If an institution previously deployed legacy System Revamp v1.0, this section details the consolidated architecture, major technical changes, and step-by-step cutover workflow.
 
-### 6.1 Architectural Differences
-- **Legacy v1.0**: 4 individual FastAPI microservices running on ports 8000, 8001, 8002, 8003. No central database; simulated mock CVEs; no multi-tenant organizational structure.
-- **Modern v2.0**: Consolidated Central Fleet Server on port 8000, lightweight background endpoint daemon (`agent/`), multi-tenant Org/Site/Lab model, and authentic upstream vulnerability matching (OSV.dev + NVD 2.0).
+### 6.1 Architectural Differences & Major Changes Matrix
 
-### 6.2 Cutover Steps
-1. **Stop Legacy Services**: Terminate any running v1.0 Python microservice processes or Docker Compose stacks.
+| Category | Legacy Architecture (v1.0) | Fleet Architecture (v2.0) | Reason for Change |
+|---|---|---|---|
+| **Target Scope** | Single standalone workstation | Multi-tenant computer labs & enterprise fleet (1 to 10,000+ machines) | Enterprise readiness for computer labs & bulk hardware purchases. |
+| **Service Model** | 4 separate FastAPI microservices on ports 8000, 8001, 8002, 8003 | Consolidated into 1 **Central Fleet Server** (:8000) + 1 **Endpoint Agent Daemon** + **Web Console** & **Desktop App** | Simplifies deployment, eliminates port conflicts, and removes inbound network exposure on endpoints. |
+| **Containerization** | Docker Compose (Linux-only) | Scrapped. Native Windows Service / Linux systemd server & agent installation | Docker cannot access native host Windows Registry, CIM PnP hardware, or Authenticode signatures. |
+| **Authentication** | Shared static `X-Internal-Key` with optional bypass | Mandatory Argon2id password hashing, JWT sessions, scoped Enrollment Tokens, and HMAC device tokens | Eliminates static shared secrets; enforces multi-tenant isolation. |
+| **Risk Scoring** | Discrepancies between docs & code (Node 20 vs 22) | Authoritative deterministic rule table: Major jump $\ge 2$ or CVSS $\ge 7.0$ = Critical, 1 major = High, minor = Medium, patch/current = Low | Ensures reproducible, verified compliance auditing across fleet. |
+| **Driver Diagnostics** | INF-catalog heuristics & deprecated `wmic` | Native `Get-CimInstance Win32_PnPEntity` where `ConfigManagerErrorCode != 0` | Accurate detection of missing, corrupted, or disabled hardware drivers (Code 28, Code 10, Code 22). |
+| **Exposure Assessment** | Simulated placeholder CVEs | **Real Exposure Assessment** matched against OSV.dev and NVD 2.0 databases via streaming SSE | Delivers authentic vulnerability telemetry and fixed-in version guidance. |
+| **Threat Protection** | Local VirusTotal API key per machine | Centralized server-side VT queue (4 req/min rate limit) & fleet-wide SHA-256 cache with Authenticode verification | Single API key serves entire fleet; zero-upload digital certificate checks protect user privacy. |
+| **Remediation** | Hardcoded 8-entry Winget dictionary | Data-driven database table with 5-stage staged rollouts (Dry-Run &rarr; Approval &rarr; Pilot 20% &rarr; Fleet 80%) | Enterprise staged rollouts, error prevention, and live subprocess logging. |
+
+### 6.2 Directory Structure Evolution
+
+```
+Legacy v1.0 Structure             v2.0 Fleet Structure
+├── backend/                      ├── agent/             # Outbound background daemon
+│   ├── scanner_service/   --->   │   ├── collectors/    # System, Software, Drivers, Hashes
+│   ├── version_service/   --->   │   ├── commands/      # Allowlisted executor & handlers
+│   ├── protection_service/--->   │   └── main.py        # CLI & daemon runner
+│   └── drivers_api.py     --->   ├── server/            # Central FastAPI Fleet Server (:8000)
+├── frontend/              --->   │   ├── app/           # Models, Auth, APIs, Services
+├── docker-compose.yml (DELETED)  ├── frontend/          # React 18 Web Admin Console (:3000)
+                                  ├── desktop/           # Electron 34 Desktop Application (Vite)
+                                  ├── installer/         # Windows (GPO/SCCM) & Linux (systemd)
+                                  ├── docs/              # 25 authoritative enterprise manuals
+                                  ├── scripts/           # Client SDK, backup, secret rotation & CI guards
+                                  └── tests/             # Unit & integration test suites
+```
+
+### 6.3 Cutover Steps for Administrators
+
+1. **Stop Legacy Services**: Terminate any running v1.0 Python microservice processes or legacy Docker Compose stacks.
 2. **Launch v2.0 Central Server**:
    ```bash
    pip install -r requirements.txt
    python -m server.main
    ```
-3. **Seed Administrative Hierarchy**:
-   Access `http://<SERVER_IP>:8000/api/v2/auth/setup` and create your organization, site, and labs.
-4. **Deploy v2.0 Agent Daemons**:
-   Deploy the v2.0 agent package using the GPO script or silent installer. Legacy endpoint databases are safely replaced with the new `agent_queue.db` local buffer.
+   *Note: An initial SuperAdmin account is automatically seeded on first launch: `admin@systemrevamp.local` / `Admin@123456`.*
+3. **Launch Admin Web Console or Desktop Client**:
+   - Web Console: `cd frontend && npm start` (runs on `http://localhost:3000`)
+   - Desktop Client: `cd desktop && npm start` (launches Electron 34 application)
+4. **Generate Enrollment Token**: From the Admin Console or Desktop App, navigate to *Enrollment Tokens* $\rightarrow$ *Create Enrollment Token*.
+5. **Deploy v2.0 Agent Daemons**:
+   Deploy the v2.0 agent package via GPO, SCCM, or silent PowerShell:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File install-agent.ps1 -ServerUrl http://<SERVER_IP>:8000 -EnrollToken <TOKEN>
+   ```
+   Workstations immediately report baseline telemetry and appear online with zero disruption.
+

@@ -29,6 +29,7 @@ yarn-error.log*
 postgres_data/
 redis_data/
 server_data/test_fleet.db*
+server_data/openapi.json
 *.db-wal
 *.db-shm
 

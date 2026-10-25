@@ -7,7 +7,8 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Version-2.0.0-1e3a8a.svg?style=for-the-badge" alt="Version 2.0.0" />
   <img src="https://img.shields.io/badge/Architecture-Fleet%20Agent%20%2B%20Central%20Server-0284c7.svg?style=for-the-badge" alt="Fleet Architecture" />
-  <img src="https://img.shields.io/badge/Frontend-React%2018%20%7C%20Design%20Tokens-059669.svg?style=for-the-badge&logo=react&logoColor=white" alt="React 18" />
+  <img src="https://img.shields.io/badge/Desktop-Electron%2034%20%7C%20React%2018%20%7C%20Vite-6366f1.svg?style=for-the-badge&logo=electron&logoColor=white" alt="Desktop Client" />
+  <img src="https://img.shields.io/badge/Web%20Console-React%2019%20%7C%20Design%20Tokens-059669.svg?style=for-the-badge&logo=react&logoColor=white" alt="Web Console" />
   <img src="https://img.shields.io/badge/Backend-FastAPI%20%7C%20SQLite%20%7C%20Keyless%20Connectors-0284c7.svg?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI" />
   <img src="https://img.shields.io/badge/Security-Argon2id%20%2B%20HMAC--SHA256-1e293b.svg?style=for-the-badge" alt="Security" />
   <img src="https://img.shields.io/badge/Data%20Integrity-100%25%20Real%20Telemetry-10b981.svg?style=for-the-badge" alt="Data Integrity" />
@@ -27,7 +28,10 @@
 ### Architecture Components:
 - **Endpoint Agent (`agent/`)**: Lightweight background daemon (Windows Service / Linux systemd). Uses outbound-only communication (no open listening network ports). Performs native registry inspection, Windows Package Manager (`winget`) upgrade audits, CIM PnP hardware diagnostics, and binary Authenticode signature verification. Buffers reports in local SQLite queue during network partitions.
 - **Central Fleet Server (`server/`)**: Multi-tenant FastAPI platform managing organizations, sites, labs, authoritative risk evaluation, real CVE matching, cryptographic HMAC command signing, and keyless upstream connectors with intelligent TTL caching.
-- **Admin Console (`frontend/`)**: React 18 administrative console featuring responsive fleet overviews, single-machine deep inspections, 5-stage staged remediation pipelines (Pilot 20% / Fleet 80%), configurable real-time auto-refresh, and RFC-4180 CSV compliance reporting.
+- **Desktop Application (`desktop/`)**: Ultra-premium Windows desktop client (Electron 34 + React 18 + Vite). Operates with an instant toggle between two dedicated operational modes:
+  1. *Endpoint Protection Mode (McAfee Client)*: Holographic 3D cyber shield core, circular SVG progress gauge, 4-stage pipeline audit (System baseline, CIM PnP devices, Registry & Winget, Authenticode), hardware driver diagnostics (Code 28, Code 10, Code 22), software vulnerabilities, and digital certificate verification.
+  2. *Fleet Operations Mode (Enterprise Admin)*: Futuristic cyber operations center overview, fleet health index, CVE risk breakdown, lab distribution, deep workstation inspection modals, staged rollouts, CSV export, and scoped enrollment token generation.
+- **Web Admin Console (`frontend/`)**: React administrative console featuring responsive fleet overviews, single-machine deep inspections, 5-stage staged remediation pipelines (Pilot 20% / Fleet 80%), configurable real-time auto-refresh, and RFC-4180 CSV compliance reporting.
 
 ---
 
@@ -39,6 +43,7 @@
 | **Deterministic Risk Engine** | SemVer drift analysis: Major drift $\ge 2$ or CVSS $\ge 7.0$ = Critical, 1 major = High, minor = Medium, current = Low. Integrates upstream version caches and native `winget` sources. | `server.services.risk_engine` |
 | **Zero-Upload Threat Protection** | Local SHA-256 calculation and Windows Authenticode digital signature validation. Optional VirusTotal API integration. | `agent.collectors.software` |
 | **PnP Hardware Diagnostics** | Windows CIM engine (`Win32_PnPEntity`) filtering for hardware error codes (Code 28 missing, Code 10 failed start, Code 22 disabled). Remote hardware re-enablement via signed commands. | `agent.collectors.drivers` |
+| **Dual-Mode Desktop Client** | Electron 34 desktop client toggling between holographic endpoint defense and central fleet administration with IPC hardware integration. | `desktop/src/App.jsx` |
 | **5-Stage Staged Remediation** | Staged rollouts with candidate filtering (`risk_filter=outdated`), non-mutating dry-run previews, HMAC-signed authorization, phased execution (Pilot 20% &rarr; Fleet 80%), and live subprocess log reporting. | `agent.commands.executor` |
 | **Real-Time Auto-Refresh & Observability** | Configurable polling (3s, 5s, 10s, 30s) providing instant reflection of driver state changes, heartbeat updates, and command execution progress. | `frontend/src/components/layout/TopBar.jsx` |
 | **Air-Gapped Sync & Installer Cache** | Cryptographically signed offline intelligence bundles with SHA-256 integrity validation and central LAN installer storage. | `server.api.offline_api` |
@@ -52,7 +57,7 @@
 - Python 3.10+
 - Node.js 18+ and npm
 
-### 2. Central Server Setup
+### 2. Central Fleet Server Setup
 ```powershell
 # 1. Install backend dependencies
 pip install -r requirements.txt
@@ -64,22 +69,40 @@ python -m server.main
 
 ---
 
-### 3. Admin Console Setup
+### 3. Desktop Application Setup (Recommended)
 ```powershell
-# 1. Navigate to frontend
+# 1. Navigate to desktop directory
+cd desktop
+
+# 2. Install dependencies & build renderer
+npm install
+npm run build:renderer
+
+# 3. Launch the desktop client
+npm start
+
+# Or launch with live-reloading dev mode:
+npm run dev
+```
+
+---
+
+### 4. Web Admin Console Setup
+```powershell
+# 1. Navigate to frontend directory
 cd frontend
 
 # 2. Install dependencies & launch dev server (Port 3000)
 npm install
 npm start
 ```
-*The Admin Console opens at `http://localhost:3000`.*
+*The Web Admin Console opens at `http://localhost:3000` and proxies API requests to `http://localhost:8000`.*
 
 ---
 
-### 4. Agent Enrollment & Deployment (Windows Endpoint)
+### 5. Agent Enrollment & Deployment (Windows Endpoint)
 ```powershell
-# 1. Generate an enrollment token via Admin Console -> Enrollment Tokens.
+# 1. Generate an enrollment token via Desktop App or Web Console -> Enrollment Tokens.
 
 # 2. On the target managed endpoint, enroll with the central server:
 python -m agent.main enroll --server "http://<SERVER_IP>:8000" --token "<ENROLLMENT_TOKEN>"
@@ -102,14 +125,18 @@ Start-Process powershell -Verb RunAs -ArgumentList "python -m agent.main run-dae
 System Revamp includes a strict CI guard script ensuring zero mock data, zero hard edges, and zero emojis leak into production code:
 
 ```powershell
-# Run the automated mock and UI integrity scanner:
+# 1. Run the automated mock and UI integrity scanner:
 python scripts/verify_no_mocks.py
 
-# Run the complete automated test suite:
+# 2. Run the complete automated test suite:
 pytest tests/ -p no:cacheprovider
 
-# Build the frontend production bundle:
-cd frontend
+# 3. Build the Desktop application renderer:
+cd desktop
+npm run build:renderer
+
+# 4. Build the Web Admin Console production bundle:
+cd ../frontend
 npm run build
 ```
 
@@ -192,4 +219,3 @@ The complete technical and architectural documentation library is organized unde
 
 ## License
 Licensed under the [MIT License](LICENSE).
-
