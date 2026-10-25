@@ -13,6 +13,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.on('window:maximize-change', listener);
       return () => ipcRenderer.removeListener('window:maximize-change', listener);
     },
+    onVisibilityChange: (callback) => {
+      const listener = (event, visible) => callback(visible);
+      ipcRenderer.on('window:visibility-change', listener);
+      return () => ipcRenderer.removeListener('window:visibility-change', listener);
+    },
   },
 
   // System & Telemetry Scanner
@@ -57,5 +62,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
     getStatus: () => ipcRenderer.invoke('fleet:getStatus'),
     enroll: (serverUrl, token) => ipcRenderer.invoke('fleet:enroll', { serverUrl, token }),
     syncNow: () => ipcRenderer.invoke('fleet:syncNow'),
+    startLocalServer: () => ipcRenderer.invoke('fleet:startLocalServer'),
   },
 });

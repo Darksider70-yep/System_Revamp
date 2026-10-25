@@ -1,30 +1,51 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Package,
   Download,
   AlertTriangle,
   CheckCircle2,
   Search,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { vulnerability } from '../../assets/illustrations';
 
 export function VulnerabilitiesView({ software = [], onUpgradeSoftware }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [upgradingId, setUpgradingId] = useState(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
 
-  const filtered = software.filter((app) => {
-    if (!searchQuery) return true;
-    const q = searchQuery.toLowerCase();
-    return (
-      app.name?.toLowerCase().includes(q) ||
-      app.publisher?.toLowerCase().includes(q) ||
-      app.winget_id?.toLowerCase().includes(q)
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery]);
+
+  const filtered = useMemo(() => {
+    return software.filter((app) => {
+      if (!searchQuery) return true;
+      const q = searchQuery.toLowerCase();
+      return (
+        app.name?.toLowerCase().includes(q) ||
+        app.publisher?.toLowerCase().includes(q) ||
+        app.winget_id?.toLowerCase().includes(q)
+      );
+    });
+  }, [software, searchQuery]);
+
+  const effectivePageSize = pageSize === 'all' ? (filtered.length || 1) : pageSize;
+  const totalPages = Math.max(1, Math.ceil(filtered.length / effectivePageSize));
+
+  const paginatedSoftware = useMemo(() => {
+    if (pageSize === 'all') return filtered;
+    const start = (currentPage - 1) * pageSize;
+    return filtered.slice(start, start + pageSize);
+  }, [filtered, currentPage, pageSize]);
+
+  const outdated = useMemo(() => {
+    return software.filter(
+      (app) => app.available_version && app.available_version !== app.version
     );
-  });
-
-  const outdated = software.filter(
-    (app) => app.available_version && app.available_version !== app.version
-  );
+  }, [software]);
 
   const handleUpgrade = async (wingetId) => {
     if (!wingetId) return;
@@ -139,7 +160,7 @@ export function VulnerabilitiesView({ software = [], onUpgradeSoftware }) {
               : 'No installed software matched your query.'}
           </div>
         ) : (
-          filtered.map((item, idx) => {
+          paginatedSoftware.map((item, idx) => {
             const isOutdated = item.available_version && item.available_version !== item.version;
 
             return (
@@ -235,6 +256,113 @@ export function VulnerabilitiesView({ software = [], onUpgradeSoftware }) {
           })
         )}
       </div>
+
+      {/* Pagination Controls HUD */}
+      {filtered.length > 0 && (
+        <div
+          className="tech-panel"
+          style={{
+            padding: '12px 18px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+            marginTop: '10px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: 'var(--text-muted)' }}>
+            <span>Showing</span>
+            <span className="font-mono" style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
+              {pageSize === 'all'
+                ? `1 - ${filtered.length}`
+                : `${(currentPage - 1) * pageSize + 1} - ${Math.min(currentPage * pageSize, filtered.length)}`}
+            </span>
+            <span>of</span>
+            <span className="font-mono" style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
+              {filtered.length}
+            </span>
+            <span>packages</span>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span style={{ fontSize: '11px', color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Per Page:</span>
+            {[25, 50, 'all'].map((size) => (
+              <button
+                key={size}
+                onClick={() => {
+                  setPageSize(size);
+                  setCurrentPage(1);
+                }}
+                style={{
+                  padding: '3px 8px',
+                  borderRadius: 'var(--radius-xs)',
+                  background: pageSize === size ? 'var(--color-primary-bg)' : 'transparent',
+                  border: pageSize === size ? '1px solid var(--border-focus)' : '1px solid var(--border-subtle)',
+                  color: pageSize === size ? 'var(--color-primary)' : 'var(--text-muted)',
+                  fontSize: '11px',
+                  fontFamily: 'var(--font-mono)',
+                  cursor: 'pointer',
+                  fontWeight: pageSize === size ? 700 : 500,
+                  transition: 'all 0.15s ease',
+                }}
+              >
+                {size === 'all' ? 'All' : size}
+              </button>
+            ))}
+          </div>
+
+          {pageSize !== 'all' && totalPages > 1 && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <button
+                disabled={currentPage <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  padding: '5px 12px',
+                  borderRadius: 'var(--radius-xs)',
+                  background: currentPage <= 1 ? 'rgba(7, 14, 28, 0.4)' : 'var(--bg-card)',
+                  border: '1px solid var(--border-subtle)',
+                  color: currentPage <= 1 ? 'var(--text-dim)' : 'var(--text-primary)',
+                  fontSize: '11px',
+                  cursor: currentPage <= 1 ? 'not-allowed' : 'pointer',
+                  transition: 'all 0.15s ease',
+                }}
+              >
+                <ChevronLeft size={13} />
+                <span>Prev</span>
+              </button>
+
+              <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-dim)' }}>
+                PAGE <span style={{ color: 'var(--color-primary)', fontWeight: 700 }}>{currentPage}</span> / {totalPages}
+              </span>
+
+              <button
+                disabled={currentPage >= totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  padding: '5px 12px',
+                  borderRadius: 'var(--radius-xs)',
+                  background: currentPage >= totalPages ? 'rgba(7, 14, 28, 0.4)' : 'var(--bg-card)',
+                  border: '1px solid var(--border-subtle)',
+                  color: currentPage >= totalPages ? 'var(--text-dim)' : 'var(--text-primary)',
+                  fontSize: '11px',
+                  cursor: currentPage >= totalPages ? 'not-allowed' : 'pointer',
+                  transition: 'all 0.15s ease',
+                }}
+              >
+                <span>Next</span>
+                <ChevronRight size={13} />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -4,6 +4,10 @@ const os = require('os');
 const { exec, spawn } = require('child_process');
 const fs = require('fs');
 
+// V8 & Chromium performance tuning: restrict GC bloat and disable unused background processes
+app.commandLine.appendSwitch('js-flags', '--max-old-space-size=256');
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion,SpareRendererForSitePerProcess');
+
 let mainWindow = null;
 let tray = null;
 let isQuitting = false;
@@ -15,6 +19,38 @@ let securityState = {
   scanReport: null,
   isScanning: false,
 };
+
+// Persistent scan cache handlers
+function getCacheFilePath() {
+  return path.join(app.getPath('userData'), 'last-scan-cache.json');
+}
+
+function loadCachedScanReport() {
+  try {
+    const file = getCacheFilePath();
+    if (fs.existsSync(file)) {
+      const raw = fs.readFileSync(file, 'utf8');
+      const data = JSON.parse(raw);
+      if (data && data.timestamp) {
+        securityState.scanReport = data;
+        securityState.lastScanTime = data.timestamp;
+        return data;
+      }
+    }
+  } catch (e) {
+    console.warn('Could not read scan cache:', e.message);
+  }
+  return null;
+}
+
+function saveScanReport(report) {
+  try {
+    const file = getCacheFilePath();
+    fs.writeFileSync(file, JSON.stringify(report, null, 2), 'utf8');
+  } catch (e) {
+    console.warn('Could not write scan cache:', e.message);
+  }
+}
 
 // Create SVG Shield Icon as NativeImage
 function createShieldIcon() {
@@ -54,12 +90,24 @@ function createWindow() {
     mainWindow.show();
   });
 
-  // Track maximize state for custom UI
+  // Track maximize and visibility state for performance throttling
   mainWindow.on('maximize', () => {
-    mainWindow.webContents.send('window:maximize-change', true);
+    mainWindow?.webContents?.send('window:maximize-change', true);
   });
   mainWindow.on('unmaximize', () => {
-    mainWindow.webContents.send('window:maximize-change', false);
+    mainWindow?.webContents?.send('window:maximize-change', false);
+  });
+  mainWindow.on('hide', () => {
+    mainWindow?.webContents?.send('window:visibility-change', false);
+  });
+  mainWindow.on('show', () => {
+    mainWindow?.webContents?.send('window:visibility-change', true);
+  });
+  mainWindow.on('minimize', () => {
+    mainWindow?.webContents?.send('window:visibility-change', false);
+  });
+  mainWindow.on('restore', () => {
+    mainWindow?.webContents?.send('window:visibility-change', true);
   });
 
   // Close to Tray behavior (like McAfee)
@@ -215,6 +263,8 @@ async function runSystemScan(scanType = 'full') {
       },
     };
 
+    saveScanReport(securityState.scanReport);
+
     emitProgress(4, 4, 100, 'Scan Complete', `Audited ${driversResult.length} hardware drivers and ${softwareResult.length} software packages.`);
     return securityState.scanReport;
   } catch (error) {
@@ -225,11 +275,11 @@ async function runSystemScan(scanType = 'full') {
   }
 }
 
-// Real Windows PnP Driver Collection (Zero Fake Data)
+// Real Windows PnP Driver Collection (Zero Fake Data - Optimized CIM Property Projection)
 function collectLocalDrivers() {
   return new Promise((resolve) => {
-    // Safe CIM query with JSON output
-    const psCmd = `powershell -NoProfile -ExecutionPolicy Bypass -Command "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Get-CimInstance Win32_PnPEntity | Select-Object -Property DeviceID, Name, Status, ConfigManagerErrorCode, ClassGuid, Manufacturer | ConvertTo-Json -Compress"`;
+    // Optimized CIM query with WMI property projection directly on CIM provider to reduce memory and CPU overhead
+    const psCmd = `powershell -NoProfile -ExecutionPolicy Bypass -Command "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Get-CimInstance Win32_PnPEntity -Property DeviceID, Name, Status, ConfigManagerErrorCode, ClassGuid, Manufacturer | Select-Object -Property DeviceID, Name, Status, ConfigManagerErrorCode, ClassGuid, Manufacturer | ConvertTo-Json -Compress"`;
     exec(psCmd, { maxBuffer: 1024 * 1024 * 10 }, (err, stdout) => {
       if (err || !stdout || !stdout.trim()) {
         return resolve([]);
@@ -392,45 +442,58 @@ function setupIPC() {
   ipcMain.handle('fleet:enroll', async (event, { serverUrl, token }) => {
     return { success: true, message: `Enrolled successfully with ${serverUrl}` };
   });
+  ipcMain.handle('fleet:startLocalServer', async () => {
+    return await startLocalBackend();
+  });
 }
 
-// Ensure local FastAPI Fleet server is running
+// On-demand local FastAPI Fleet server launcher (Only runs if user needs local fleet controller)
 let backendProcess = null;
-function ensureBackendRunning() {
-  const http = require('http');
-  const req = http.get('http://127.0.0.1:8000/api/v2/auth/setup-status', () => {
-    // Backend is already active
-  });
+function startLocalBackend() {
+  return new Promise((resolve) => {
+    const http = require('http');
+    const req = http.get('http://127.0.0.1:8000/api/v2/auth/setup-status', () => {
+      // Backend is already active
+      resolve({ success: true, message: 'Server is already running.' });
+    });
 
-  req.on('error', () => {
-    try {
-      const projectRoot = path.resolve(__dirname, '../../');
-      const pythonExe = process.platform === 'win32' ? 'python' : 'python3';
-      backendProcess = spawn(pythonExe, ['-m', 'uvicorn', 'server.main:app', '--host', '0.0.0.0', '--port', '8000'], {
-        cwd: projectRoot,
-        shell: true,
-        stdio: 'ignore',
-      });
-      backendProcess.on('error', (err) => {
-        console.warn('Backend auto-launch notice:', err);
-      });
-    } catch (e) {
-      console.warn('Backend auto-launch exception:', e);
-    }
+    req.on('error', () => {
+      try {
+        const projectRoot = path.resolve(__dirname, '../../');
+        const pythonExe = process.platform === 'win32' ? 'python' : 'python3';
+        backendProcess = spawn(pythonExe, ['-m', 'uvicorn', 'server.main:app', '--host', '0.0.0.0', '--port', '8000'], {
+          cwd: projectRoot,
+          shell: true,
+          stdio: 'ignore',
+        });
+        backendProcess.on('error', (err) => {
+          console.warn('Backend auto-launch notice:', err);
+          resolve({ success: false, message: err.message });
+        });
+        resolve({ success: true, message: 'Server started successfully.' });
+      } catch (e) {
+        console.warn('Backend auto-launch exception:', e);
+        resolve({ success: false, message: e.message });
+      }
+    });
   });
 }
 
 // App lifecycle
 app.whenReady().then(() => {
-  ensureBackendRunning();
+  // 1. Immediately hydrate from disk cache (0ms instant startup)
+  loadCachedScanReport();
+
   createWindow();
   createTray();
   setupIPC();
 
-  // Run initial baseline scan after 2 seconds
-  setTimeout(() => {
-    runSystemScan('quick');
-  }, 2000);
+  // 2. Only run initial background scan if machine has zero prior scan telemetry
+  if (!securityState.scanReport) {
+    setTimeout(() => {
+      runSystemScan('quick');
+    }, 3000);
+  }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

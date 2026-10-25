@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Cpu,
   AlertTriangle,
@@ -12,6 +12,8 @@ import {
   Radio,
   RefreshCw,
   SlidersHorizontal,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { hardwareDrivers } from '../../assets/illustrations';
 
@@ -202,6 +204,13 @@ export function DriversView({ drivers = [], onRemediateDriver, onStartScan, isSc
   const [searchQuery, setSearchQuery] = useState('');
   const [fixingDeviceId, setFixingDeviceId] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25); // 25, 50, 100, or 'all'
+
+  // Reset to page 1 on filter or search changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filter, searchQuery]);
 
   const errorDescriptions = {
     1: 'Device is not configured correctly.',
@@ -284,6 +293,16 @@ export function DriversView({ drivers = [], onRemediateDriver, onStartScan, isSc
       return true;
     });
   }, [drivers, filter, searchQuery]);
+
+  // Paginated Drivers subset to ensure buttery-smooth 60fps scrolling and ultra-low DOM memory footprint
+  const effectivePageSize = pageSize === 'all' ? (filteredDrivers.length || 1) : pageSize;
+  const totalPages = Math.max(1, Math.ceil(filteredDrivers.length / effectivePageSize));
+
+  const paginatedDrivers = useMemo(() => {
+    if (pageSize === 'all') return filteredDrivers;
+    const start = (currentPage - 1) * pageSize;
+    return filteredDrivers.slice(start, start + pageSize);
+  }, [filteredDrivers, currentPage, pageSize]);
 
   const handleFix = async (deviceId) => {
     setFixingDeviceId(deviceId);
@@ -783,7 +802,7 @@ export function DriversView({ drivers = [], onRemediateDriver, onStartScan, isSc
             )}
           </div>
         ) : (
-          filteredDrivers.map((device, idx) => {
+          paginatedDrivers.map((device, idx) => {
             const hasError = device.status !== 'OK' || (device.errorCode && device.errorCode !== 0);
             const errText = errorDescriptions[device.errorCode] || (hasError ? `Error Code ${device.errorCode}` : 'Operating normally via CIM driver');
             const bus = getDeviceBus(device.device_id);
@@ -950,6 +969,116 @@ export function DriversView({ drivers = [], onRemediateDriver, onStartScan, isSc
           })
         )}
       </div>
+
+      {/* Cyber Pagination HUD (High Performance DOM Chunking) */}
+      {filteredDrivers.length > 0 && (
+        <div
+          className="tech-panel"
+          style={{
+            padding: '12px 18px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+            marginTop: '10px',
+            flexWrap: 'wrap',
+          }}
+        >
+          {/* Left: Device range counter */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: 'var(--text-muted)' }}>
+            <span>Showing</span>
+            <span className="font-mono" style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
+              {pageSize === 'all'
+                ? `1 - ${filteredDrivers.length}`
+                : `${(currentPage - 1) * pageSize + 1} - ${Math.min(currentPage * pageSize, filteredDrivers.length)}`}
+            </span>
+            <span>of</span>
+            <span className="font-mono" style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
+              {filteredDrivers.length}
+            </span>
+            <span>hardware devices</span>
+          </div>
+
+          {/* Center: Page size selector */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span style={{ fontSize: '11px', color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Per Page:</span>
+            {[25, 50, 100, 'all'].map((size) => (
+              <button
+                key={size}
+                onClick={() => {
+                  setPageSize(size);
+                  setCurrentPage(1);
+                }}
+                style={{
+                  padding: '3px 8px',
+                  borderRadius: 'var(--radius-xs)',
+                  background: pageSize === size ? 'var(--color-primary-bg)' : 'transparent',
+                  border: pageSize === size ? '1px solid var(--border-focus)' : '1px solid var(--border-subtle)',
+                  color: pageSize === size ? 'var(--color-primary)' : 'var(--text-muted)',
+                  fontSize: '11px',
+                  fontFamily: 'var(--font-mono)',
+                  cursor: 'pointer',
+                  fontWeight: pageSize === size ? 700 : 500,
+                  transition: 'all 0.15s ease',
+                }}
+              >
+                {size === 'all' ? 'All' : size}
+              </button>
+            ))}
+          </div>
+
+          {/* Right: Navigation Controls */}
+          {pageSize !== 'all' && totalPages > 1 && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <button
+                disabled={currentPage <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  padding: '5px 12px',
+                  borderRadius: 'var(--radius-xs)',
+                  background: currentPage <= 1 ? 'rgba(7, 14, 28, 0.4)' : 'var(--bg-card)',
+                  border: '1px solid var(--border-subtle)',
+                  color: currentPage <= 1 ? 'var(--text-dim)' : 'var(--text-primary)',
+                  fontSize: '11px',
+                  cursor: currentPage <= 1 ? 'not-allowed' : 'pointer',
+                  transition: 'all 0.15s ease',
+                }}
+              >
+                <ChevronLeft size={13} />
+                <span>Prev</span>
+              </button>
+
+              <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-dim)' }}>
+                PAGE <span style={{ color: 'var(--color-primary)', fontWeight: 700 }}>{currentPage}</span> / {totalPages}
+              </span>
+
+              <button
+                disabled={currentPage >= totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  padding: '5px 12px',
+                  borderRadius: 'var(--radius-xs)',
+                  background: currentPage >= totalPages ? 'rgba(7, 14, 28, 0.4)' : 'var(--bg-card)',
+                  border: '1px solid var(--border-subtle)',
+                  color: currentPage >= totalPages ? 'var(--text-dim)' : 'var(--text-primary)',
+                  fontSize: '11px',
+                  cursor: currentPage >= totalPages ? 'not-allowed' : 'pointer',
+                  transition: 'all 0.15s ease',
+                }}
+              >
+                <span>Next</span>
+                <ChevronRight size={13} />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

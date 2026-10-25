@@ -276,3 +276,5 @@ export function ScanView({
     </div>
   );
 }
+
+export default ScanView;

@@ -1,25 +1,66 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { TitleBar } from './components/TitleBar';
 import { Sidebar } from './components/Sidebar';
 
-// Endpoint Views
+// Endpoint Views (ProtectionCenter is eager for 0ms initial dashboard paint)
 import { ProtectionCenter } from './components/views/ProtectionCenter';
-import { ScanView } from './components/views/ScanView';
-import { DriversView } from './components/views/DriversView';
-import { VulnerabilitiesView } from './components/views/VulnerabilitiesView';
-import { ThreatsView } from './components/views/ThreatsView';
-import { SettingsView } from './components/views/SettingsView';
 
-// Fleet Views
-import { OverviewView } from './components/views/OverviewView';
-import { DevicesView } from './components/views/DevicesView';
-import { FleetSoftwareView } from './components/views/FleetSoftwareView';
-import { RemediationView } from './components/views/RemediationView';
-import { ReportsView } from './components/views/ReportsView';
-import { EnrollmentView } from './components/views/EnrollmentView';
-import { AuthView } from './components/views/AuthView';
+// Lazy-loaded Views for ultra-fast startup and low memory footprint
+const ScanView = lazy(() => import('./components/views/ScanView').then((m) => ({ default: m.ScanView || m.default })));
+const DriversView = lazy(() => import('./components/views/DriversView').then((m) => ({ default: m.DriversView || m.default })));
+const VulnerabilitiesView = lazy(() => import('./components/views/VulnerabilitiesView').then((m) => ({ default: m.VulnerabilitiesView || m.default })));
+const ThreatsView = lazy(() => import('./components/views/ThreatsView').then((m) => ({ default: m.ThreatsView || m.default })));
+const SettingsView = lazy(() => import('./components/views/SettingsView').then((m) => ({ default: m.SettingsView || m.default })));
+
+// Fleet Views (Lazy Loaded on Demand)
+const OverviewView = lazy(() => import('./components/views/OverviewView').then((m) => ({ default: m.OverviewView || m.default })));
+const DevicesView = lazy(() => import('./components/views/DevicesView').then((m) => ({ default: m.DevicesView || m.default })));
+const FleetSoftwareView = lazy(() => import('./components/views/FleetSoftwareView').then((m) => ({ default: m.FleetSoftwareView || m.default })));
+const RemediationView = lazy(() => import('./components/views/RemediationView').then((m) => ({ default: m.RemediationView || m.default })));
+const ReportsView = lazy(() => import('./components/views/ReportsView').then((m) => ({ default: m.ReportsView || m.default })));
+const EnrollmentView = lazy(() => import('./components/views/EnrollmentView').then((m) => ({ default: m.EnrollmentView || m.default })));
+const AuthView = lazy(() => import('./components/views/AuthView').then((m) => ({ default: m.AuthView || m.default })));
 
 import { desktopApi } from './api/client';
+
+// Cyber HUD View Loading Fallback
+function ViewLoadingFallback() {
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        height: '100%',
+        gap: '14px',
+        color: 'var(--text-dim)',
+      }}
+    >
+      <div
+        style={{
+          width: '32px',
+          height: '32px',
+          border: '2px solid rgba(0, 229, 255, 0.15)',
+          borderTopColor: '#00e5ff',
+          borderRadius: '50%',
+          animation: 'radarSweep 0.75s linear infinite',
+        }}
+      />
+      <span
+        style={{
+          fontSize: '11px',
+          fontWeight: 700,
+          fontFamily: 'var(--font-mono)',
+          letterSpacing: '0.08em',
+          color: 'var(--color-primary)',
+        }}
+      >
+        INITIALIZING MODULE TELEMETRY...
+      </span>
+    </div>
+  );
+}
 
 export function App() {
   const [activeMode, setActiveMode] = useState('endpoint'); // 'endpoint' | 'fleet'
@@ -43,6 +84,17 @@ export function App() {
 
   // Staged remediation target state
   const [remediationTarget, setRemediationTarget] = useState(null);
+  const [isWindowVisible, setIsWindowVisible] = useState(true);
+
+  // Subscribe to window visibility changes from Electron for background throttling
+  useEffect(() => {
+    if (window.electronAPI?.windowControls?.onVisibilityChange) {
+      const unsub = window.electronAPI.windowControls.onVisibilityChange((visible) => {
+        setIsWindowVisible(visible);
+      });
+      return unsub;
+    }
+  }, []);
 
   // Check server health, active session & Electron IPC
   useEffect(() => {
@@ -82,29 +134,32 @@ export function App() {
     }
   }, []);
 
-  // Live Metrics & Auto-Refresh Interval
+  // Live Metrics & Auto-Refresh Interval (Auto-throttles when window is hidden to save battery & CPU)
   useEffect(() => {
-    let intervalMs = 0;
+    if (!isWindowVisible) return;
+
+    let intervalMs = 10000;
     if (refreshRate === '3s') intervalMs = 3000;
     else if (refreshRate === '5s') intervalMs = 5000;
     else if (refreshRate === '10s') intervalMs = 10000;
     else if (refreshRate === '30s') intervalMs = 30000;
 
-    const timer = setInterval(async () => {
+    const tick = async () => {
       // 1. Update hardware metrics
       try {
         const m = await window.electronAPI?.system?.getMetrics();
         if (m) setMetrics(m);
       } catch (err) {}
 
-      // 2. Heartbeat check server
-      if (intervalMs > 0) {
+      // 2. Only check server health if in fleet mode or if server was previously online
+      if (activeMode === 'fleet' || serverOnline) {
         desktopApi.checkServerHealth().then(setServerOnline);
       }
-    }, Math.max(3000, intervalMs || 5000));
+    };
 
+    const timer = setInterval(tick, Math.max(3000, intervalMs));
     return () => clearInterval(timer);
-  }, [refreshRate]);
+  }, [refreshRate, isWindowVisible, activeMode, serverOnline]);
 
   // Handle Mode Switch
   const handleSwitchMode = (mode) => {
@@ -113,6 +168,12 @@ export function App() {
       setCurrentTab('protection');
     } else {
       setCurrentTab('fleet-overview');
+      // On-demand start of local fleet backend if offline
+      if (!serverOnline && window.electronAPI?.fleet?.startLocalServer) {
+        window.electronAPI.fleet.startLocalServer().then(() => {
+          setTimeout(() => desktopApi.checkServerHealth().then(setServerOnline), 1200);
+        });
+      }
     }
   };
 
@@ -238,8 +299,9 @@ export function App() {
             overflow: 'hidden',
           }}
         >
-          {/* Unauthenticated Fleet Gate */}
-          {activeMode === 'fleet' && !currentUser && (
+          <Suspense fallback={<ViewLoadingFallback />}>
+            {/* Unauthenticated Fleet Gate */}
+            {activeMode === 'fleet' && !currentUser && (
             <AuthView
               onAuthSuccess={handleAuthSuccess}
               onBackToEndpoint={() => handleSwitchMode('endpoint')}
@@ -333,6 +395,7 @@ export function App() {
               onChangeRefreshRate={setRefreshRate}
             />
           )}
+          </Suspense>
         </main>
       </div>
     </div>

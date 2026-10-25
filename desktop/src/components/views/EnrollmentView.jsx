@@ -290,3 +290,5 @@ export function EnrollmentView() {
     </div>
   );
 }
+
+export default EnrollmentView;
