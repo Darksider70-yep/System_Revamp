@@ -74,6 +74,9 @@ html {
   font-size: 16px;
   background-color: var(--bg-deep);
   color: var(--text-primary);
+  overflow-x: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
 body {
@@ -84,6 +87,23 @@ body {
   overflow-x: hidden;
   position: relative;
   min-height: 100vh;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+/* Completely remove side scrollbars while maintaining smooth mouse/wheel scrolling */
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+*::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent !important;
+}
+
+*, html, body {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
 }
 
 /* Background Ambient Glow Gradients */
