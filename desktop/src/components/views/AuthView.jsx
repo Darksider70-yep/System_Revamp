@@ -33,18 +33,43 @@ export function AuthView({ onAuthSuccess, onBackToEndpoint }) {
   const [showServerConfig, setShowServerConfig] = useState(false);
   const [serverUrl, setServerUrl] = useState(desktopApi.serverUrl);
 
+  const checkHealthAndStatus = async () => {
+    const online = await desktopApi.checkServerHealth();
+    setServerOnline(online);
+    if (online) {
+      const status = await desktopApi.getSetupStatus();
+      if (status?.setup_required) {
+        setSetupRequired(true);
+      } else {
+        setSetupRequired(false);
+      }
+    }
+  };
+
   useEffect(() => {
-    desktopApi.checkServerHealth().then((online) => {
+    let isMounted = true;
+    const poll = async () => {
+      if (!isMounted) return;
+      const online = await desktopApi.checkServerHealth();
+      if (!isMounted) return;
       setServerOnline(online);
       if (online) {
-        desktopApi.getSetupStatus().then((status) => {
-          if (status?.setup_required) {
-            setSetupRequired(true);
-            setMode('setup');
-          }
-        });
+        const status = await desktopApi.getSetupStatus();
+        if (!isMounted) return;
+        if (status?.setup_required) {
+          setSetupRequired(true);
+        } else {
+          setSetupRequired(false);
+        }
       }
-    });
+    };
+
+    poll();
+    const interval = setInterval(poll, 3000);
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
   }, []);
 
   const handleLoginSubmit = async (e) => {
@@ -71,6 +96,13 @@ export function AuthView({ onAuthSuccess, onBackToEndpoint }) {
     }
   };
 
+  const handleQuickFill = () => {
+    setMode('login');
+    setEmail('admin@systemrevamp.local');
+    setPassword('Admin@123456');
+    setError(null);
+  };
+
   const handleSetupSubmit = async (e) => {
     e.preventDefault();
     setError(null);
@@ -88,18 +120,17 @@ export function AuthView({ onAuthSuccess, onBackToEndpoint }) {
       const res = await desktopApi.initialSetup(orgName, adminName, email, password);
       if (res.success) {
         onAuthSuccess(res.user);
+      } else if (res.error && res.error.toLowerCase().includes('already been completed')) {
+        setSetupRequired(false);
+        setMode('login');
+        handleQuickFill();
+        setError('Initial setup is already complete. Please sign in with your administrator password.');
       } else {
         setError(res.error || 'Initial setup failed.');
       }
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleQuickFill = () => {
-    setEmail('admin@systemrevamp.local');
-    setPassword('Admin@123456');
-    setError(null);
   };
 
   const handleSaveServerUrl = () => {
@@ -240,6 +271,49 @@ export function AuthView({ onAuthSuccess, onBackToEndpoint }) {
           </button>
         </div>
 
+        {/* Server Offline Alert Banner */}
+        {!serverOnline && (
+          <div
+            style={{
+              padding: '10px 12px',
+              borderRadius: 'var(--radius-xs)',
+              background: 'rgba(239, 68, 68, 0.08)',
+              border: '1px solid rgba(239, 68, 68, 0.3)',
+              color: 'var(--color-rose)',
+              fontSize: '12px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '6px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}>
+                <AlertCircle size={14} />
+                <span>Fleet Backend Offline</span>
+              </div>
+              <button
+                type="button"
+                onClick={checkHealthAndStatus}
+                style={{
+                  background: 'transparent',
+                  border: '1px solid rgba(239, 68, 68, 0.4)',
+                  borderRadius: 'var(--radius-xs)',
+                  padding: '2px 8px',
+                  color: 'var(--color-rose)',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Retry
+              </button>
+            </div>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              Server unreachable at <strong style={{ color: 'var(--text-primary)' }}>{serverUrl}</strong>. Ensure FastAPI is running (<code style={{ color: 'var(--text-primary)' }}>python -m uvicorn server.main:app --port 8000</code>).
+            </span>
+          </div>
+        )}
+
         {/* Error Alert */}
         {error && (
           <div
@@ -345,6 +419,39 @@ export function AuthView({ onAuthSuccess, onBackToEndpoint }) {
               </div>
             )}
 
+            <div
+              style={{
+                padding: '8px 10px',
+                borderRadius: 'var(--radius-xs)',
+                background: 'var(--bg-subtle)',
+                border: '1px solid var(--border-subtle)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <span style={{ fontSize: '10px', color: 'var(--text-dim)', textTransform: 'uppercase', fontWeight: 600 }}>Default Admin</span>
+                <span style={{ fontSize: '11px', color: 'var(--text-primary)', fontFamily: 'monospace' }}>admin@systemrevamp.local</span>
+              </div>
+              <button
+                type="button"
+                onClick={handleQuickFill}
+                style={{
+                  background: 'var(--bg-card)',
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: 'var(--radius-xs)',
+                  padding: '3px 8px',
+                  color: 'var(--color-primary)',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Auto-Fill
+              </button>
+            </div>
+
             <button
               type="submit"
               disabled={loading}
@@ -368,6 +475,61 @@ export function AuthView({ onAuthSuccess, onBackToEndpoint }) {
               <span>{loading ? 'Authenticating...' : 'Sign In to Fleet'}</span>
             </button>
           </form>
+        ) : !setupRequired ? (
+          <div
+            style={{
+              padding: '16px',
+              borderRadius: 'var(--radius-sm)',
+              background: 'var(--bg-subtle)',
+              border: '1px solid var(--border-subtle)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <CheckCircle2 size={16} color="var(--color-emerald)" />
+              <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                Fleet Server Initialized
+              </span>
+            </div>
+            <p style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+              Initial setup has already been completed for this deployment. The root organization and primary administrator account are active.
+            </p>
+            <div
+              style={{
+                fontSize: '11px',
+                color: 'var(--text-dim)',
+                background: 'var(--bg-card)',
+                padding: '8px 10px',
+                borderRadius: 'var(--radius-xs)',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
+              Registered Administrator: <strong style={{ color: 'var(--text-primary)' }}>admin@systemrevamp.local</strong>
+            </div>
+            <button
+              type="button"
+              onClick={handleQuickFill}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px',
+                padding: '9px',
+                borderRadius: 'var(--radius-xs)',
+                background: 'var(--color-primary)',
+                border: 'none',
+                color: '#ffffff',
+                fontSize: '12px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <span>Switch to Sign In & Fill Credentials</span>
+              <ArrowRight size={14} />
+            </button>
+          </div>
         ) : (
           <form onSubmit={handleSetupSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div>

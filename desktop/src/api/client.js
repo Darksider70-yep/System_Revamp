@@ -123,7 +123,7 @@ class DesktopApiClient {
       }
       return { success: false, error: data.detail || 'Setup failed' };
     } catch {
-      return { success: false, error: 'Could not complete fleet setup. Check server URL.' };
+      return { success: false, error: `Could not connect to fleet server. Ensure backend is running on ${this.serverUrl}` };
     }
   }
 

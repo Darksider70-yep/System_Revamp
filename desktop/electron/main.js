@@ -394,8 +394,35 @@ function setupIPC() {
   });
 }
 
+// Ensure local FastAPI Fleet server is running
+let backendProcess = null;
+function ensureBackendRunning() {
+  const http = require('http');
+  const req = http.get('http://127.0.0.1:8000/api/v2/auth/setup-status', () => {
+    // Backend is already active
+  });
+
+  req.on('error', () => {
+    try {
+      const projectRoot = path.resolve(__dirname, '../../');
+      const pythonExe = process.platform === 'win32' ? 'python' : 'python3';
+      backendProcess = spawn(pythonExe, ['-m', 'uvicorn', 'server.main:app', '--host', '0.0.0.0', '--port', '8000'], {
+        cwd: projectRoot,
+        shell: true,
+        stdio: 'ignore',
+      });
+      backendProcess.on('error', (err) => {
+        console.warn('Backend auto-launch notice:', err);
+      });
+    } catch (e) {
+      console.warn('Backend auto-launch exception:', e);
+    }
+  });
+}
+
 // App lifecycle
 app.whenReady().then(() => {
+  ensureBackendRunning();
   createWindow();
   createTray();
   setupIPC();
@@ -414,5 +441,17 @@ app.on('window-all-closed', () => {
   // Prevent quitting so background protection stays alive
   if (process.platform !== 'darwin' && isQuitting) {
     app.quit();
+  }
+});
+
+app.on('will-quit', () => {
+  if (backendProcess && backendProcess.pid) {
+    try {
+      if (process.platform === 'win32') {
+        exec(`taskkill /pid ${backendProcess.pid} /T /F`);
+      } else {
+        backendProcess.kill();
+      }
+    } catch {}
   }
 });
