@@ -1,21 +1,30 @@
-MIT License
+Proprietary Software License & Commercial Terms of Service
 
-Copyright (c) 2026 Daksh Gehlot and System Revamp Contributors
+Copyright (c) 2026 Daksh Gehlot / System Revamp.
+All Rights Reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+NOTICE TO USER: PLEASE READ THIS CONTRACT CAREFULLY. BY USING, DOWNLOADING, INSTALLING, OR DEPLOYING ALL OR ANY PORTION OF THE SYSTEM REVAMP PLATFORM ("SOFTWARE"), INCLUDING ITS DESKTOP APPLICATION, MANAGEMENT CONSOLE, ENDPOINT AGENT DAEMON, SERVER BACKEND, ASSOCIATED SCRIPTS, AND DOCUMENTATION, YOU ACCEPT ALL THE TERMS AND CONDITIONS OF THIS AGREEMENT.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. PROPRIETARY & CONFIDENTIAL
+This Software is a commercial product developed and owned exclusively by Daksh Gehlot ("Author" / "System Revamp"). The Software, including source code, compiled binaries, algorithms, cryptographic schemas, and documentation, constitutes valuable trade secrets and proprietary intellectual property. This Software is NOT open source and is NOT licensed under the MIT License, Apache License, GPL, or any other open-source or public license.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+2. GRANT OF LICENSE
+Subject to the terms and conditions of this Agreement:
+a. Evaluation & Academic Lab License: The Author grants you a revocable, non-exclusive, non-transferable, limited license to install, evaluate, and test the Software solely within authorized academic computer labs or non-production evaluation workstations.
+b. Commercial Enterprise License: Production use, multi-campus deployment, commercial fleet administration, or enterprise production deployment requires an active commercial enterprise license agreement executed directly with Daksh Gehlot / System Revamp.
+
+3. RESTRICTIONS
+Except as expressly permitted by written authorization from the Author:
+a. You may not copy, duplicate, modify, merge, publish, distribute, sublicense, sell, lease, or rent the Software.
+b. You may not reverse engineer, decompile, disassemble, translate, decrypt, or otherwise attempt to derive source code, underlying ideas, algorithms, or binary structures.
+c. You may not remove, alter, or obscure any copyright notices, proprietary markings, digital signatures, or confidentiality legends present in the Software.
+d. You may not make the Software available over a public network, software-as-a-service (SaaS) platform, or repository for public redistribution.
+
+4. INTELLECTUAL PROPERTY RIGHTS
+Daksh Gehlot retains all right, title, and interest in and to the Software, including all patent, copyright, trade secret, trademark, and other intellectual property rights therein. No title to or ownership of the Software is transferred to you.
+
+5. TERMINATION
+This Agreement is effective until terminated. Your rights under this license will terminate automatically without notice if you fail to comply with any of its terms. Upon termination, you must cease all use of the Software and destroy all copies in your possession or control.
+
+6. DISCLAIMER OF WARRANTIES
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE, AND NON-INFRINGEMENT. IN NO EVENT SHALL DAKSH GEHLOT OR SYSTEM REVAMP BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
