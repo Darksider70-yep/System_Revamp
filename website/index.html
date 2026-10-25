@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>System Revamp v2.0 — Enterprise Fleet Endpoint Intelligence & Driver Diagnostics</title>
+  <meta name="description" content="System Revamp v2.0 is the enterprise endpoint intelligence, PnP driver diagnostics, and automated remediation platform engineered for university computer labs and corporate fleets.">
+  <meta name="keywords" content="endpoint security, driver diagnostics, pnp error codes, authentic software audit, cve exposure assessment, winget remediation, staged rollout, enterprise fleet">
+  
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="assets/illustrations/protection-shield.png">
+  
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Stylesheet -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- Ambient Backdrop Glows -->
+  <div class="ambient-glow-top"></div>
+  <div class="ambient-glow-mid"></div>
+
+  <!-- Navigation Bar -->
+  <header class="navbar" id="top-navbar">
+    <div class="nav-container">
+      <a href="#hero" class="brand-link" id="nav-brand-logo">
+        <div class="brand-icon-wrap">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+        </div>
+        <div class="brand-text-block">
+          <div class="brand-title">
+            System Revamp
+            <span class="brand-badge">v2.0</span>
+          </div>
+          <span class="brand-sub">Enterprise Endpoint Defense</span>
+        </div>
+      </a>
+
+      <nav>
+        <ul class="nav-links">
+          <li><a href="#overview" class="nav-link" id="nav-link-overview">Overview</a></li>
+          <li><a href="#dual-mode" class="nav-link" id="nav-link-dual-mode">Dual-Mode Suite</a></li>
+          <li><a href="#interactive-demos" class="nav-link" id="nav-link-demos">Interactive Demos</a></li>
+          <li><a href="#security-zero-trust" class="nav-link" id="nav-link-security">Security & Compliance</a></li>
+          <li><a href="#editions" class="nav-link" id="nav-link-editions">Editions</a></li>
+          <li><a href="#faq" class="nav-link" id="nav-link-faq">FAQ</a></li>
+        </ul>
+      </nav>
+
+      <div class="nav-actions">
+        <a href="#download-hub" class="btn btn-primary" id="nav-btn-download">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Get Client v2.0
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <main id="main-content">
+    <section class="hero-section" id="hero">
+      <div class="hero-pill">
+        <span class="pulse-dot"></span>
+        <span>Enterprise Fleet Release v2.0 • 100% Real Telemetry</span>
+      </div>
+
+      <h1 class="hero-title">
+        Autonomous Fleet Endpoint Defense &amp; <span class="gradient-text-cyan">PnP Hardware Diagnostics</span>
+      </h1>
+
+      <p class="hero-desc">
+        The unified platform combining <strong>McAfee-style holographic endpoint security</strong> with 
+        <strong>multi-tenant computer lab administration</strong>. Zero synthetic data, zero inbound listening ports, 
+        and deterministic SemVer vulnerability intelligence.
+      </p>
+
+      <div class="hero-actions">
+        <a href="#download-hub" class="btn btn-primary btn-lg" id="hero-btn-primary">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Download Desktop Client (Windows)
+        </a>
+
+        <a href="#interactive-demos" class="btn btn-secondary btn-lg" id="hero-btn-demo">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          Test Live Interactive Simulators
+        </a>
+      </div>
+
+      <div class="quick-install-box">
+        <span>$ powershell -File install-agent.ps1 -ServerUrl https://fleet.domain.edu -EnrollToken sr_...</span>
+        <button type="button" class="copy-btn copy-trigger" data-copy-text="powershell.exe -ExecutionPolicy Bypass -File install-agent.ps1 -ServerUrl https://fleet.university.edu -EnrollToken sr_enroll_token" id="hero-quick-copy">
+          Copy One-Liner
+        </button>
+      </div>
+
+      <!-- Hero Interactive Showcase Stage -->
+      <div class="hero-showcase-stage" style="margin-top: 50px;">
+        <div class="stage-topbar">
+          <div class="window-dots">
+            <span class="dot dot-red"></span>
+            <span class="dot dot-amber"></span>
+            <span class="dot dot-green"></span>
+          </div>
+
+          <div class="stage-mode-switcher">
+            <button type="button" class="mode-toggle-btn active" data-mode="endpoint" id="btn-toggle-endpoint">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              Endpoint Protection Mode
+            </button>
+            <button type="button" class="mode-toggle-btn" data-mode="fleet" id="btn-toggle-fleet">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+              Fleet Operations Mode
+            </button>
+          </div>
+
+          <div style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-cyan);">
+            ● LIVE SESSION
+          </div>
+        </div>
+
+        <div class="stage-body">
+          <!-- Panel 1: Endpoint Protection Mode -->
+          <div class="mode-panel active" id="panel-endpoint">
+            <div class="panel-col-visual">
+              <img src="assets/illustrations/hero-shield.png" alt="Holographic Endpoint Cyber Shield" class="panel-main-img">
+            </div>
+
+            <div class="panel-col-details">
+              <div class="kpi-row">
+                <div class="mini-kpi-card">
+                  <div class="mini-kpi-val" style="color: #34d399;">100%</div>
+                  <div class="mini-kpi-lbl">System Integrity</div>
+                </div>
+                <div class="mini-kpi-card">
+                  <div class="mini-kpi-val" style="color: #22d3ee;">0ms</div>
+                  <div class="mini-kpi-lbl">Latency Poll</div>
+                </div>
+                <div class="mini-kpi-card">
+                  <div class="mini-kpi-val" style="color: #38bdf8;">ACTIVE</div>
+                  <div class="mini-kpi-lbl">Guard State</div>
+                </div>
+              </div>
+
+              <h3 style="font-size: 1.35rem; font-weight: 700; color: #fff;">
+                Local Holographic Endpoint Suite
+              </h3>
+              <p style="font-size: 0.88rem; color: var(--text-secondary); line-height: 1.6;">
+                Continuous background protection running on the workstation with an AI-rendered 3D cyber shield core, 
+                circular SVG deep scanner, CIM PnP driver problem detection, and local Authenticode verification.
+              </p>
+
+              <ul class="feature-check-list">
+                <li class="feature-check-item">
+                  <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                  <span><strong>Zero-Upload Binary Verification:</strong> Calculates local SHA-256 hashes without exfiltrating confidential executables.</span>
+                </li>
+                <li class="feature-check-item">
+                  <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                  <span><strong>PnP Hardware Diagnostics:</strong> Automatically flags Windows Code 28 (Missing Driver) and Code 10 (Failed Start).</span>
+                </li>
+                <li class="feature-check-item">
+                  <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                  <span><strong>Offline SQLite Buffer:</strong> Telemetry queues locally during network drops and syncs seamlessly upon reconnect.</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- Panel 2: Fleet Operations Mode -->
+          <div class="mode-panel" id="panel-fleet">
+            <div class="panel-col-visual">
+              <img src="assets/illustrations/fleet-operations.png" alt="Fleet Operations Cyber Command Center" class="panel-main-img">
+            </div>
+
+            <div class="panel-col-details">
+              <div class="kpi-row">
+                <div class="mini-kpi-card">
+                  <div class="mini-kpi-val" style="color: #34d399;">48/50</div>
+                  <div class="mini-kpi-lbl">Workstations Online</div>
+                </div>
+                <div class="mini-kpi-card">
+                  <div class="mini-kpi-val" style="color: #f59e0b;">2 High</div>
+                  <div class="mini-kpi-lbl">Version Drift</div>
+                </div>
+                <div class="mini-kpi-card">
+                  <div class="mini-kpi-val" style="color: #22d3ee;">99.4%</div>
+                  <div class="mini-kpi-lbl">Campus Compliance</div>
+                </div>
+              </div>
+
+              <h3 style="font-size: 1.35rem; font-weight: 700; color: #fff;">
+                Central Fleet Operations Command
+              </h3>
+              <p style="font-size: 0.88rem; color: var(--text-secondary); line-height: 1.6;">
+                Manage thousands of computer lab endpoints across academic campuses. Track version drift, 
+                stream live CVE exposure events, and execute 5-stage staged remediations with cryptographic HMAC safety.
+              </p>
+
+              <ul class="feature-check-list">
+                <li class="feature-check-item">
+                  <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                  <span><strong>Multi-Tenant Hierarchy:</strong> Organize endpoints across Organizations, Campuses, Buildings, and Labs.</span>
+                </li>
+                <li class="feature-check-item">
+                  <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                  <span><strong>Keyless Upstream Connectors:</strong> Real-time matching against OSV.dev and NVD 2.0 without individual client API keys.</span>
+                </li>
+                <li class="feature-check-item">
+                  <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                  <span><strong>1-Click CSV Audit Reports:</strong> Export authoritative RFC-4180 audit data for SOC 2 and FERPA compliance.</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Trust & Proof Metrics Ribbon -->
+    <section class="metrics-ribbon" id="overview">
+      <div class="ribbon-grid">
+        <div class="ribbon-card">
+          <div class="ribbon-num">10,000+</div>
+          <div class="ribbon-label">Endpoints Per Node</div>
+          <div class="ribbon-desc">Scales seamlessly from a single computer lab to multi-campus universities.</div>
+        </div>
+        <div class="ribbon-card">
+          <div class="ribbon-num">0 Ports</div>
+          <div class="ribbon-label">Zero Inbound Exposure</div>
+          <div class="ribbon-desc">Outbound-only TLS architecture prevents lateral movement and scanning attacks.</div>
+        </div>
+        <div class="ribbon-card">
+          <div class="ribbon-num">35ms</div>
+          <div class="ribbon-label">CIM Hardware Diagnostics</div>
+          <div class="ribbon-desc">Instant detection of Windows PnP problem codes (Code 28, 10, 22) via CIM.</div>
+        </div>
+        <div class="ribbon-card">
+          <div class="ribbon-num">5-Stage</div>
+          <div class="ribbon-label">Safe Staged Rollouts</div>
+          <div class="ribbon-desc">Non-mutating dry-runs &rarr; HMAC authorization &rarr; Pilot 20% &rarr; Fleet 80%.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Demos Section -->
+    <section class="section" id="interactive-demos">
+      <div class="section-header">
+        <span class="section-tag">Interactive Proof Engine</span>
+        <h2 class="section-title">Experience the Real Telemetry Architecture</h2>
+        <p class="section-desc">
+          Test the live simulators below to see how System Revamp inspects hardware, calculates version drift, 
+          and coordinates staged software rollouts.
+        </p>
+      </div>
+
+      <div class="demos-grid">
+        <!-- Interactive Demo 1: PnP Driver Diagnostics Simulator -->
+        <div class="interactive-card">
+          <div class="demo-badge-wrap">
+            <span class="demo-tag">Windows CIM Engine</span>
+            <img src="assets/illustrations/hardware-drivers.png" alt="Driver Icon" style="width: 32px; height: 32px;">
+          </div>
+          <h3 class="demo-title">PnP Hardware Driver Diagnostics</h3>
+          <p class="demo-desc">
+            Simulate an endpoint reporting a hardware failure (Code 28 or Code 10) and trigger an automated signed PowerShell repair.
+          </p>
+
+          <div class="sim-box">
+            <div class="sim-item">
+              <div>
+                <div class="sim-dev-name">Realtek PCIe GbE Controller</div>
+                <div style="font-size: 0.72rem; color: var(--text-muted);">PCI\VEN_10EC&amp;DEV_8168</div>
+              </div>
+              <span class="sim-err-code" id="sim-dev-badge">CODE 28: MISSING</span>
+            </div>
+
+            <div style="font-size: 0.78rem; color: var(--text-secondary); margin-bottom: 8px;">
+              Device Status: <span id="sim-dev-status" style="color: #f87171; font-weight: 600;">Hardware Inactive (Missing INF)</span>
+            </div>
+
+            <pre class="step-terminal" id="sim-driver-terminal" style="height: 70px; margin-bottom: 10px;">[CIM] Win32_PnPEntity queried.
+[STATUS] Code 28 reported by Windows Device Manager.</pre>
+
+            <button type="button" class="btn btn-primary sim-action-btn" id="btn-sim-repair">
+              Dispatch Signed PnP Driver Repair
+            </button>
+          </div>
+        </div>
+
+        <!-- Interactive Demo 2: SemVer Drift & CVE Risk Calculator -->
+        <div class="interactive-card">
+          <div class="demo-badge-wrap">
+            <span class="demo-tag">Deterministic Risk</span>
+            <img src="assets/illustrations/vulnerability.png" alt="CVE Icon" style="width: 32px; height: 32px;">
+          </div>
+          <h3 class="demo-title">SemVer Drift &amp; CVE Exposure Engine</h3>
+          <p class="demo-desc">
+            Select an installed application version to view the deterministic risk rating, CVSS scoring, and upstream CVE mapping.
+          </p>
+
+          <div class="sim-box">
+            <label for="calc-pkg-select" style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-bottom: 4px;">Target Software Package:</label>
+            <select class="calc-select" id="calc-pkg-select">
+              <option value="nodejs">Node.js LTS (JavaScript Runtime)</option>
+              <option value="python">Python 3 (Core Runtime)</option>
+              <option value="git">Git for Windows (VCS Binary)</option>
+            </select>
+
+            <label for="calc-ver-select" style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-bottom: 4px;">Installed Version on Endpoint:</label>
+            <select class="calc-select" id="calc-ver-select"></select>
+
+            <div class="risk-meter" id="calc-meter" style="background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444;">
+              <div>
+                <div style="font-size: 0.7rem; color: var(--text-muted);">EVALUATION LEVEL</div>
+                <div style="font-weight: 700; color: #fff;" id="calc-risk-badge">CRITICAL (8.8)</div>
+              </div>
+              <div style="text-align: right;">
+                <div style="font-size: 0.7rem; color: var(--text-muted);">UPSTREAM ADVISORY</div>
+                <div style="color: #38bdf8; font-weight: 600;" id="calc-cve-text">CVE-2024-21892</div>
+              </div>
+            </div>
+
+            <div style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 10px; line-height: 1.4;" id="calc-reason-text">
+              Major jump &ge; 2. End-of-Life Node 18 runtime with active OpenSSL vulnerability.
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive Demo 3: 5-Stage Staged Rollout Pipeline -->
+        <div class="interactive-card">
+          <div class="demo-badge-wrap">
+            <span class="demo-tag">Zero-Accident Rollouts</span>
+            <img src="assets/illustrations/secure-server.png" alt="Server Icon" style="width: 32px; height: 32px;">
+          </div>
+          <h3 class="demo-title">5-Stage Staged Remediation Pipeline</h3>
+          <p class="demo-desc">
+            Click through each phase of the remediation pipeline to inspect how non-mutating dry-runs protect student machines.
+          </p>
+
+          <div class="sim-box">
+            <div class="stepper-nav">
+              <button type="button" class="step-node active" data-step="1" id="step-btn-1">1</button>
+              <button type="button" class="step-node" data-step="2" id="step-btn-2">2</button>
+              <button type="button" class="step-node" data-step="3" id="step-btn-3">3</button>
+              <button type="button" class="step-node" data-step="4" id="step-btn-4">4</button>
+              <button type="button" class="step-node" data-step="5" id="step-btn-5">5</button>
+            </div>
+
+            <div style="font-size: 0.82rem; font-weight: 600; color: var(--text-primary); margin-bottom: 6px;" id="stepper-stage-title">
+              Stage 1: Endpoint Candidate Discovery
+            </div>
+
+            <pre class="step-terminal" id="stepper-terminal">[DISCOVERY] Querying device_software WHERE risk_score &gt;= 7.0...
+[DISCOVERY] Matched 42 candidate endpoints in Science Lab 102 &amp; 104.
+[DISCOVERY] Candidate version: Node.js 18.17.0 -&gt; Target: 22.11.0 LTS</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Deep-Dive Section: The Dual-Mode Architecture -->
+    <section class="section" id="dual-mode" style="background: rgba(10, 15, 29, 0.4);">
+      <div class="section-header">
+        <span class="section-tag">Dual-Mode Architecture</span>
+        <h2 class="section-title">Engineered for Endpoints &amp; Operations Centers</h2>
+        <p class="section-desc">
+          One unified codebase delivering two tailored interfaces for individual workstations and campus-wide fleet operations.
+        </p>
+      </div>
+
+      <div class="split-features-grid">
+        <!-- Card 1: Client Endpoint Suite -->
+        <div class="feature-deep-card">
+          <img src="assets/illustrations/deep-scanner.png" alt="Deep Scanner Illustration" class="feature-img-hero">
+          
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span class="brand-badge" style="background: rgba(16, 185, 129, 0.15); color: #34d399; border-color: rgba(16, 185, 129, 0.3);">ENDPOINT CLIENT SUITE</span>
+          </div>
+
+          <h3 style="font-size: 1.45rem; font-weight: 700;">Holographic Protection &amp; Diagnostics</h3>
+          <p style="font-size: 0.92rem; color: var(--text-secondary); line-height: 1.6;">
+            Runs locally on managed academic PCs, CAD lab stations, and corporate laptops. Gives end-users and local lab technicians immediate visibility into machine health without requiring cloud console access.
+          </p>
+
+          <ul class="feature-check-list">
+            <li class="feature-check-item">
+              <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              <span><strong>Circular SVG Deep Scanner:</strong> 4-phase audit spanning baseline system specs, PnP hardware devices, registry packages, and digital certificates.</span>
+            </li>
+            <li class="feature-check-item">
+              <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              <span><strong>Hardware Error Code Resolution:</strong> 1-click repair invoking native PowerShell and CIM APIs for driver recovery.</span>
+            </li>
+            <li class="feature-check-item">
+              <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              <span><strong>Local Authenticode Validation:</strong> Evaluates file signatures against Microsoft Trusted Root CAs locally.</span>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Card 2: Enterprise Fleet Console -->
+        <div class="feature-deep-card">
+          <img src="assets/illustrations/global-network.png" alt="Global Network Operations" class="feature-img-hero">
+          
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span class="brand-badge">ENTERPRISE FLEET CONSOLE</span>
+          </div>
+
+          <h3 style="font-size: 1.45rem; font-weight: 700;">Campus-Wide Operations Command</h3>
+          <p style="font-size: 0.92rem; color: var(--text-secondary); line-height: 1.6;">
+            Multi-tenant web console and desktop control center built for central IT directors, sysadmins, and security audit teams managing thousands of endpoints across campuses.
+          </p>
+
+          <ul class="feature-check-list">
+            <li class="feature-check-item">
+              <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              <span><strong>Hierarchical Scope Switcher:</strong> Instantly filter telemetry by Organization &rarr; Site &rarr; Building &rarr; Lab.</span>
+            </li>
+            <li class="feature-check-item">
+              <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              <span><strong>Air-Gapped Lab Synchronization:</strong> Export signed intelligence bundles to thumb drives for isolated computer networks.</span>
+            </li>
+            <li class="feature-check-item">
+              <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              <span><strong>RFC-4180 Compliance Exports:</strong> Generate 1-click CSV datasets mapped directly to NIST SP 800-53 and CIS v8 standards.</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Security & Zero-Trust Architecture -->
+    <section class="section" id="security-zero-trust">
+      <div class="section-header">
+        <span class="section-tag">Zero-Trust Security</span>
+        <h2 class="section-title">Built Ground-Up for Strict Enterprise Security</h2>
+        <p class="section-desc">
+          Designed to pass the most rigorous higher-education and corporate infosec audits with zero open listening sockets.
+        </p>
+      </div>
+
+      <div class="security-grid">
+        <div class="sec-card">
+          <div class="sec-icon-box">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </div>
+          <h3 class="sec-title">Outbound-Only TLS</h3>
+          <p class="sec-desc">
+            Endpoints never open listening ports. All telemetry and command polling originates outbound over TLS to the server, completely neutralizing lateral attacker discovery.
+          </p>
+        </div>
+
+        <div class="sec-card">
+          <div class="sec-icon-box">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </div>
+          <h3 class="sec-title">HMAC-SHA256 Command Signing</h3>
+          <p class="sec-desc">
+            Every remediation command dispatched by the Central Server is cryptographically signed with a 256-bit HMAC key. Agents verify the payload before executing any subprocess.
+          </p>
+        </div>
+
+        <div class="sec-card">
+          <div class="sec-icon-box">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+          </div>
+          <h3 class="sec-title">Air-Gapped Lab Support</h3>
+          <p class="sec-desc">
+            Classified and isolated network research labs sync via cryptographically signed intelligence bundles. Local LAN installer caches prevent outbound internet bandwidth saturation.
+          </p>
+        </div>
+
+        <div class="sec-card">
+          <div class="sec-icon-box">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+          </div>
+          <h3 class="sec-title">SOC 2 &amp; FERPA Retention</h3>
+          <p class="sec-desc">
+            Strict 7-year audit retention schedules, student PII minimization, and full compliance crosswalks for NIST SP 800-53 Rev. 5, CIS Controls v8, and ISO/IEC 27001.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download & Deployment Hub -->
+    <section class="section download-section" id="download-hub">
+      <div class="section-header">
+        <span class="section-tag">Deployment Center</span>
+        <h2 class="section-title">Get Started with System Revamp v2.0</h2>
+        <p class="section-desc">
+          Choose your deployment path: launch the native Windows Desktop client, set up the Central Server, or deploy background agents across computer labs via Active Directory GPO.
+        </p>
+      </div>
+
+      <div class="download-grid">
+        <!-- Option 1: Desktop Application -->
+        <div class="dl-card">
+          <div>
+            <div class="dl-platform-header">
+              <div class="dl-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+              </div>
+              <div>
+                <h3 style="font-size: 1.2rem; font-weight: 700;">Desktop Application</h3>
+                <span style="font-size: 0.78rem; color: var(--text-cyan); font-weight: 600;">Windows 10 / 11 (Electron 34)</span>
+              </div>
+            </div>
+
+            <p style="font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 20px;">
+              Full dual-mode desktop client featuring the Holographic Cyber Shield, circular progress deep scanner, PnP hardware diagnostics, and central fleet operations console.
+            </p>
+
+            <div style="background: rgba(0,0,0,0.4); padding: 12px; border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: 0.78rem; color: #38bdf8; margin-bottom: 20px;">
+              cd desktop &amp;&amp; npm start
+            </div>
+          </div>
+
+          <a href="#hero" class="btn btn-primary" id="btn-dl-desktop">
+            Launch Desktop Client
+          </a>
+        </div>
+
+        <!-- Option 2: Active Directory GPO Agent -->
+        <div class="dl-card">
+          <div>
+            <div class="dl-platform-header">
+              <div class="dl-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+              </div>
+              <div>
+                <h3 style="font-size: 1.2rem; font-weight: 700;">Automated GPO / Intune</h3>
+                <span style="font-size: 0.78rem; color: #34d399; font-weight: 600;">Silent PowerShell Installer</span>
+              </div>
+            </div>
+
+            <p style="font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 20px;">
+              Deploy across entire computer labs unattended using Active Directory Group Policy startup scripts or Microsoft Intune Win32 packages.
+            </p>
+
+            <div style="background: rgba(0,0,0,0.4); padding: 12px; border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: 0.78rem; color: #38bdf8; margin-bottom: 20px;">
+              powershell -File install-agent.ps1 -ServerUrl ...
+            </div>
+          </div>
+
+          <button type="button" class="btn btn-outline-cyan copy-trigger" data-copy-text="powershell.exe -ExecutionPolicy Bypass -File .\installer\windows\install-agent.ps1 -ServerUrl 'https://fleet.university.edu' -EnrollToken 'YOUR_TOKEN'" id="btn-copy-gpo">
+            Copy GPO One-Liner
+          </button>
+        </div>
+
+        <!-- Option 3: Central Fleet Server -->
+        <div class="dl-card">
+          <div>
+            <div class="dl-platform-header">
+              <div class="dl-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+              </div>
+              <div>
+                <h3 style="font-size: 1.2rem; font-weight: 700;">Central Fleet Server</h3>
+                <span style="font-size: 0.78rem; color: #a78bfa; font-weight: 600;">FastAPI • SQLite / PostgreSQL</span>
+              </div>
+            </div>
+
+            <p style="font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 20px;">
+              Deploy the high-performance central server on Ubuntu, Debian, RHEL, or Windows Server. Features keyless upstream vulnerability connectors and automatic admin bootstrapping.
+            </p>
+
+            <div style="background: rgba(0,0,0,0.4); padding: 12px; border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: 0.78rem; color: #38bdf8; margin-bottom: 20px;">
+              python -m server.main
+            </div>
+          </div>
+
+          <a href="../docs/setup_and_installation.md" class="btn btn-secondary" id="btn-docs-server">
+            View Server Setup Guide
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Editions & Lab Licensing Tiers -->
+    <section class="section" id="editions">
+      <div class="section-header">
+        <span class="section-tag">Editions &amp; Tiers</span>
+        <h2 class="section-title">Open Architecture for Academic &amp; Enterprise Fleets</h2>
+        <p class="section-desc">
+          System Revamp is 100% open architecture under the MIT License with enterprise high-availability deployment options.
+        </p>
+      </div>
+
+      <div class="pricing-grid">
+        <!-- Community & Academic Lab -->
+        <div class="pricing-card">
+          <h3 style="font-size: 1.35rem; font-weight: 700;">Community &amp; Academic Lab</h3>
+          <p style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 4px;">
+            For university computer labs, departments, and small corporate fleets.
+          </p>
+
+          <div class="price-val">Free</div>
+          <span style="font-size: 0.8rem; color: var(--text-muted); margin-top: -12px; margin-bottom: 24px;">100% Open Source (MIT License)</span>
+
+          <ul class="feature-check-list" style="margin-bottom: 30px;">
+            <li class="feature-check-item">
+              <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>Unlimited Managed Computer Lab Workstations</span>
+            </li>
+            <li class="feature-check-item">
+              <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>Holographic Desktop Client (Electron 34)</span>
+            </li>
+            <li class="feature-check-item">
+              <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>CIM PnP Hardware Driver Diagnostics</span>
+            </li>
+            <li class="feature-check-item">
+              <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>Keyless CVE Matching (OSV.dev &amp; NVD 2.0)</span>
+            </li>
+            <li class="feature-check-item">
+              <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>5-Stage HMAC-Signed Staged Remediation</span>
+            </li>
+          </ul>
+
+          <a href="#download-hub" class="btn btn-outline-cyan" style="margin-top: auto;" id="btn-tier-community">
+            Deploy Free Now
+          </a>
+        </div>
+
+        <!-- Enterprise Campus -->
+        <div class="pricing-card featured">
+          <span class="pricing-badge">ENTERPRISE CLUSTERING</span>
+          <h3 style="font-size: 1.35rem; font-weight: 700;">Enterprise Campus Cluster</h3>
+          <p style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 4px;">
+            For large universities and enterprises requiring high availability and SLA contracts.
+          </p>
+
+          <div class="price-val">Custom</div>
+          <span style="font-size: 0.8rem; color: var(--text-muted); margin-top: -12px; margin-bottom: 24px;">Multi-Campus Deployment &amp; Dedicated Support</span>
+
+          <ul class="feature-check-list" style="margin-bottom: 30px;">
+            <li class="feature-check-item">
+              <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>Everything in Academic Edition</span>
+            </li>
+            <li class="feature-check-item">
+              <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>Tier 4 Scaling (>10k hosts) with Patroni PostgreSQL</span>
+            </li>
+            <li class="feature-check-item">
+              <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>Hardware Security Module (HSM PKCS#11) Key Escrow</span>
+            </li>
+            <li class="feature-check-item">
+              <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>Dedicated SIEM &amp; Splunk / Sentinel Webhook Ingestion</span>
+            </li>
+            <li class="feature-check-item">
+              <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>99.95% Availability SLA &amp; 4-Hour Response Guarantee</span>
+            </li>
+          </ul>
+
+          <a href="../docs/ENTERPRISE_STANDARDS.md" class="btn btn-primary" style="margin-top: auto;" id="btn-tier-enterprise">
+            Review Enterprise Standards &amp; SLA
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ Section -->
+    <section class="section" id="faq">
+      <div class="section-header">
+        <span class="section-tag">Common Inquiries</span>
+        <h2 class="section-title">Frequently Asked Questions</h2>
+        <p class="section-desc">
+          Everything sysadmins, security architects, and lab managers need to know about System Revamp v2.0.
+        </p>
+      </div>
+
+      <div class="faq-list">
+        <div class="faq-item open">
+          <button type="button" class="faq-question">
+            <span>Can System Revamp operate in air-gapped or classified computer labs?</span>
+            <svg class="faq-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="faq-answer">
+            Yes. System Revamp is engineered for air-gapped security. Administrators can generate cryptographically signed intelligence zip bundles from an internet-connected bastion workstation, verify their SHA-256 signatures, and import them into the offline Central Fleet Server. The LAN installer cache provides full local binary distribution without requiring internet connectivity.
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button type="button" class="faq-question">
+            <span>How does System Revamp compare to Microsoft Intune or Symantec Altiris?</span>
+            <svg class="faq-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="faq-answer">
+            While Intune and Altiris manage general device profiles, they lack low-level CIM PnP hardware problem code diagnostics (e.g. Code 28 missing CAD graphics drivers), zero-upload binary Authenticode validation, and air-gapped operation. System Revamp can either completely replace legacy tools or coexist seamlessly alongside Intune via Win32 App packaging.
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button type="button" class="faq-question">
+            <span>Do managed endpoints open listening network sockets?</span>
+            <svg class="faq-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="faq-answer">
+            No. The agent operates strictly with outbound-only communication. Workstations poll the Central Fleet Server outbound over TLS (:443 or :8000 on LANs) using authenticated HMAC device tokens. There are zero listening network ports on endpoints, preventing lateral movement or port scanning by internal adversaries.
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button type="button" class="faq-question">
+            <span>What happens if an endpoint goes offline during a staged rollout?</span>
+            <svg class="faq-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="faq-answer">
+            Commands remain safely queued in the server database with HMAC cryptographic signatures. If an endpoint is offline, it executes only upon restoring connectivity, subject to command expiration TTLs. Furthermore, the 5-stage staged rollout pipeline halts automatically if the 20% canary pilot phase fails health verification.
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="footer-container">
+      <div class="footer-top">
+        <div class="footer-col" style="max-width: 320px;">
+          <div class="brand-title" style="font-size: 1.15rem;">
+            System Revamp v2.0
+          </div>
+          <p style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.6;">
+            Enterprise Fleet Endpoint Intelligence, PnP Driver Diagnostics, Binary Authenticode Integrity &amp; Remediation Platform.
+          </p>
+        </div>
+
+        <div class="footer-col">
+          <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-primary); text-transform: uppercase; letter-spacing: 0.05em;">Documentation</div>
+          <a href="../docs/architecture.md" class="footer-link">Architecture Blueprint</a>
+          <a href="../docs/setup_and_installation.md" class="footer-link">Production Setup</a>
+          <a href="../docs/api_reference.md" class="footer-link">REST &amp; SSE API Reference</a>
+          <a href="../docs/LEGACY_MIGRATION_GUIDE.md" class="footer-link">Legacy Migration Guide</a>
+        </div>
+
+        <div class="footer-col">
+          <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-primary); text-transform: uppercase; letter-spacing: 0.05em;">Security &amp; Compliance</div>
+          <a href="../docs/KEY_MANAGEMENT.md" class="footer-link">Cryptographic Key Management</a>
+          <a href="../docs/THREAT_MODEL.md" class="footer-link">STRIDE Threat Model</a>
+          <a href="../docs/COMPLIANCE_AND_AUDITING.md" class="footer-link">NIST &amp; CIS Crosswalk</a>
+          <a href="../docs/DESIGN.md" class="footer-link">Design System Tokens</a>
+        </div>
+
+        <div class="footer-col">
+          <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-primary); text-transform: uppercase; letter-spacing: 0.05em;">Components</div>
+          <a href="#hero" class="footer-link">Desktop Client (Electron 34)</a>
+          <a href="#hero" class="footer-link">Web Admin Console (React 19)</a>
+          <a href="#hero" class="footer-link">Managed Agent Daemon (Python)</a>
+          <a href="#hero" class="footer-link">Central Fleet Server (FastAPI)</a>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <div>
+          &copy; 2026 System Revamp Contributors. Released under the <a href="../LICENSE" style="color: var(--text-cyan); text-decoration: none;">MIT License</a>.
+        </div>
+        <div style="display: flex; gap: 16px;">
+          <span>Zero Fake Data Guarantee</span>
+          <span>•</span>
+          <span>100% Real Telemetry</span>
+          <span>•</span>
+          <span>WCAG AA Accessible</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Script -->
+  <script src="app.js"></script>
+</body>
+</html>
