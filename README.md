@@ -32,6 +32,8 @@
   1. *Endpoint Protection Mode (McAfee Client)*: Holographic 3D cyber shield core, circular SVG progress gauge, 4-stage pipeline audit (System baseline, CIM PnP devices, Registry & Winget, Authenticode), hardware driver diagnostics (Code 28, Code 10, Code 22), software vulnerabilities, and digital certificate verification.
   2. *Fleet Operations Mode (Enterprise Admin)*: Futuristic cyber operations center overview, fleet health index, CVE risk breakdown, lab distribution, deep workstation inspection modals, staged rollouts, CSV export, and scoped enrollment token generation.
 - **Web Admin Console (`frontend/`)**: React administrative console featuring responsive fleet overviews, single-machine deep inspections, 5-stage staged remediation pipelines (Pilot 20% / Fleet 80%), configurable real-time auto-refresh, and RFC-4180 CSV compliance reporting.
+- **Product Showcase Website (`website/`)**: High-performance marketing and product landing page featuring interactive live simulators (PnP driver diagnostics, SemVer risk calculator, 5-stage remediation stepper), dual-mode architecture deep dives, and deployment center.
+
 
 ---
 
@@ -100,7 +102,16 @@ npm start
 
 ---
 
-### 5. Agent Enrollment & Deployment (Windows Endpoint)
+### 5. Product Showcase Website
+```powershell
+# Launch the static product showcase website (Port 4173)
+python -m http.server 4173 --directory website
+```
+*Visit `http://localhost:4173` to explore the interactive simulators, dual-mode showcase, and enterprise specifications.*
+
+---
+
+### 6. Agent Enrollment & Deployment (Windows Endpoint)
 ```powershell
 # 1. Generate an enrollment token via Desktop App or Web Console -> Enrollment Tokens.
 
