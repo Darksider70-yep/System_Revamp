@@ -1,69 +1,52 @@
-# System Revamp Desktop Client (McAfee-Style Endpoint Security)
+# System Revamp Desktop Application (v2.0)
 
-An enterprise-grade, client-facing Windows desktop application built with **Electron 34**, **React 18**, **Vite**, and **Node.js**.
+An ultra-premium, enterprise-grade Windows desktop application built with **Electron 34**, **React 18**, **Vite**, and **Node.js**.
 
----
-
-## Capabilities & Architecture
-
-1. **Frameless TitleBar (`TitleBar.jsx`)**:
-   - Custom draggable obsidian titlebar with real-time `PROTECTED` status pill.
-   - Smooth Windows controls: Minimize, Maximize/Restore, and Close-to-Tray.
-
-2. **System Tray Integration (`electron/main.js`)**:
-   - Native Windows taskbar tray icon with right-click context menu:
-     - 🛡️ Open Dashboard
-     - ⚡ Run Quick Scan
-     - ⚙️ Hardware Diagnostics
-     - 🔄 Winget Software Updates
-     - 🟢 Real-Time Protection Toggle (ON/OFF)
-     - ❌ Quit Application
-   - Close-to-tray protection: Clicking `X` minimizes the application to the system tray so real-time driver diagnostics remain active in the background.
-
-3. **Protection Center (`ProtectionCenter.jsx`)**:
-   - Iconic central McAfee security shield with live pulse animations (Emerald Green = Secure, Amber = Attention Needed, Cyan = Scanning).
-   - 4 Security Pillars:
-     - **Hardware Drivers**: Audited via Windows CIM PnP Entity.
-     - **Software Vulnerabilities**: Tracked and updated via winget.
-     - **Authenticode Signatures**: Cryptographic SHA-256 and digital certificate verification.
-     - **Real-Time Guard**: Kernel & driver telemetry actively monitored.
-
-4. **Deep Scanner (`ScanView.jsx`)**:
-   - Real-time circular progress gauge (0% -> 100%) and 4-stage pipeline audit (System baseline -> PnP devices -> Registry & Winget -> Authenticode).
-
-5. **Hardware Diagnostics (`DriversView.jsx`)**:
-   - Direct inspection of PnP hardware devices with detection of Windows error codes:
-     - Code 28 (Driver missing)
-     - Code 10 (Failed to start)
-     - Code 22 (Disabled)
-   - 1-Click "Fix Device" action button.
-
-6. **Software Vulnerabilities (`VulnerabilitiesView.jsx`)**:
-   - Registry inspection matched with winget repositories for 1-click package upgrades.
-
-7. **Fleet Sync (`FleetConnectView.jsx`)**:
-   - Enrollment and sync connector to the central FastAPI fleet server (`http://localhost:8000`).
+Combines a **McAfee-style client endpoint security suite** with the complete **fleet administration operations console**.
 
 ---
 
-## Quick Start Guide
+## Dual-Mode Architecture
 
-### 1. Launch in Development Mode (with Live Reload)
-```powershell
-cd desktop
-npm run dev
-```
+The top bar features an instant toggle between two dedicated operational modes:
 
-### 2. Launch Built Production Desktop App
+### 1. 🛡️ Endpoint Protection Mode (McAfee Client)
+- **Holographic Protection Center (`ProtectionCenter.jsx`)**: Powered by an AI-generated 3D cyber shield core with pulsating radial glow rings, real-time status badges, and 1-click Quick Scan / Full Scan.
+- **Deep Scanner Engine (`ScanView.jsx`)**: Circular SVG progress gauge (0% &rarr; 100%) and a 4-stage pipeline audit (System baseline &rarr; CIM PnP devices &rarr; Registry & Winget &rarr; Authenticode).
+- **Hardware Driver Diagnostics (`DriversView.jsx`)**: Real-time detection of Windows PnP error codes (Code 28 missing, Code 10 failed start, Code 22 disabled) and 1-click PowerShell device repair.
+- **Software Vulnerabilities (`VulnerabilitiesView.jsx`)**: Registry inspection matched with winget repositories for 1-click upgrades.
+- **Authenticode Binary Integrity (`ThreatsView.jsx`)**: Zero-upload SHA-256 calculation and digital certificate verification.
+
+### 2. 🌐 Fleet Operations Mode (Enterprise Admin Console)
+- **Fleet Command Overview (`OverviewView.jsx`)**: Futuristic cyber operations center banner, fleet health index, online/offline device counters, CVE risk breakdown, academic lab distribution, and live outbound telemetry feed.
+- **Workstations & Lab Endpoints (`DevicesView.jsx`)**: Searchable list of all fleet machines with risk badges and deep inspection modals (`DeviceDetailModal.jsx`) showing hardware specs, PnP drivers, installed software, and remote telemetry triggers.
+- **Fleet Software & CVEs (`FleetSoftwareView.jsx`)**: SemVer drift analysis evaluating installed packages against OSV.dev and NVD 2.0 databases.
+- **5-Stage Staged Remediation (`RemediationView.jsx`)**: Candidate discovery &rarr; Non-mutating Dry-Run simulation &rarr; Pilot Rollout (20%) &rarr; Health Assessment &rarr; Fleet Rollout (80%) with HMAC-SHA256 authorization and live subprocess streaming.
+- **Compliance Reports (`ReportsView.jsx`)**: 1-Click export of authoritative RFC-4180 CSV compliance audit datasets.
+- **Agent Enrollment & Deployment (`EnrollmentView.jsx`)**: Scoped token generation with copyable Windows GPO/Intune PowerShell and Linux deployment one-liners.
+
+---
+
+## Design System & AI Art
+
+- **Obsidian & Cyber Glass Palette**: Deep obsidian backdrop (`#050811`), glowing neon cyan (`#06b6d4`), emerald green (`#10b981`), and amber accents.
+- **Holographic Cyber Shield Core**: High-res 3D emblem with refractive glass lighting and hexagonal particle rings.
+- **Cyber Fleet Operations Banner**: Wide cinematic operations center visual for fleet overviews.
+- **Configurable Auto-Refresh**: Instant live polling with configurable rates (`Off`, `3s`, `5s`, `10s`, `30s`).
+- **Strict Compliance**: Zero fake mocks, zero emojis, zero hard edges (`border-radius > 0` everywhere).
+
+---
+
+## Running Locally
+
 ```powershell
+# 1. Navigate to desktop directory
 cd desktop
+
+# 2. Launch production desktop client
 npm run build:renderer
 npm start
-```
 
-### 3. Build Windows 1-Click Installer (`.exe` / NSIS)
-```powershell
-cd desktop
-npm run build:app
+# 3. Or launch with live-reloading dev mode
+npm run dev
 ```
-Generates a standalone `System Revamp Setup.exe` inside `desktop/dist-electron/`.

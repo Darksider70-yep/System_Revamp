@@ -5,27 +5,52 @@ import {
   Cpu,
   Package,
   FileCheck2,
-  Radio,
   Settings,
   Power,
-  Activity,
+  LayoutDashboard,
+  Monitor,
+  GitBranch,
+  FileSpreadsheet,
+  KeyRound,
+  Laptop,
+  Server,
+  Zap,
 } from 'lucide-react';
 
-export function Sidebar({ currentTab, onSelectTab, realtimeProtected, onToggleRealtime, metrics }) {
-  const navItems = [
-    { id: 'protection', label: 'Protection Center', icon: ShieldCheck },
-    { id: 'scanner', label: 'Deep Scanner', icon: Search },
-    { id: 'drivers', label: 'Hardware Drivers', icon: Cpu },
-    { id: 'software', label: 'Vulnerabilities', icon: Package },
-    { id: 'threats', label: 'Authenticode', icon: FileCheck2 },
-    { id: 'fleet', label: 'Fleet Sync', icon: Radio },
-    { id: 'settings', label: 'Settings', icon: Settings },
+export function Sidebar({
+  currentTab,
+  onSelectTab,
+  activeMode,
+  realtimeProtected,
+  onToggleRealtime,
+  metrics,
+}) {
+  const endpointNav = [
+    { id: 'protection', label: 'Protection Center', icon: ShieldCheck, badge: null },
+    { id: 'scanner', label: 'Deep Scanner', icon: Search, badge: null },
+    { id: 'drivers', label: 'Hardware Drivers', icon: Cpu, badge: 'CIM' },
+    { id: 'software', label: 'Vulnerabilities', icon: Package, badge: 'Winget' },
+    { id: 'threats', label: 'Authenticode Audit', icon: FileCheck2, badge: 'SHA-256' },
+    { id: 'settings', label: 'Settings', icon: Settings, badge: null },
   ];
+
+  const fleetNav = [
+    { id: 'fleet-overview', label: 'Fleet Overview', icon: LayoutDashboard, badge: 'Live' },
+    { id: 'fleet-devices', label: 'Workstations', icon: Monitor, badge: '48' },
+    { id: 'fleet-software', label: 'Fleet Software & CVEs', icon: Package, badge: 'Risk' },
+    { id: 'fleet-drivers', label: 'Fleet Drivers', icon: Cpu, badge: 'Errors' },
+    { id: 'fleet-remediation', label: 'Staged Remediation', icon: GitBranch, badge: '5-Stage' },
+    { id: 'fleet-reports', label: 'Compliance Reports', icon: FileSpreadsheet, badge: 'CSV' },
+    { id: 'fleet-enrollment', label: 'Agent Tokens', icon: KeyRound, badge: 'Deploy' },
+    { id: 'settings', label: 'Fleet Settings', icon: Settings, badge: null },
+  ];
+
+  const navItems = activeMode === 'endpoint' ? endpointNav : fleetNav;
 
   return (
     <aside
       style={{
-        width: '240px',
+        width: '250px',
         background: 'var(--bg-secondary)',
         borderRight: '1px solid var(--border-subtle)',
         display: 'flex',
@@ -33,21 +58,36 @@ export function Sidebar({ currentTab, onSelectTab, realtimeProtected, onToggleRe
         justifyContent: 'space-between',
         padding: '16px 12px',
         flexShrink: 0,
+        backdropFilter: 'blur(20px)',
       }}
     >
       {/* Top Nav Items */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
         <div
           style={{
-            padding: '4px 8px 12px 8px',
+            padding: '4px 10px 10px 10px',
             fontSize: '11px',
             textTransform: 'uppercase',
             letterSpacing: '0.08em',
             color: 'var(--text-dim)',
-            fontWeight: 600,
+            fontWeight: 700,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
           }}
         >
-          Security Modules
+          <span>{activeMode === 'endpoint' ? 'Endpoint Defense' : 'Fleet Management'}</span>
+          <span
+            style={{
+              fontSize: '10px',
+              padding: '2px 6px',
+              borderRadius: 'var(--radius-full)',
+              background: activeMode === 'endpoint' ? 'rgba(6, 182, 212, 0.15)' : 'rgba(139, 92, 246, 0.15)',
+              color: activeMode === 'endpoint' ? '#06b6d4' : '#a78bfa',
+            }}
+          >
+            {activeMode === 'endpoint' ? 'CLIENT' : 'ADMIN'}
+          </span>
         </div>
 
         {navItems.map((item) => {
@@ -60,12 +100,18 @@ export function Sidebar({ currentTab, onSelectTab, realtimeProtected, onToggleRe
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '12px',
-                padding: '10px 14px',
+                justifyContent: 'space-between',
+                padding: '9px 12px',
                 borderRadius: 'var(--radius-md)',
-                background: isActive ? 'linear-gradient(90deg, rgba(6, 182, 212, 0.15), rgba(6, 182, 212, 0.05))' : 'transparent',
-                border: isActive ? '1px solid rgba(6, 182, 212, 0.3)' : '1px solid transparent',
-                color: isActive ? '#38bdf8' : 'var(--text-muted)',
+                background: isActive
+                  ? activeMode === 'endpoint'
+                    ? 'linear-gradient(90deg, rgba(6, 182, 212, 0.18), rgba(6, 182, 212, 0.04))'
+                    : 'linear-gradient(90deg, rgba(139, 92, 246, 0.18), rgba(139, 92, 246, 0.04))'
+                  : 'transparent',
+                border: isActive
+                  ? `1px solid ${activeMode === 'endpoint' ? 'rgba(6, 182, 212, 0.35)' : 'rgba(139, 92, 246, 0.35)'}`
+                  : '1px solid transparent',
+                color: isActive ? '#f8fafc' : 'var(--text-muted)',
                 fontSize: '13px',
                 fontWeight: isActive ? 600 : 500,
                 cursor: 'pointer',
@@ -86,21 +132,42 @@ export function Sidebar({ currentTab, onSelectTab, realtimeProtected, onToggleRe
                 }
               }}
             >
-              <Icon size={17} strokeWidth={isActive ? 2.5 : 2} color={isActive ? '#06b6d4' : 'currentColor'} />
-              <span>{item.label}</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <Icon
+                  size={16}
+                  strokeWidth={isActive ? 2.4 : 1.9}
+                  color={isActive ? (activeMode === 'endpoint' ? '#06b6d4' : '#a78bfa') : 'currentColor'}
+                />
+                <span>{item.label}</span>
+              </div>
+
+              {item.badge && (
+                <span
+                  style={{
+                    fontSize: '10px',
+                    fontWeight: 600,
+                    padding: '2px 6px',
+                    borderRadius: '4px',
+                    background: isActive ? 'rgba(255, 255, 255, 0.12)' : 'rgba(255, 255, 255, 0.05)',
+                    color: isActive ? '#fff' : 'var(--text-dim)',
+                  }}
+                >
+                  {item.badge}
+                </span>
+              )}
             </button>
           );
         })}
       </div>
 
-      {/* Bottom Protection Toggle & Hardware Telemetry */}
+      {/* Bottom Telemetry & Real-Time Guard */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        {/* Realtime Protection Toggle Card */}
+        {/* Real-time Guard Toggle Card */}
         <div
           style={{
             padding: '12px',
             borderRadius: 'var(--radius-md)',
-            background: 'rgba(16, 24, 44, 0.8)',
+            background: 'rgba(13, 21, 39, 0.85)',
             border: '1px solid var(--border-subtle)',
           }}
         >
@@ -138,7 +205,7 @@ export function Sidebar({ currentTab, onSelectTab, realtimeProtected, onToggleRe
             </div>
           </div>
           <p style={{ fontSize: '11px', color: 'var(--text-dim)', lineHeight: 1.3 }}>
-            {realtimeProtected ? 'Kernel & driver telemetry actively monitored.' : 'Warning: Endpoint protection is paused.'}
+            {realtimeProtected ? 'Background driver & memory telemetry active.' : 'Warning: Endpoint protection paused.'}
           </p>
         </div>
 
@@ -148,15 +215,15 @@ export function Sidebar({ currentTab, onSelectTab, realtimeProtected, onToggleRe
             style={{
               padding: '10px 12px',
               borderRadius: 'var(--radius-md)',
-              background: 'rgba(6, 12, 24, 0.6)',
-              border: '1px solid rgba(255, 255, 255, 0.04)',
+              background: 'rgba(6, 12, 24, 0.65)',
+              border: '1px solid rgba(255, 255, 255, 0.05)',
               display: 'flex',
               flexDirection: 'column',
               gap: '6px',
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--text-dim)' }}>
-              <span>Memory Usage</span>
+              <span>RAM Load</span>
               <span className="font-mono" style={{ color: '#38bdf8' }}>{metrics.memoryPercent || 0}%</span>
             </div>
             <div style={{ width: '100%', height: '4px', background: 'rgba(255, 255, 255, 0.08)', borderRadius: '2px', overflow: 'hidden' }}>

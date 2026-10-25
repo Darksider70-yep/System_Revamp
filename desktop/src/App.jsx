@@ -1,71 +1,111 @@
 import React, { useState, useEffect } from 'react';
 import { TitleBar } from './components/TitleBar';
 import { Sidebar } from './components/Sidebar';
+
+// Endpoint Views
 import { ProtectionCenter } from './components/views/ProtectionCenter';
 import { ScanView } from './components/views/ScanView';
 import { DriversView } from './components/views/DriversView';
 import { VulnerabilitiesView } from './components/views/VulnerabilitiesView';
 import { ThreatsView } from './components/views/ThreatsView';
-import { FleetConnectView } from './components/views/FleetConnectView';
 import { SettingsView } from './components/views/SettingsView';
 
+// Fleet Views
+import { OverviewView } from './components/views/OverviewView';
+import { DevicesView } from './components/views/DevicesView';
+import { FleetSoftwareView } from './components/views/FleetSoftwareView';
+import { RemediationView } from './components/views/RemediationView';
+import { ReportsView } from './components/views/ReportsView';
+import { EnrollmentView } from './components/views/EnrollmentView';
+
+import { desktopApi } from './api/client';
+
 export function App() {
+  const [activeMode, setActiveMode] = useState('endpoint'); // 'endpoint' | 'fleet'
   const [currentTab, setCurrentTab] = useState('protection');
+  const [refreshRate, setRefreshRate] = useState('10s');
+  const [serverOnline, setServerOnline] = useState(false);
+
+  // Endpoint Local Telemetry States
   const [isScanning, setIsScanning] = useState(false);
   const [scanProgress, setScanProgress] = useState(null);
   const [scanReport, setScanReport] = useState(null);
   const [realtimeProtected, setRealtimeProtected] = useState(true);
-  const [metrics, setMetrics] = useState({ memoryPercent: 32, cpuPercent: 12 });
+  const [metrics, setMetrics] = useState({ memoryPercent: 34, cpuPercent: 12 });
   const [drivers, setDrivers] = useState([]);
   const [software, setSoftware] = useState([]);
 
-  // Setup Electron IPC listeners & initial data
+  // Staged remediation target state
+  const [remediationTarget, setRemediationTarget] = useState(null);
+
+  // Check server health & Electron IPC
   useEffect(() => {
-    if (!window.electronAPI) return;
+    desktopApi.checkServerHealth().then(setServerOnline);
 
-    // 1. Get initial protection state
-    window.electronAPI.protection?.getState().then(setRealtimeProtected);
+    if (window.electronAPI) {
+      window.electronAPI.protection?.getState().then(setRealtimeProtected);
 
-    // 2. Fetch last scan report if available
-    window.electronAPI.scanner?.getLastReport().then((report) => {
-      if (report) {
-        setScanReport(report);
-        if (report.drivers) setDrivers(report.drivers);
-        if (report.software) setSoftware(report.software);
-      }
-    });
+      window.electronAPI.scanner?.getLastReport().then((report) => {
+        if (report) {
+          setScanReport(report);
+          if (report.drivers) setDrivers(report.drivers);
+          if (report.software) setSoftware(report.software);
+        }
+      });
 
-    // 3. Listen to scan progress
-    const unsubscribeProgress = window.electronAPI.scanner?.onScanProgress((progress) => {
-      setScanProgress(progress);
-      if (progress.percent === 100) {
-        setIsScanning(false);
-        // Refresh report
-        window.electronAPI.scanner?.getLastReport().then((r) => {
-          if (r) {
-            setScanReport(r);
-            if (r.drivers) setDrivers(r.drivers);
-            if (r.software) setSoftware(r.software);
-          }
-        });
-      }
-    });
+      const unsubscribeProgress = window.electronAPI.scanner?.onScanProgress((progress) => {
+        setScanProgress(progress);
+        if (progress.percent === 100) {
+          setIsScanning(false);
+          window.electronAPI.scanner?.getLastReport().then((r) => {
+            if (r) {
+              setScanReport(r);
+              if (r.drivers) setDrivers(r.drivers);
+              if (r.software) setSoftware(r.software);
+            }
+          });
+        }
+      });
 
-    // 4. Poll live metrics every 3 seconds
-    const interval = setInterval(async () => {
-      try {
-        const m = await window.electronAPI.system?.getMetrics();
-        if (m) setMetrics(m);
-      } catch (err) {
-        // Ignore in browser mock
-      }
-    }, 3000);
-
-    return () => {
-      if (unsubscribeProgress) unsubscribeProgress();
-      clearInterval(interval);
-    };
+      return () => {
+        if (unsubscribeProgress) unsubscribeProgress();
+      };
+    }
   }, []);
+
+  // Live Metrics & Auto-Refresh Interval
+  useEffect(() => {
+    let intervalMs = 0;
+    if (refreshRate === '3s') intervalMs = 3000;
+    else if (refreshRate === '5s') intervalMs = 5000;
+    else if (refreshRate === '10s') intervalMs = 10000;
+    else if (refreshRate === '30s') intervalMs = 30000;
+
+    const timer = setInterval(async () => {
+      // 1. Update hardware metrics
+      try {
+        const m = await window.electronAPI?.system?.getMetrics();
+        if (m) setMetrics(m);
+      } catch (err) {}
+
+      // 2. Heartbeat check server
+      if (intervalMs > 0) {
+        desktopApi.checkServerHealth().then(setServerOnline);
+      }
+    }, Math.max(3000, intervalMs || 5000));
+
+    return () => clearInterval(timer);
+  }, [refreshRate]);
+
+  // Handle Mode Switch
+  const handleSwitchMode = (mode) => {
+    setActiveMode(mode);
+    if (mode === 'endpoint') {
+      setCurrentTab('protection');
+    } else {
+      setCurrentTab('fleet-overview');
+    }
+  };
 
   const handleStartScan = async (type = 'quick') => {
     setIsScanning(true);
@@ -86,11 +126,10 @@ export function App() {
         setIsScanning(false);
       }
     } else {
-      // Mock progression if running purely in browser during UI test
       setTimeout(() => {
         setIsScanning(false);
         setScanProgress({ percent: 100, label: 'Scan Complete', item: 'Finished' });
-      }, 3000);
+      }, 2500);
     }
   };
 
@@ -111,7 +150,6 @@ export function App() {
   const handleRemediateDriver = async (deviceId) => {
     if (window.electronAPI?.drivers) {
       const res = await window.electronAPI.drivers.remediate(deviceId);
-      // Re-fetch driver list
       const list = await window.electronAPI.drivers.getList();
       if (list) setDrivers(list);
       return res;
@@ -121,11 +159,16 @@ export function App() {
   const handleUpgradeSoftware = async (wingetId) => {
     if (window.electronAPI?.software) {
       const res = await window.electronAPI.software.upgrade(wingetId);
-      // Re-fetch software
       const list = await window.electronAPI.software.getList();
       if (list) setSoftware(list);
       return res;
     }
+  };
+
+  const handleStartRemediation = (softwareItem) => {
+    setRemediationTarget(softwareItem);
+    setActiveMode('fleet');
+    setCurrentTab('fleet-remediation');
   };
 
   return (
@@ -139,30 +182,40 @@ export function App() {
         overflow: 'hidden',
       }}
     >
-      {/* Frameless Titlebar */}
-      <TitleBar isScanning={isScanning} realtimeProtected={realtimeProtected} />
+      {/* Custom TitleBar */}
+      <TitleBar
+        isScanning={isScanning}
+        realtimeProtected={realtimeProtected}
+        activeMode={activeMode}
+        onSwitchMode={handleSwitchMode}
+        refreshRate={refreshRate}
+        onChangeRefreshRate={setRefreshRate}
+        serverOnline={serverOnline}
+      />
 
-      {/* Main Workspace Body */}
+      {/* Main Container */}
       <div style={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden' }}>
-        {/* McAfee Sidebar */}
+        {/* Navigation Sidebar */}
         <Sidebar
           currentTab={currentTab}
           onSelectTab={setCurrentTab}
+          activeMode={activeMode}
           realtimeProtected={realtimeProtected}
           onToggleRealtime={handleToggleRealtime}
           metrics={metrics}
         />
 
-        {/* Viewport Area */}
+        {/* Viewport Router */}
         <main
           style={{
             flex: 1,
             minWidth: 0,
             height: '100%',
             overflow: 'hidden',
-            background: 'radial-gradient(ellipse at 50% 0%, #0d1527 0%, #070a13 75%)',
+            background: 'radial-gradient(ellipse at 50% 0%, #0d162a 0%, #050811 80%)',
           }}
         >
+          {/* Endpoint Views */}
           {currentTab === 'protection' && (
             <ProtectionCenter
               scanReport={scanReport}
@@ -202,12 +255,49 @@ export function App() {
             <ThreatsView software={software.length > 0 ? software : scanReport?.software || []} />
           )}
 
-          {currentTab === 'fleet' && <FleetConnectView />}
+          {/* Fleet Views */}
+          {currentTab === 'fleet-overview' && (
+            <OverviewView onNavigate={setCurrentTab} />
+          )}
 
-          {currentTab === 'settings' && <SettingsView />}
+          {currentTab === 'fleet-devices' && (
+            <DevicesView />
+          )}
+
+          {currentTab === 'fleet-software' && (
+            <FleetSoftwareView onStartRemediation={handleStartRemediation} />
+          )}
+
+          {currentTab === 'fleet-drivers' && (
+            <DriversView
+              drivers={drivers.length > 0 ? drivers : scanReport?.drivers || []}
+              onRemediateDriver={handleRemediateDriver}
+            />
+          )}
+
+          {currentTab === 'fleet-remediation' && (
+            <RemediationView targetSoftware={remediationTarget} />
+          )}
+
+          {currentTab === 'fleet-reports' && (
+            <ReportsView />
+          )}
+
+          {currentTab === 'fleet-enrollment' && (
+            <EnrollmentView />
+          )}
+
+          {/* Settings */}
+          {currentTab === 'settings' && (
+            <SettingsView
+              refreshRate={refreshRate}
+              onChangeRefreshRate={setRefreshRate}
+            />
+          )}
         </main>
       </div>
     </div>
   );
 }
+
 export default App;
