@@ -14,6 +14,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { desktopApi } from '../../api/client';
+import { fleetAuth } from '../../assets/illustrations';
 
 export function AuthView({ onAuthSuccess, onBackToEndpoint }) {
   const [mode, setMode] = useState('login'); // 'login' | 'setup'
@@ -189,22 +190,18 @@ export function AuthView({ onAuthSuccess, onBackToEndpoint }) {
           gap: '18px',
         }}
       >
-        {/* Brand Header */}
-        <div style={{ textAlign: 'center' }}>
-          <div
+        {/* Brand Header with Cyber Illustration */}
+        <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+          <img
+            src={fleetAuth}
+            alt="Fleet Authentication"
             style={{
-              width: '44px',
-              height: '44px',
-              borderRadius: '12px',
-              background: 'var(--color-primary)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              margin: '0 auto 12px auto',
+              width: '84px',
+              height: 'auto',
+              marginBottom: '10px',
+              filter: 'drop-shadow(0 4px 14px rgba(6, 182, 212, 0.25))',
             }}
-          >
-            <Shield size={22} color="#ffffff" strokeWidth={2.4} />
-          </div>
+          />
 
           <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)' }}>
             {mode === 'login' ? 'Fleet Operations Login' : 'Initialize Fleet Server'}

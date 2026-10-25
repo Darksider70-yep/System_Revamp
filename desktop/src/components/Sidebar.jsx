@@ -16,6 +16,7 @@ import {
   UserCheck,
   Lock,
 } from 'lucide-react';
+import { realtimeGuard } from '../assets/illustrations';
 
 export function Sidebar({
   currentTab,
@@ -307,13 +308,37 @@ export function Sidebar({
             {/* Real-time Guard Toggle Card */}
             <div
               className="minimal-card"
-              style={{ padding: '12px' }}
+              style={{ padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '8px' }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <Power size={13} color={realtimeProtected ? 'var(--color-emerald)' : 'var(--text-dim)'} />
-                  <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>Real-Time Guard</span>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <img
+                    src={realtimeGuard}
+                    alt="Real-Time Guard Daemon"
+                    style={{
+                      width: '28px',
+                      height: 'auto',
+                      filter: realtimeProtected
+                        ? 'drop-shadow(0 2px 8px rgba(6, 182, 212, 0.4))'
+                        : 'grayscale(1) opacity(0.5)',
+                    }}
+                  />
+                  <div style={{ display: 'flex', flexDirection: 'column' }}>
+                    <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                      Real-Time Guard
+                    </span>
+                    <span
+                      style={{
+                        fontSize: '10px',
+                        fontWeight: 600,
+                        color: realtimeProtected ? 'var(--color-emerald)' : 'var(--color-rose)',
+                      }}
+                    >
+                      {realtimeProtected ? 'ACTIVE' : 'PAUSED'}
+                    </span>
+                  </div>
                 </div>
+
                 {/* Minimal Switch */}
                 <div
                   onClick={() => onToggleRealtime(!realtimeProtected)}
@@ -341,7 +366,7 @@ export function Sidebar({
                   />
                 </div>
               </div>
-              <p style={{ fontSize: '11px', color: 'var(--text-dim)', lineHeight: 1.3 }}>
+              <p style={{ fontSize: '10px', color: 'var(--text-dim)', lineHeight: 1.3, margin: 0 }}>
                 {realtimeProtected ? 'Background driver telemetry active.' : 'Warning: Protection paused.'}
               </p>
             </div>

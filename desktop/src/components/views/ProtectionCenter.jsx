@@ -12,6 +12,7 @@ import {
   ArrowRight,
   Server,
 } from 'lucide-react';
+import { heroShield, threatDetected } from '../../assets/illustrations';
 
 export function ProtectionCenter({
   scanReport,
@@ -57,37 +58,19 @@ export function ProtectionCenter({
           }`,
         }}
       >
-        {/* Minimal Clean Shield Icon */}
-        <div
-          style={{
-            width: '64px',
-            height: '64px',
-            borderRadius: '16px',
-            background: isHealthy
-              ? 'var(--color-emerald-bg)'
-              : hasIssues
-              ? 'var(--color-amber-bg)'
-              : 'rgba(14, 165, 233, 0.12)',
-            border: `1px solid ${
-              isHealthy
-                ? 'rgba(16, 185, 129, 0.3)'
-                : hasIssues
-                ? 'rgba(245, 158, 11, 0.3)'
-                : 'rgba(14, 165, 233, 0.3)'
-            }`,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginBottom: '16px',
-          }}
-        >
-          {isHealthy ? (
-            <ShieldCheck size={36} color="var(--color-emerald)" strokeWidth={2} />
-          ) : hasIssues ? (
-            <ShieldAlert size={36} color="var(--color-amber)" strokeWidth={2} />
-          ) : (
-            <ShieldCheck size={36} color="var(--color-primary)" strokeWidth={2} />
-          )}
+        {/* System Protection Hero Asset */}
+        <div style={{ marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <img
+            src={isHealthy ? heroShield : threatDetected}
+            alt={isHealthy ? 'System Protected' : 'Threat Detected'}
+            style={{
+              width: '140px',
+              height: 'auto',
+              filter: isHealthy
+                ? 'drop-shadow(0 8px 24px rgba(6, 182, 212, 0.35))'
+                : 'drop-shadow(0 8px 24px rgba(225, 29, 72, 0.35))',
+            }}
+          />
         </div>
 
         {/* Status Badge */}

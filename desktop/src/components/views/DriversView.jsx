@@ -7,6 +7,7 @@ import {
   Search,
   Wrench,
 } from 'lucide-react';
+import { hardwareDrivers } from '../../assets/illustrations';
 
 export function DriversView({ drivers = [], onRemediateDriver }) {
   const [filter, setFilter] = useState('all'); // 'all', 'issues'

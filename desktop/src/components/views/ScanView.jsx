@@ -10,6 +10,7 @@ import {
   XCircle,
   ArrowRight,
 } from 'lucide-react';
+import { deepScanner, scanComplete } from '../../assets/illustrations';
 
 export function ScanView({
   isScanning,
@@ -53,6 +54,21 @@ export function ScanView({
           textAlign: 'center',
         }}
       >
+        {/* Cyber Scanning / Verification Illustration */}
+        <div style={{ marginBottom: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <img
+            src={isScanning ? deepScanner : scanComplete}
+            alt={isScanning ? 'Deep Scanner Active' : 'Scan Verification Complete'}
+            style={{
+              width: isScanning ? '125px' : '95px',
+              height: 'auto',
+              filter: isScanning
+                ? 'drop-shadow(0 6px 20px rgba(6, 182, 212, 0.35))'
+                : 'drop-shadow(0 6px 20px rgba(16, 185, 129, 0.35))',
+            }}
+          />
+        </div>
+
         {/* Circular Progress Gauge (Minimal Solid) */}
         <div style={{ position: 'relative', width: '130px', height: '130px', marginBottom: '16px' }}>
           <svg style={{ width: '130px', height: '130px', transform: 'rotate(-90deg)' }}>
