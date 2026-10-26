@@ -8,7 +8,7 @@ from server.app.auth.jwt_handler import decode_token
 from server.app.core.database import get_db
 from server.app.models.models import AdminUser, Device
 
-security = HTTPBearer()
+security = HTTPBearer(auto_error=False)
 
 # In-memory single-use ticket tokens for SSE exposure streaming
 _SINGLE_USE_TICKETS = {}
@@ -38,9 +38,15 @@ def consume_ticket_token(token: str) -> Optional[str]:
 
 
 async def get_current_admin(
-    credentials: HTTPAuthorizationCredentials = Depends(security),
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
     db: Session = Depends(get_db),
 ) -> AdminUser:
+    if not credentials:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication credentials were not provided",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     token = credentials.credentials
     payload = decode_token(token)
     user_id = payload.get("sub")

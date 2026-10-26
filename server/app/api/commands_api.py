@@ -59,6 +59,36 @@ def queue_command(
     params_json_str = json.dumps(sanitized_params, sort_keys=True)
 
     # Initial status: pending approval or approved directly if user has rights and not requested approval
+    # Validate target existence and tenancy boundaries
+    if req.target_type == "device":
+        target_device = db.query(Device).filter(Device.id == req.target_id).first()
+        if not target_device:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Target device with ID '{req.target_id}' does not exist.",
+            )
+        if user.role != "SuperAdmin":
+            dev_org_id = target_device.lab.site.org_id if (target_device.lab and target_device.lab.site) else None
+            if dev_org_id and dev_org_id != user.org_id:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Access denied: Cannot queue command on a device belonging to another organization.",
+                )
+    elif req.target_type == "lab":
+        target_lab = db.query(Lab).filter(Lab.id == req.target_id).first()
+        if not target_lab:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Target lab with ID '{req.target_id}' does not exist.",
+            )
+        if user.role != "SuperAdmin":
+            lab_org_id = target_lab.site.org_id if target_lab.site else None
+            if lab_org_id and lab_org_id != user.org_id:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Access denied: Cannot queue command on a lab belonging to another organization.",
+                )
+
     initial_status = "pending" if req.requires_approval else "approved"
 
     cmd = Command(

@@ -91,7 +91,11 @@ def create_site(
     user: AdminUser = Depends(require_role(["SuperAdmin", "OrgAdmin"])),
     db: Session = Depends(get_db),
 ):
-    site = Site(org_id=req.org_id, name=req.name, location=req.location or "")
+    target_org_id = user.org_id if user.role != "SuperAdmin" else (req.org_id or user.org_id)
+    org = db.query(Organization).filter(Organization.id == target_org_id).first()
+    if not org:
+        raise HTTPException(status_code=404, detail="Organization not found")
+    site = Site(org_id=target_org_id, name=req.name, location=req.location or "")
     db.add(site)
     db.commit()
     db.refresh(site)
@@ -124,6 +128,11 @@ def create_lab(
     user: AdminUser = Depends(require_role(["SuperAdmin", "OrgAdmin"])),
     db: Session = Depends(get_db),
 ):
+    site = db.query(Site).filter(Site.id == req.site_id).first()
+    if not site:
+        raise HTTPException(status_code=404, detail="Site not found")
+    if user.role != "SuperAdmin" and site.org_id != user.org_id:
+        raise HTTPException(status_code=403, detail="Access denied: Site belongs to another organization")
     lab = Lab(site_id=req.site_id, name=req.name, network_subnet=req.network_subnet or "")
     db.add(lab)
     db.commit()
@@ -363,6 +372,11 @@ def get_device_detail(
     device = db.query(Device).filter(Device.id == device_id).first()
     if not device:
         raise HTTPException(status_code=404, detail="Device not found")
+
+    if user.role != "SuperAdmin":
+        dev_org_id = device.lab.site.org_id if (device.lab and device.lab.site) else None
+        if dev_org_id and dev_org_id != user.org_id:
+            raise HTTPException(status_code=403, detail="Access denied: Device belongs to another organization")
 
     software = db.query(DeviceSoftware).filter(DeviceSoftware.device_id == device.id).all()
     drivers = db.query(DeviceDriver).filter(DeviceDriver.device_id == device.id).all()

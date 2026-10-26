@@ -95,31 +95,54 @@ async def import_intelligence_bundle(
     content = await bundle_file.read()
     try:
         with zipfile.ZipFile(BytesIO(content)) as zf:
+            # Prevent Zip Slip / path traversal attacks
+            for file_name in zf.namelist():
+                if ".." in file_name or file_name.startswith("/") or file_name.startswith("\\"):
+                    raise HTTPException(status_code=400, detail="Insecure archive detected: path traversal filename rejected.")
+
             if "manifest.json" not in zf.namelist() or "signature.sig" not in zf.namelist():
                 raise HTTPException(status_code=400, detail="Invalid bundle structure: missing manifest or signature.")
 
-            manifest_bytes = zf.read("manifest.json")
-            signature = zf.read("signature.sig").decode("utf-8").strip()
+            try:
+                manifest_bytes = zf.read("manifest.json")
+                signature = zf.read("signature.sig").decode("utf-8").strip()
+            except UnicodeDecodeError:
+                raise HTTPException(status_code=400, detail="Invalid bundle signature encoding.")
 
             if not verify_payload_signature(manifest_bytes, signature):
                 raise HTTPException(status_code=403, detail="Bundle signature verification failed! Untrusted or tampered bundle.")
 
-            data = json.loads(manifest_bytes.decode("utf-8"))
+            try:
+                data = json.loads(manifest_bytes.decode("utf-8"))
+            except (json.JSONDecodeError, UnicodeDecodeError):
+                raise HTTPException(status_code=400, detail="Manifest contains invalid or malformed JSON.")
+
+            if not isinstance(data, dict):
+                raise HTTPException(status_code=400, detail="Manifest root must be a JSON object.")
 
             # Ingest vulnerabilities
             vuln_count = 0
             for v in data.get("vulnerabilities", []):
+                if not isinstance(v, dict) or "cve_id" not in v:
+                    continue
                 exists = db.query(VulnerabilityCatalog).filter(VulnerabilityCatalog.cve_id == v["cve_id"]).first()
                 if not exists:
-                    db.add(VulnerabilityCatalog(**v))
+                    # Filter only columns present in model
+                    valid_keys = {"cve_id", "app_name", "affected_versions_expr", "cvss_score", "severity", "fixed_in_version", "summary"}
+                    filtered_v = {k: v[k] for k in valid_keys if k in v}
+                    db.add(VulnerabilityCatalog(**filtered_v))
                     vuln_count += 1
 
             # Ingest threats
             threat_count = 0
             for t in data.get("threats", []):
+                if not isinstance(t, dict) or "sha256" not in t:
+                    continue
                 exists = db.query(ThreatReputation).filter(ThreatReputation.sha256 == t["sha256"]).first()
                 if not exists:
-                    db.add(ThreatReputation(**t))
+                    valid_keys = {"sha256", "vt_status", "vt_score", "positives_count", "total_engines"}
+                    filtered_t = {k: t[k] for k in valid_keys if k in t}
+                    db.add(ThreatReputation(**filtered_t))
                     threat_count += 1
                 else:
                     exists.vt_status = t.get("vt_status", exists.vt_status)

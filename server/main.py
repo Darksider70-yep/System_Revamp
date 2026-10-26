@@ -18,6 +18,9 @@ from server.app.api.threats_api import router as threats_router
 from server.app.api.exposure_api import router as exposure_router
 from server.app.api.offline_api import router as offline_router
 from server.app.api.metrics_api import router as metrics_router
+from server.app.core.logging_config import setup_logging
+from server.app.core.middleware import CorrelationIdMiddleware
+from server.app.core.error_handlers import register_error_handlers
 
 from contextlib import asynccontextmanager
 
@@ -27,12 +30,18 @@ async def lifespan(app: FastAPI):
     seed_initial_admin()
     yield
 
+# Initialize structured logging
+setup_logging()
+
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
     description="Enterprise Fleet Management Server for System Revamp",
     lifespan=lifespan,
 )
+
+# Global Enterprise Middleware
+app.add_middleware(CorrelationIdMiddleware)
 
 # CORS setup
 app.add_middleware(
@@ -42,6 +51,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Register Enterprise Exception Handlers
+register_error_handlers(app)
 
 # Include Routers
 app.include_router(auth_router)

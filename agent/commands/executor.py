@@ -32,6 +32,12 @@ def execute_scan_drivers(params: dict, dry_run: bool) -> Tuple[bool, Dict[str, A
         )
         log = res.stdout + ("\n" + res.stderr if res.stderr else "")
         return res.returncode == 0, {"returncode": res.returncode}, log
+    except subprocess.TimeoutExpired as e:
+        return False, {"error": "timeout", "timeout_seconds": e.timeout}, f"Driver scan timed out after {e.timeout}s"
+    except FileNotFoundError:
+        return False, {"error": "executable_not_found"}, "Command 'pnputil' not found on system PATH."
+    except PermissionError as e:
+        return False, {"error": "permission_denied"}, f"Insufficient permissions to scan devices: {e}"
     except Exception as e:
         return False, {"error": str(e)}, str(e)
 
@@ -102,6 +108,12 @@ def execute_enable_device(params: dict, dry_run: bool) -> Tuple[bool, Dict[str, 
         ps_log = res_ps.stdout + ("\n" + res_ps.stderr if res_ps.stderr else "")
         success = (res_ps.returncode == 0)
         return success, {"returncode": res_ps.returncode, "device_id": device_id, "method": "powershell"}, f"{log}\n{ps_log}"
+    except subprocess.TimeoutExpired as e:
+        return False, {"error": "timeout", "timeout_seconds": e.timeout}, f"Device enable timed out after {e.timeout}s"
+    except FileNotFoundError:
+        return False, {"error": "executable_not_found"}, "Required system command not found on PATH."
+    except PermissionError as e:
+        return False, {"error": "permission_denied"}, f"Insufficient permissions to enable device: {e}"
     except Exception as e:
         return False, {"error": str(e)}, str(e)
 
@@ -198,6 +210,12 @@ def execute_upgrade_package(params: dict, dry_run: bool) -> Tuple[bool, Dict[str
             return False, {"returncode": res.returncode, "package_id": package_id, "reason": "elevation_required"}, "Installer failed with exit code 1. Administrator elevation required to install system-wide software."
 
         return False, {"returncode": res.returncode, "package_id": package_id}, log.strip() if log.strip() else f"Winget upgrade exited with return code {res.returncode}"
+    except subprocess.TimeoutExpired as e:
+        return False, {"error": "timeout", "timeout_seconds": e.timeout}, f"Package upgrade timed out after {e.timeout}s"
+    except FileNotFoundError:
+        return False, {"error": "executable_not_found"}, "Windows Package Manager ('winget') not found on system PATH."
+    except PermissionError as e:
+        return False, {"error": "permission_denied"}, f"Insufficient permissions to execute package upgrade: {e}"
     except Exception as e:
         return False, {"error": str(e)}, str(e)
 
