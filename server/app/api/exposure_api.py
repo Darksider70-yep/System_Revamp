@@ -17,7 +17,17 @@ router = APIRouter(prefix="/api/v2/exposure", tags=["Exposure Assessment"])
 def generate_exposure_ticket(
     device_id: str = Query(...),
     user: AdminUser = Depends(get_current_admin),
+    db: Session = Depends(get_db),
 ):
+    device = db.query(Device).filter(Device.id == device_id).first()
+    if not device:
+        raise HTTPException(status_code=404, detail="Device not found")
+
+    if user.role != "SuperAdmin":
+        dev_org_id = device.lab.site.org_id if (device.lab and device.lab.site) else None
+        if dev_org_id and dev_org_id != user.org_id:
+            raise HTTPException(status_code=403, detail="Access denied: Device belongs to another organization")
+
     ticket = issue_ticket_token(device_id, ttl_seconds=30)
     return {"ticket": ticket, "expires_in": 30}
 
