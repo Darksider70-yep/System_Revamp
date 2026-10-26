@@ -45,14 +45,37 @@ export function App() {
   const [remediationTarget, setRemediationTarget] = useState(null);
   const [isWindowVisible, setIsWindowVisible] = useState(true);
 
-  // Subscribe to window visibility changes from Electron for background throttling
+  // Subscribe to window visibility and app close changes from Electron
   useEffect(() => {
+    // 1. Electron onAppClosed IPC event
+    let unsubClose = null;
+    if (window.electronAPI?.windowControls?.onAppClosed) {
+      unsubClose = window.electronAPI.windowControls.onAppClosed(() => {
+        desktopApi.logout();
+        setCurrentUser(null);
+        setActiveMode('endpoint');
+      });
+    }
+
+    // 2. Standard web/Electron beforeunload event
+    const handleBeforeUnload = () => {
+      desktopApi.logout();
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+
+    // 3. Window visibility changes
+    let unsubVis = null;
     if (window.electronAPI?.windowControls?.onVisibilityChange) {
-      const unsub = window.electronAPI.windowControls.onVisibilityChange((visible) => {
+      unsubVis = window.electronAPI.windowControls.onVisibilityChange((visible) => {
         setIsWindowVisible(visible);
       });
-      return unsub;
     }
+
+    return () => {
+      if (unsubClose) unsubClose();
+      if (unsubVis) unsubVis();
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
   }, []);
 
   // Check server health, active session & Electron IPC

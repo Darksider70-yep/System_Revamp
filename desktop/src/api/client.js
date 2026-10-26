@@ -4,7 +4,8 @@ const DEFAULT_SERVER_URL = "http://127.0.0.1:8000";
 class DesktopApiClient {
   constructor() {
     this.serverUrl = localStorage.getItem("sr_desktop_server_url") || DEFAULT_SERVER_URL;
-    this.accessToken = localStorage.getItem("sr_access_token") || null;
+    // Session token: stored in sessionStorage so closing the application window terminates the fleet session
+    this.accessToken = sessionStorage.getItem("sr_access_token") || null;
     this.isServerOnline = false;
   }
 
@@ -30,7 +31,7 @@ class DesktopApiClient {
 
   getCurrentUser() {
     try {
-      const stored = localStorage.getItem("sr_user");
+      const stored = sessionStorage.getItem("sr_user");
       return stored ? JSON.parse(stored) : null;
     } catch {
       return null;
@@ -67,9 +68,9 @@ class DesktopApiClient {
       if (res.ok && data.access_token) {
         this.accessToken = data.access_token;
         this.isServerOnline = true;
-        localStorage.setItem("sr_access_token", data.access_token);
+        sessionStorage.setItem("sr_access_token", data.access_token);
         if (data.user) {
-          localStorage.setItem("sr_user", JSON.stringify(data.user));
+          sessionStorage.setItem("sr_user", JSON.stringify(data.user));
         }
         return { success: true, user: data.user };
       }
@@ -87,7 +88,7 @@ class DesktopApiClient {
     try {
       const user = await this.request('/api/v2/auth/me');
       if (user && user.email) {
-        localStorage.setItem("sr_user", JSON.stringify(user));
+        sessionStorage.setItem("sr_user", JSON.stringify(user));
         return user;
       }
     } catch {}
@@ -115,9 +116,9 @@ class DesktopApiClient {
       if (res.ok && data.access_token) {
         this.accessToken = data.access_token;
         this.isServerOnline = true;
-        localStorage.setItem("sr_access_token", data.access_token);
+        sessionStorage.setItem("sr_access_token", data.access_token);
         if (data.user) {
-          localStorage.setItem("sr_user", JSON.stringify(data.user));
+          sessionStorage.setItem("sr_user", JSON.stringify(data.user));
         }
         return { success: true, user: data.user };
       }
@@ -129,6 +130,9 @@ class DesktopApiClient {
 
   logout() {
     this.accessToken = null;
+    sessionStorage.removeItem("sr_access_token");
+    sessionStorage.removeItem("sr_user");
+    // Also clean up any legacy localStorage remnants
     localStorage.removeItem("sr_access_token");
     localStorage.removeItem("sr_user");
   }

@@ -18,6 +18,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.on('window:visibility-change', listener);
       return () => ipcRenderer.removeListener('window:visibility-change', listener);
     },
+    onAppClosed: (callback) => {
+      const listener = () => callback();
+      ipcRenderer.on('window:app-closed', listener);
+      return () => ipcRenderer.removeListener('window:app-closed', listener);
+    },
   },
 
   // System & Telemetry Scanner

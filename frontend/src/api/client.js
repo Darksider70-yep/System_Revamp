@@ -2,24 +2,28 @@ const API_BASE_URL = process.env.REACT_APP_SERVER_URL || "http://127.0.0.1:8000"
 
 class ApiClient {
   constructor() {
-    this.accessToken = localStorage.getItem("sr_access_token") || null;
-    this.refreshToken = localStorage.getItem("sr_refresh_token") || null;
-    this.user = JSON.parse(localStorage.getItem("sr_user") || "null");
+    this.accessToken = sessionStorage.getItem("sr_access_token") || null;
+    this.refreshToken = sessionStorage.getItem("sr_refresh_token") || null;
+    this.user = JSON.parse(sessionStorage.getItem("sr_user") || "null");
   }
 
   setSession(accessToken, refreshToken, user) {
     this.accessToken = accessToken;
     this.refreshToken = refreshToken;
     this.user = user;
-    localStorage.setItem("sr_access_token", accessToken);
-    localStorage.setItem("sr_refresh_token", refreshToken);
-    localStorage.setItem("sr_user", JSON.stringify(user));
+    sessionStorage.setItem("sr_access_token", accessToken);
+    sessionStorage.setItem("sr_refresh_token", refreshToken);
+    sessionStorage.setItem("sr_user", JSON.stringify(user));
   }
 
   clearSession() {
     this.accessToken = null;
     this.refreshToken = null;
     this.user = null;
+    sessionStorage.removeItem("sr_access_token");
+    sessionStorage.removeItem("sr_refresh_token");
+    sessionStorage.removeItem("sr_user");
+    // Also prune any legacy localStorage keys
     localStorage.removeItem("sr_access_token");
     localStorage.removeItem("sr_refresh_token");
     localStorage.removeItem("sr_user");

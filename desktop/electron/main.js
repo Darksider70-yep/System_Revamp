@@ -133,6 +133,9 @@ function createWindow() {
 
   // Close to Tray behavior
   mainWindow.on('close', (event) => {
+    // Notify renderer that the application window is closing so fleet admin is logged out
+    mainWindow?.webContents?.send('window:app-closed');
+
     if (!isQuitting) {
       event.preventDefault();
       mainWindow.hide();
