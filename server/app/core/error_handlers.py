@@ -25,6 +25,7 @@ def _format_error_response(
     message: str,
     request: Request,
     details: Dict[str, Any] = None,
+    headers: Dict[str, str] = None,
 ) -> JSONResponse:
     req_id = _get_request_id(request)
     now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
@@ -38,8 +39,10 @@ def _format_error_response(
             "timestamp": now_iso,
         },
     }
-    headers = {"X-Request-ID": req_id}
-    return JSONResponse(status_code=status_code, content=content, headers=headers)
+    resp_headers = {"X-Request-ID": req_id}
+    if headers:
+        resp_headers.update(headers)
+    return JSONResponse(status_code=status_code, content=content, headers=resp_headers)
 
 
 async def system_revamp_exception_handler(request: Request, exc: SystemRevampException) -> JSONResponse:
@@ -87,6 +90,7 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException) 
         message=msg,
         request=request,
         details=details,
+        headers=getattr(exc, "headers", None),
     )
 
 

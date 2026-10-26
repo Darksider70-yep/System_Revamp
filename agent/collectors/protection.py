@@ -56,8 +56,9 @@ def check_authenticode_signature(exe_path: str) -> Tuple[str, str]:
         return "Unsigned", ""
 
     try:
+        clean_path = str(exe_path).replace("'", "''")
         ps_cmd = (
-            f"$sig = Get-AuthenticodeSignature -LiteralPath '{exe_path}'; "
+            f"$sig = Get-AuthenticodeSignature -LiteralPath '{clean_path}'; "
             "$signer = if ($sig.SignerCertificate) { $sig.SignerCertificate.Subject } else { '' }; "
             "[PSCustomObject]@{ Status = $sig.Status.ToString(); Signer = $signer } | ConvertTo-Json -Compress"
         )

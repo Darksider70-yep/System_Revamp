@@ -221,6 +221,11 @@ class ApiClient {
       method: "POST",
     });
   }
+
+  // Real Vulnerability & Exposure Assessment
+  getDeviceVulnerabilityAssessment(deviceId) {
+    return this.request(`/api/v2/exposure/assessment/${deviceId}`);
+  }
 }
 
 export const api = new ApiClient();

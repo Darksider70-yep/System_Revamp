@@ -1,8 +1,10 @@
+import json
 import pyotp
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 from server.app.core.database import get_db
 from server.app.core.config import settings
+from server.app.core.rate_limiter import login_ip_limiter, login_account_limiter
 from server.app.models.models import AdminUser, AuditLog, Organization, Site, Lab
 from server.app.schemas.schemas import (
     LoginRequest,
@@ -14,7 +16,7 @@ from server.app.schemas.schemas import (
     SetupStatusResponse,
     InitialSetupRequest,
 )
-from server.app.auth.password import verify_password, hash_password
+from server.app.auth.password import verify_password, hash_password, validate_password_complexity
 from server.app.auth.jwt_handler import create_access_token, create_refresh_token, decode_token
 from server.app.auth.rbac import get_current_admin
 
@@ -40,10 +42,11 @@ def initial_setup(request: InitialSetupRequest, db: Session = Depends(get_db)):
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Initial setup has already been completed. Use /api/v2/auth/login to sign in.",
         )
-    if len(request.admin_password) < 8:
+    is_valid, msg = validate_password_complexity(request.admin_password)
+    if not is_valid:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Admin password must be at least 8 characters long.",
+            detail=msg,
         )
 
     # Create root organization
@@ -104,9 +107,54 @@ def initial_setup(request: InitialSetupRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(request: LoginRequest, db: Session = Depends(get_db)):
-    user = db.query(AdminUser).filter(AdminUser.email == request.email.lower()).first()
+def login(request: LoginRequest, http_req: Request, db: Session = Depends(get_db)):
+    client_ip = http_req.client.host if http_req.client else "127.0.0.1"
+    email_key = request.email.lower().strip()
+
+    # 1. Enforce IP-based rate limiting
+    is_ip_limited, ip_retry_after = login_ip_limiter.is_rate_limited(client_ip)
+    if is_ip_limited:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Too many login attempts from this IP address. Please retry in {ip_retry_after} seconds.",
+            headers={"Retry-After": str(ip_retry_after)},
+        )
+
+    # 2. Enforce account-based brute-force lockout
+    is_acc_limited, acc_retry_after = login_account_limiter.is_rate_limited(email_key)
+    if is_acc_limited:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Account temporarily locked due to repeated failed login attempts. Retry in {acc_retry_after} seconds.",
+            headers={"Retry-After": str(acc_retry_after)},
+        )
+
+    user = db.query(AdminUser).filter(AdminUser.email == email_key).first()
     if not user or not verify_password(request.password, user.password_hash):
+        # Record failed attempt against rate limiters
+        login_ip_limiter.record_attempt(client_ip)
+        login_account_limiter.record_attempt(email_key)
+
+        # Audit log failed authentication event for SOC/SIEM alerting
+        audit_org_id = user.org_id if user else None
+        if not audit_org_id:
+            first_org = db.query(Organization).first()
+            audit_org_id = first_org.id if first_org else None
+
+        if audit_org_id:
+            db.add(
+                AuditLog(
+                    org_id=audit_org_id,
+                    user_id=user.id if user else "anonymous",
+                    action="admin_login_failed",
+                    target_type="admin_user",
+                    target_id=user.id if user else "unregistered",
+                    ip_address=client_ip,
+                    details_json=json.dumps({"attempted_email": email_key, "client_ip": client_ip, "reason": "invalid_credentials"}),
+                )
+            )
+            db.commit()
+
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
@@ -116,6 +164,9 @@ def login(request: LoginRequest, db: Session = Depends(get_db)):
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Account is deactivated",
         )
+
+    # Reset account failed attempt counter upon successful credential verification
+    login_account_limiter.reset(email_key)
 
     # If TOTP is enabled on the account, check code
     if user.totp_enabled:

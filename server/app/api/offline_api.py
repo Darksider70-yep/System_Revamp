@@ -159,6 +159,10 @@ async def import_intelligence_bundle(
         raise HTTPException(status_code=400, detail="Uploaded file is not a valid ZIP archive.")
 
 
+ALLOWED_INSTALLER_EXTENSIONS = {".exe", ".msi", ".zip", ".tar.gz", ".deb", ".rpm", ".pkg", ".dmg"}
+MAX_INSTALLER_SIZE_BYTES = 500 * 1024 * 1024  # 500 MB max installer size
+
+
 @router.post("/installers/upload")
 async def upload_installer(
     app_name: str = Form(...),
@@ -167,11 +171,36 @@ async def upload_installer(
     user: AdminUser = Depends(require_role(["SuperAdmin", "OrgAdmin"])),
     db: Session = Depends(get_db),
 ):
-    """Uploads an application installer into the central server's LAN cache."""
+    """Uploads an application installer into the central server's LAN cache with strict security checks."""
+    import re
+    from pathlib import Path
+
+    raw_filename = installer_file.filename or "installer.exe"
+    clean_filename = Path(raw_filename).name
+    # Strip directory traversal and special metacharacters
+    clean_filename = re.sub(r"[^a-zA-Z0-9_.-]", "_", clean_filename)
+
+    # Validate file extension
+    file_ext = Path(clean_filename).suffix.lower()
+    if clean_filename.lower().endswith(".tar.gz"):
+        file_ext = ".tar.gz"
+
+    if file_ext not in ALLOWED_INSTALLER_EXTENSIONS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Disallowed installer file format '{file_ext}'. Allowed formats: {sorted(list(ALLOWED_INSTALLER_EXTENSIONS))}",
+        )
+
     content = await installer_file.read()
+    if len(content) > MAX_INSTALLER_SIZE_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"Installer file exceeds maximum allowed size of {MAX_INSTALLER_SIZE_BYTES // (1024 * 1024)}MB.",
+        )
+
     sha256_hash = hashlib.sha256(content).hexdigest()
 
-    file_path = settings.INSTALLER_DIR / f"{sha256_hash}_{installer_file.filename}"
+    file_path = settings.INSTALLER_DIR / f"{sha256_hash}_{clean_filename}"
     with open(file_path, "wb") as f:
         f.write(content)
 
@@ -179,7 +208,7 @@ async def upload_installer(
         app_name=app_name,
         version=version,
         sha256=sha256_hash,
-        filename=installer_file.filename,
+        filename=clean_filename,
         file_size_bytes=len(content),
         storage_path=str(file_path),
         approved_by=user.email,
@@ -190,7 +219,7 @@ async def upload_installer(
     return {
         "message": f"Installer for {app_name} v{version} uploaded and cached.",
         "sha256": sha256_hash,
-        "filename": installer_file.filename,
+        "filename": clean_filename,
     }
 
 

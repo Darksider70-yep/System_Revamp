@@ -66,6 +66,14 @@ class Settings(BaseModel):
     VT_RATE_LIMIT_PER_MINUTE: int = 4
     AUTH_RATE_LIMIT_PER_MINUTE: int = 15
     AGENT_POLL_INTERVAL_MINUTES: int = 5
+    
+    # CORS Security
+    ALLOWED_ORIGINS: list = Field(default_factory=lambda: [
+        origin.strip() for origin in os.getenv(
+            "ALLOWED_ORIGINS",
+            "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:8000,http://127.0.0.1:8000"
+        ).split(",") if origin.strip()
+    ])
 
 
 settings = Settings()

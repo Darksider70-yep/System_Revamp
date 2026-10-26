@@ -327,6 +327,11 @@ class DesktopApiClient {
     const live = await this.request(`/api/v2/admin/audit-logs?limit=${limit}`);
     return Array.isArray(live) ? live : [];
   }
+
+  // Real Vulnerability & Exposure Assessment
+  async getDeviceVulnerabilityAssessment(deviceId) {
+    return await this.request(`/api/v2/exposure/assessment/${deviceId}`);
+  }
 }
 
 export const desktopApi = new DesktopApiClient();

@@ -20,6 +20,7 @@ from server.app.api.offline_api import router as offline_router
 from server.app.api.metrics_api import router as metrics_router
 from server.app.core.logging_config import setup_logging
 from server.app.core.middleware import CorrelationIdMiddleware
+from server.app.core.security_headers import SecurityHeadersMiddleware
 from server.app.core.error_handlers import register_error_handlers
 
 from contextlib import asynccontextmanager
@@ -40,16 +41,18 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Global Enterprise Middleware
+# Global Enterprise Middleware (LIFO order: SecurityHeaders wraps outer-most)
 app.add_middleware(CorrelationIdMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
 
-# CORS setup
+# Hardened CORS setup
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
+    allow_origins=settings.ALLOWED_ORIGINS if settings.ENV == "production" else ["*"],
+    allow_credentials=True if settings.ENV == "production" else False,
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
     allow_headers=["*"],
+    expose_headers=["X-Request-ID", "X-Response-Time-Ms"],
 )
 
 # Register Enterprise Exception Handlers
