@@ -75,6 +75,9 @@ class Settings(BaseModel):
         ).split(",") if origin.strip()
     ])
 
+    # Distributed Caching & Rate Limiting (Redis Backend)
+    REDIS_URL: Optional[str] = os.getenv("REDIS_URL", None)
+
 
 settings = Settings()
 settings.STORAGE_DIR.mkdir(parents=True, exist_ok=True)

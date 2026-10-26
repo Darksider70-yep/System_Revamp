@@ -1,0 +1,44 @@
+name: System Revamp v2.0 - Enterprise CI & Quality Guard
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci-guard-and-tests:
+    name: Verify Real Data Integrity & Enterprise Test Suite
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run CI Guard (Verify No Mocks, No Placeholder CVEs, UI Integrity)
+        run: |
+          python scripts/verify_no_mocks.py
+
+      - name: Run Enterprise Automated Test Suite
+        env:
+          APP_ENV: testing
+          DATABASE_URL: sqlite:///:memory:
+          SECRET_KEY: test_secret_key_hex_32_characters_for_ci_runner_0000000000000
+          DEVICE_SIGNING_KEY: test_device_signing_key_hex_32_characters_for_ci_runner_0
+        run: |
+          pytest -v

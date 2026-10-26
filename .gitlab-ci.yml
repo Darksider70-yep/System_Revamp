@@ -1,0 +1,36 @@
+stages:
+  - lint-and-guard
+  - test
+
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  APP_ENV: "testing"
+  DATABASE_URL: "sqlite:///:memory:"
+  SECRET_KEY: "test_secret_key_hex_32_characters_for_gitlab_runner_00000000"
+  DEVICE_SIGNING_KEY: "test_device_signing_key_hex_32_characters_for_gitlab_runner"
+
+cache:
+  paths:
+    - .cache/pip
+
+default:
+  image: python:3.11-slim
+  before_script:
+    - python -m pip install --upgrade pip
+    - pip install -r requirements.txt
+
+ci_guard:
+  stage: lint-and-guard
+  script:
+    - python scripts/verify_no_mocks.py
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "develop"'
+
+pytest_suite:
+  stage: test
+  script:
+    - pytest -v
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "develop"'
