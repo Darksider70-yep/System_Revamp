@@ -27,7 +27,7 @@ pub struct CanaryIncident {
 }
 
 /// Computes the Shannon entropy of a byte slice: H(X) = -sum( P(x) * log2(P(x)) )
-/// Output range: 0.0 (completely uniform/empty) to 8.0 (completely random / encrypted)
+/// Output range: 0.0 (uniform/repetitive) to 8.0 (completely random / encrypted)
 pub fn calculate_shannon_entropy(bytes: &[u8]) -> f64 {
     if bytes.is_empty() {
         return 0.0;
@@ -51,12 +51,33 @@ pub fn calculate_shannon_entropy(bytes: &[u8]) -> f64 {
     entropy
 }
 
+/// Opens a file with shared read/write access so locked files under active tampering can be examined
+pub fn open_file_shared(path: &Path) -> std::io::Result<File> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        // FILE_SHARE_READ (1) | FILE_SHARE_WRITE (2) | FILE_SHARE_DELETE (4) = 7
+        std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(7)
+            .open(path)
+    }
+    #[cfg(not(windows))]
+    {
+        File::open(path)
+    }
+}
+
 pub fn calculate_file_entropy(path: &Path) -> f64 {
-    if let Ok(mut file) = File::open(path) {
+    if !path.exists() {
+        return 0.0;
+    }
+
+    if let Ok(mut file) = open_file_shared(path) {
         let mut buffer = Vec::new();
         // Sample up to 1 MB for high-accuracy entropy calculation
         let mut take = (&mut file).take(1024 * 1024);
-        if take.read_to_end(&mut buffer).is_ok() {
+        if take.read_to_end(&mut buffer).is_ok() && !buffer.is_empty() {
             return calculate_shannon_entropy(&buffer);
         }
     }
@@ -70,13 +91,13 @@ pub fn identify_culprit_process(config: &CanaryConfig) -> Option<(u32, String, S
 
     let my_pid = std::process::id();
 
-    // Look for processes with non-zero CPU or write disk activity that aren't whitelisted
+    // Look for processes with active disk write activity that aren't whitelisted
     let mut candidates: Vec<_> = sys
         .processes()
         .iter()
         .filter(|(pid, proc)| {
             let pid_u32 = pid.as_u32();
-            if pid_u32 == my_pid || pid_u32 == 0 || pid_u32 == 4 {
+            if pid_u32 == my_pid || pid_u32 <= 4 {
                 return false;
             }
 
@@ -134,7 +155,10 @@ pub fn build_incident(
     };
 
     CanaryIncident {
-        incident_id: format!("inc-{}", hex::encode(sha2::Sha256::digest(Utc::now().to_rfc3339().as_bytes()))[..12].to_string()),
+        incident_id: format!(
+            "inc-{}",
+            hex::encode(sha2::Sha256::digest(Utc::now().to_rfc3339().as_bytes()))[..12].to_string()
+        ),
         timestamp: Utc::now().to_rfc3339(),
         canary_id: trap.id.clone(),
         filename: trap.filename.clone(),

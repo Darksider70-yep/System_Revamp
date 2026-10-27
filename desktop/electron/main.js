@@ -646,8 +646,28 @@ function setupIPC() {
       }
     } catch {}
 
+    // Fallback: Read persistent events from disk if in-memory list is empty
+    let fallbackIncidents = [...canaryState.incidents];
+    if (fallbackIncidents.length === 0) {
+      try {
+        const eventsLogPath = path.join(process.env.LOCALAPPDATA || '', 'SystemRevamp', 'canary_events.jsonl');
+        if (fs.existsSync(eventsLogPath)) {
+          const lines = fs.readFileSync(eventsLogPath, 'utf8').split('\n').filter(Boolean);
+          for (const line of lines.slice(-10).reverse()) {
+            try {
+              const parsed = JSON.parse(line);
+              if (parsed.type === 'CanaryBreached' && parsed.payload?.incident) {
+                fallbackIncidents.push(parsed.payload.incident);
+              }
+            } catch {}
+          }
+        }
+      } catch {}
+    }
+
     return {
       ...canaryState,
+      incidents: fallbackIncidents,
       traps,
       totalTraps: traps.length || canaryState.activeTraps,
     };

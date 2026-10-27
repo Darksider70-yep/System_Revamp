@@ -42,11 +42,23 @@ impl CanaryWatcher {
             }
         }
 
+        let mut active_watches = 0;
         for dir in &watched_dirs {
             if dir.exists() {
-                let _ = watcher.watch(dir, RecursiveMode::NonRecursive);
-                println!("[*] Watching canary perimeter directory: {:?}", dir);
+                match watcher.watch(dir, RecursiveMode::NonRecursive) {
+                    Ok(_) => {
+                        println!("[*] Watching canary perimeter sector: {:?}", dir);
+                        active_watches += 1;
+                    }
+                    Err(e) => {
+                        eprintln!("[!] Warning: Could not attach filesystem watcher to {:?}: {:?}", dir, e);
+                    }
+                }
             }
+        }
+
+        if active_watches == 0 {
+            eprintln!("[!] Warning: No active filesystem watches established. Decoy perimeter running in degraded mode.");
         }
 
         let traps_ref = Arc::clone(&self.traps);
@@ -69,7 +81,7 @@ impl CanaryWatcher {
                         for path in event.paths {
                             // Find if this path corresponds to one of our canaries
                             if let Some(trap) = traps_ref.iter().find(|t| t.path == path) {
-                                // Debounce rapid consecutive writes to the same file within 1 second
+                                // Debounce rapid consecutive writes to the same file within 800ms
                                 if let Some((ref last_p, ref last_t)) = last_event_time {
                                     if last_p == &path && last_t.elapsed() < Duration::from_millis(800) {
                                         continue;
@@ -77,7 +89,7 @@ impl CanaryWatcher {
                                 }
                                 last_event_time = Some((path.clone(), Instant::now()));
 
-                                let cfg = config_ref.lock().unwrap().clone();
+                                let cfg = config_ref.lock().unwrap_or_else(|e| e.into_inner()).clone();
                                 let mut incident = build_incident(trap, kind_str, &cfg);
 
                                 println!("\n[!] CRUMBLE WALL BREACH DETECTED!");
@@ -114,16 +126,15 @@ impl CanaryWatcher {
                             }
                         }
                     }
-                    Err(e) => eprintln!("[!] Watcher error: {:?}", e),
+                    Err(e) => eprintln!("[!] Watcher event channel error: {:?}", e),
                 }
             }
         });
 
-        // Keep watcher handle alive
+        // Keep watcher handle alive with periodic health broadcast
         loop {
             thread::sleep(Duration::from_secs(15));
-            // Heartbeat broadcast
-            let cfg = self.config.lock().unwrap().clone();
+            let cfg = self.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
             self.broadcaster.broadcast(&IpcMessage::Heartbeat {
                 status: "ACTIVE_MONITORING".to_string(),
                 active_traps: self.traps.len(),

@@ -28,7 +28,24 @@ pub fn calculate_sha256(path: &Path) -> Option<String> {
     if !path.is_file() {
         return None;
     }
-    let mut file = File::open(path).ok()?;
+
+    let mut file = match File::open(path) {
+        Ok(f) => f,
+        Err(_) => {
+            // Fallback for Windows: attempt open with shared read/write permissions
+            #[cfg(windows)]
+            {
+                use std::os::windows::fs::OpenOptionsExt;
+                match fs::OpenOptions::new().read(true).share_mode(7).open(path) {
+                    Ok(f) => f,
+                    Err(_) => return None,
+                }
+            }
+            #[cfg(not(windows))]
+            return None;
+        }
+    };
+
     let mut hasher = Sha256::new();
     let mut buffer = [0u8; 65536];
 
@@ -85,15 +102,43 @@ pub fn deploy_all_traps(config: &CanaryConfig) -> Vec<CanaryTrap> {
         }
     }
 
+    // 3. Fallback: If no traps could be deployed (e.g. sandbox or read-only profile), deploy in TEMP
+    if deployed.is_empty() {
+        eprintln!("[!] Warning: All primary decoy directories inaccessible. Activating TEMP fallback sector...");
+        let temp_dir = std::env::temp_dir().join("SystemRevampDecoys");
+        let _ = fs::create_dir_all(&temp_dir);
+
+        let fallback_bait = temp_dir.join(format!("{}_emergency_vault.kdbx", config.canary_prefix));
+        if let Some(trap) = deploy_mock_file(
+            &fallback_bait,
+            CanaryTier::OuterRansomware,
+            b"EMERGENCY-FALLBACK-CANARY-TOKEN-991203",
+        ) {
+            deployed.push(trap);
+        }
+    }
+
     // Save manifest to AppData
     save_manifest(&deployed);
     deployed
 }
 
-fn deploy_mock_file(path: &Path, tier: CanaryTier, content: &[u8]) -> Option<CanaryTrap> {
+pub fn deploy_mock_file(path: &Path, tier: CanaryTier, content: &[u8]) -> Option<CanaryTrap> {
     if !path.exists() {
-        if let Ok(mut file) = File::create(path) {
-            let _ = file.write_all(content);
+        if let Some(parent) = path.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        match File::create(path) {
+            Ok(mut file) => {
+                if file.write_all(content).is_err() {
+                    eprintln!("[!] Warning: Failed to write decoy payload to {:?}", path);
+                    return None;
+                }
+            }
+            Err(e) => {
+                eprintln!("[!] Warning: Could not create decoy file at {:?}: {:?}", path, e);
+                return None;
+            }
         }
     }
 
@@ -102,7 +147,7 @@ fn deploy_mock_file(path: &Path, tier: CanaryTier, content: &[u8]) -> Option<Can
     let filename = path.file_name()?.to_string_lossy().to_string();
 
     Some(CanaryTrap {
-        id: format!("canary-{}", hex::encode(&hash[..8])),
+        id: format!("canary-{}", hex::encode(&hash.as_bytes()[..4])),
         filename,
         path: path.to_path_buf(),
         tier,
@@ -112,7 +157,7 @@ fn deploy_mock_file(path: &Path, tier: CanaryTier, content: &[u8]) -> Option<Can
     })
 }
 
-fn get_manifest_path() -> PathBuf {
+pub fn get_manifest_path() -> PathBuf {
     if let Some(local_app_data) = std::env::var_os("LOCALAPPDATA") {
         PathBuf::from(local_app_data).join("SystemRevamp").join("canary_manifest.json")
     } else {

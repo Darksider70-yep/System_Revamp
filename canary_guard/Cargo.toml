@@ -5,6 +5,14 @@ edition = "2021"
 authors = ["System Revamp Security Team"]
 description = "High-performance Crumble Wall & Canary Tripwire Daemon for System Revamp"
 
+[lib]
+name = "canary_guard"
+path = "src/lib.rs"
+
+[[bin]]
+name = "canary-guard"
+path = "src/main.rs"
+
 [dependencies]
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"

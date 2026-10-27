@@ -1,16 +1,9 @@
-mod config;
-mod containment;
-mod forensics;
-mod ipc;
-mod traps;
-mod watcher;
-
-use config::CanaryConfig;
-use ipc::IpcBroadcaster;
+use canary_guard::config::CanaryConfig;
+use canary_guard::ipc::IpcBroadcaster;
+use canary_guard::traps::deploy_all_traps;
+use canary_guard::watcher::CanaryWatcher;
 use std::env;
 use std::sync::{Arc, Mutex};
-use traps::deploy_all_traps;
-use watcher::CanaryWatcher;
 
 fn print_banner() {
     println!(r#"

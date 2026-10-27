@@ -2,12 +2,15 @@ use crate::config::CanaryConfig;
 use crate::forensics::CanaryIncident;
 use serde::{Deserialize, Serialize};
 use std::ffi::OsStr;
+use std::fs::{self, OpenOptions};
+use std::io::Write;
 use std::os::windows::ffi::OsStrExt;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 use windows::core::PCWSTR;
-use windows::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE};
+use windows::Win32::Foundation::{CloseHandle, GetLastError, HANDLE, INVALID_HANDLE_VALUE};
 use windows::Win32::Storage::FileSystem::{ReadFile, WriteFile, PIPE_ACCESS_DUPLEX};
 use windows::Win32::System::Pipes::{
     ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe,
@@ -57,6 +60,39 @@ pub struct InboundCommand {
     pub pid: Option<u32>,
 }
 
+pub fn get_fallback_log_path() -> PathBuf {
+    if let Some(local_app_data) = std::env::var_os("LOCALAPPDATA") {
+        PathBuf::from(local_app_data)
+            .join("SystemRevamp")
+            .join("canary_events.jsonl")
+    } else {
+        PathBuf::from("canary_events.jsonl")
+    }
+}
+
+pub fn append_to_fallback_log(json_line: &str) {
+    let log_path = get_fallback_log_path();
+    if let Some(parent) = log_path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+
+    // Rotate log if it exceeds 5MB to avoid disk bloat
+    if let Ok(metadata) = fs::metadata(&log_path) {
+        if metadata.len() > 5 * 1024 * 1024 {
+            let backup = log_path.with_extension("jsonl.old");
+            let _ = fs::rename(&log_path, backup);
+        }
+    }
+
+    if let Ok(mut file) = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&log_path)
+    {
+        let _ = writeln!(file, "{}", json_line);
+    }
+}
+
 #[derive(Clone)]
 pub struct IpcBroadcaster {
     clients: Arc<Mutex<Vec<SendHandle>>>,
@@ -74,10 +110,13 @@ impl IpcBroadcaster {
 
     pub fn broadcast(&self, msg: &IpcMessage) {
         if let Ok(mut json_str) = serde_json::to_string(msg) {
+            // Write to persistent fallback buffer first so events are never lost
+            append_to_fallback_log(&json_str);
+
             json_str.push('\n');
             let bytes = json_str.as_bytes();
 
-            let mut clients = self.clients.lock().unwrap();
+            let mut clients = self.clients.lock().unwrap_or_else(|e| e.into_inner());
             clients.retain(|&handle| unsafe {
                 let mut bytes_written = 0u32;
                 let success = WriteFile(
@@ -117,7 +156,12 @@ impl IpcBroadcaster {
                     );
 
                     if pipe_handle == INVALID_HANDLE_VALUE {
-                        thread::sleep(Duration::from_millis(500));
+                        let err = GetLastError();
+                        eprintln!(
+                            "[!] Failed to create Named Pipe (Error code: {:#x}). Backing off...",
+                            err.0
+                        );
+                        thread::sleep(Duration::from_millis(1000));
                         continue;
                     }
 
@@ -126,7 +170,7 @@ impl IpcBroadcaster {
                     if connected.is_ok() {
                         let send_handle = SendHandle::from_handle(pipe_handle);
                         {
-                            let mut clients = clients_ref.lock().unwrap();
+                            let mut clients = clients_ref.lock().unwrap_or_else(|e| e.into_inner());
                             clients.push(send_handle);
                         }
 
@@ -148,6 +192,7 @@ impl IpcBroadcaster {
                                             if let Some(val) = cmd.value {
                                                 if let Ok(mut c) = cfg.lock() {
                                                     c.auto_contain = val;
+                                                    println!("[*] Auto-containment toggled via IPC: {}", val);
                                                 }
                                             }
                                         }
