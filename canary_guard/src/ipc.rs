@@ -1,0 +1,167 @@
+use crate::config::CanaryConfig;
+use crate::forensics::CanaryIncident;
+use serde::{Deserialize, Serialize};
+use std::ffi::OsStr;
+use std::os::windows::ffi::OsStrExt;
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::Duration;
+use windows::core::PCWSTR;
+use windows::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE};
+use windows::Win32::Storage::FileSystem::{ReadFile, WriteFile, PIPE_ACCESS_DUPLEX};
+use windows::Win32::System::Pipes::{
+    ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe,
+    PIPE_READMODE_BYTE, PIPE_TYPE_BYTE, PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
+};
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct SendHandle(pub isize);
+unsafe impl Send for SendHandle {}
+unsafe impl Sync for SendHandle {}
+
+impl SendHandle {
+    pub fn from_handle(h: HANDLE) -> Self {
+        Self(h.0 as isize)
+    }
+
+    pub fn to_handle(self) -> HANDLE {
+        HANDLE(self.0 as *mut _)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "type", content = "payload")]
+pub enum IpcMessage {
+    Heartbeat {
+        status: String,
+        active_traps: usize,
+        auto_contain_enabled: bool,
+    },
+    CanaryBreached {
+        incident: CanaryIncident,
+    },
+    ContainmentExecuted {
+        pid: u32,
+        result: String,
+    },
+    StatusResponse {
+        traps: Vec<String>,
+        auto_contain: bool,
+    },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct InboundCommand {
+    pub command: String,
+    pub value: Option<bool>,
+    pub pid: Option<u32>,
+}
+
+#[derive(Clone)]
+pub struct IpcBroadcaster {
+    clients: Arc<Mutex<Vec<SendHandle>>>,
+}
+
+unsafe impl Send for IpcBroadcaster {}
+unsafe impl Sync for IpcBroadcaster {}
+
+impl IpcBroadcaster {
+    pub fn new() -> Self {
+        Self {
+            clients: Arc::new(Mutex::new(Vec::new())),
+        }
+    }
+
+    pub fn broadcast(&self, msg: &IpcMessage) {
+        if let Ok(mut json_str) = serde_json::to_string(msg) {
+            json_str.push('\n');
+            let bytes = json_str.as_bytes();
+
+            let mut clients = self.clients.lock().unwrap();
+            clients.retain(|&handle| unsafe {
+                let mut bytes_written = 0u32;
+                let success = WriteFile(
+                    handle.to_handle(),
+                    Some(bytes),
+                    Some(&mut bytes_written),
+                    None,
+                );
+                success.is_ok()
+            });
+        }
+    }
+
+    pub fn start_server(
+        &self,
+        pipe_name: &str,
+        config: Arc<Mutex<CanaryConfig>>,
+    ) {
+        let pipe_wide: Vec<u16> = OsStr::new(pipe_name)
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+        let clients_ref = Arc::clone(&self.clients);
+
+        thread::spawn(move || {
+            loop {
+                unsafe {
+                    let pipe_handle = CreateNamedPipeW(
+                        PCWSTR(pipe_wide.as_ptr()),
+                        PIPE_ACCESS_DUPLEX,
+                        PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
+                        PIPE_UNLIMITED_INSTANCES,
+                        4096,
+                        4096,
+                        0,
+                        None,
+                    );
+
+                    if pipe_handle == INVALID_HANDLE_VALUE {
+                        thread::sleep(Duration::from_millis(500));
+                        continue;
+                    }
+
+                    // Wait for client to connect
+                    let connected = ConnectNamedPipe(pipe_handle, None);
+                    if connected.is_ok() {
+                        let send_handle = SendHandle::from_handle(pipe_handle);
+                        {
+                            let mut clients = clients_ref.lock().unwrap();
+                            clients.push(send_handle);
+                        }
+
+                        // Spawn client reader loop
+                        let cfg = Arc::clone(&config);
+                        thread::spawn(move || {
+                            let raw_handle = send_handle.to_handle();
+                            let mut buffer = [0u8; 1024];
+                            let mut bytes_read = 0u32;
+                            while ReadFile(
+                                raw_handle,
+                                Some(&mut buffer),
+                                Some(&mut bytes_read),
+                                None,
+                            ).is_ok() && bytes_read > 0 {
+                                if let Ok(cmd_str) = std::str::from_utf8(&buffer[..bytes_read as usize]) {
+                                    if let Ok(cmd) = serde_json::from_str::<InboundCommand>(cmd_str.trim()) {
+                                        if cmd.command == "toggle_auto_contain" {
+                                            if let Some(val) = cmd.value {
+                                                if let Ok(mut c) = cfg.lock() {
+                                                    c.auto_contain = val;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            let _ = DisconnectNamedPipe(raw_handle);
+                            let _ = CloseHandle(raw_handle);
+                        });
+                    } else {
+                        let _ = CloseHandle(pipe_handle);
+                    }
+                }
+            }
+        });
+    }
+}

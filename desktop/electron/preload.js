@@ -70,4 +70,21 @@ contextBridge.exposeInMainWorld('electronAPI', {
     syncNow: () => ipcRenderer.invoke('fleet:syncNow'),
     startLocalServer: () => ipcRenderer.invoke('fleet:startLocalServer'),
   },
+
+  // Crumble Wall & Canary Guard (Rust Daemon)
+  canary: {
+    getStatus: () => ipcRenderer.invoke('canary:getStatus'),
+    toggleAutoContain: (enabled) => ipcRenderer.invoke('canary:toggleAutoContain', enabled),
+    deployTraps: () => ipcRenderer.invoke('canary:deployTraps'),
+    onBreachAlert: (callback) => {
+      const listener = (event, data) => callback(data);
+      ipcRenderer.on('canary:breach-alert', listener);
+      return () => ipcRenderer.removeListener('canary:breach-alert', listener);
+    },
+    onHeartbeat: (callback) => {
+      const listener = (event, data) => callback(data);
+      ipcRenderer.on('canary:heartbeat', listener);
+      return () => ipcRenderer.removeListener('canary:heartbeat', listener);
+    },
+  },
 });

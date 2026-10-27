@@ -3,6 +3,7 @@ const path = require('path');
 const os = require('os');
 const { exec, spawn } = require('child_process');
 const fs = require('fs');
+const net = require('net');
 
 // Global safety & error handling: Prevent unhandled rejections from terminating the Electron runtime
 process.on('uncaughtException', (err) => {
@@ -23,6 +24,78 @@ let securityState = {
   scanReport: null,
   isScanning: false,
 };
+
+// Rust Canary Guard IPC state
+let canaryClient = null;
+let canaryState = {
+  connected: false,
+  autoContain: false,
+  activeTraps: 9,
+  incidents: [],
+};
+
+function connectToCanaryGuard() {
+  if (canaryClient) {
+    try { canaryClient.destroy(); } catch {}
+  }
+
+  const pipePath = '\\\\.\\pipe\\SystemRevampCanary';
+  try {
+    canaryClient = net.createConnection(pipePath, () => {
+      console.log('[Canary Guard] Successfully connected to Rust Named Pipe');
+      canaryState.connected = true;
+    });
+
+    let buffer = '';
+    canaryClient.on('data', (data) => {
+      buffer += data.toString();
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        try {
+          const msg = JSON.parse(line.trim());
+          if (msg.type === 'CanaryBreached') {
+            const inc = msg.payload.incident;
+            canaryState.incidents.unshift(inc);
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send('canary:breach-alert', inc);
+            }
+            try {
+              new Notification({
+                title: '🚨 CRUMBLE WALL BREACH DETECTED!',
+                body: `Decoy [${inc.filename}] was ${inc.event_kind} by ${inc.culprit_process_name || 'Unknown'} (PID: ${inc.culprit_pid || '?'})`
+              }).show();
+            } catch {}
+          } else if (msg.type === 'Heartbeat') {
+            canaryState.connected = true;
+            canaryState.activeTraps = msg.payload.active_traps;
+            canaryState.autoContain = msg.payload.auto_contain_enabled;
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send('canary:heartbeat', msg.payload);
+            }
+          }
+        } catch (e) {
+          console.warn('[Canary Guard] JSON parse notice:', e.message);
+        }
+      }
+    });
+
+    canaryClient.on('error', () => {
+      canaryState.connected = false;
+      setTimeout(connectToCanaryGuard, 5000);
+    });
+
+    canaryClient.on('close', () => {
+      canaryState.connected = false;
+      setTimeout(connectToCanaryGuard, 5000);
+    });
+  } catch (err) {
+    canaryState.connected = false;
+    setTimeout(connectToCanaryGuard, 5000);
+  }
+}
 
 // Persistent scan cache handlers
 function getCacheFilePath() {
@@ -562,6 +635,46 @@ function setupIPC() {
   ipcMain.handle('fleet:startLocalServer', async () => {
     return await startLocalBackend();
   });
+
+  // Crumble Wall & Canary Guard (Rust Daemon)
+  ipcMain.handle('canary:getStatus', () => {
+    let traps = [];
+    try {
+      const manifestPath = path.join(process.env.LOCALAPPDATA || '', 'SystemRevamp', 'canary_manifest.json');
+      if (fs.existsSync(manifestPath)) {
+        traps = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+      }
+    } catch {}
+
+    return {
+      ...canaryState,
+      traps,
+      totalTraps: traps.length || canaryState.activeTraps,
+    };
+  });
+
+  ipcMain.handle('canary:toggleAutoContain', (event, enabled) => {
+    canaryState.autoContain = enabled;
+    if (canaryClient && canaryState.connected) {
+      try {
+        canaryClient.write(JSON.stringify({ command: 'toggle_auto_contain', value: enabled }) + '\n');
+      } catch {}
+    }
+    return canaryState.autoContain;
+  });
+
+  ipcMain.handle('canary:deployTraps', () => {
+    return new Promise((resolve) => {
+      const exePath = path.resolve(__dirname, '../../agent/bin/canary-guard.exe');
+      if (fs.existsSync(exePath)) {
+        exec(`"${exePath}" --install-only`, (err, stdout) => {
+          resolve({ success: !err, output: stdout });
+        });
+      } else {
+        resolve({ success: false, message: 'canary-guard.exe not found' });
+      }
+    });
+  });
 }
 
 // On-demand local FastAPI Fleet server launcher (Only runs if user needs local fleet controller)
@@ -604,6 +717,9 @@ app.whenReady().then(() => {
   setupIPC();
   createWindow();
   createTray();
+
+  // Connect to the Rust Canary Guard Named Pipe
+  connectToCanaryGuard();
 
   // 2. Only run initial background scan if machine has zero prior scan telemetry
   if (!securityState.scanReport) {
