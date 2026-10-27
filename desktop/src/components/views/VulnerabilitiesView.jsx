@@ -20,8 +20,10 @@ export function VulnerabilitiesView({ software = [], onUpgradeSoftware }) {
     setCurrentPage(1);
   }, [searchQuery]);
 
+  const safeSoftware = useMemo(() => (Array.isArray(software) ? software.filter(Boolean) : []), [software]);
+
   const filtered = useMemo(() => {
-    return software.filter((app) => {
+    return safeSoftware.filter((app) => {
       if (!searchQuery) return true;
       const q = searchQuery.toLowerCase();
       return (
@@ -30,7 +32,7 @@ export function VulnerabilitiesView({ software = [], onUpgradeSoftware }) {
         app.winget_id?.toLowerCase().includes(q)
       );
     });
-  }, [software, searchQuery]);
+  }, [safeSoftware, searchQuery]);
 
   const effectivePageSize = pageSize === 'all' ? (filtered.length || 1) : pageSize;
   const totalPages = Math.max(1, Math.ceil(filtered.length / effectivePageSize));
@@ -42,10 +44,10 @@ export function VulnerabilitiesView({ software = [], onUpgradeSoftware }) {
   }, [filtered, currentPage, pageSize]);
 
   const outdated = useMemo(() => {
-    return software.filter(
+    return safeSoftware.filter(
       (app) => app.available_version && app.available_version !== app.version
     );
-  }, [software]);
+  }, [safeSoftware]);
 
   const handleUpgrade = async (wingetId) => {
     if (!wingetId) return;

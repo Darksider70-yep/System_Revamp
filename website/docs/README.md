@@ -36,6 +36,7 @@ graph TD
         API["api_reference.md<br/>Authoritative REST, SSE & Sequence Diagrams"]
         SDK["PYTHON_SDK_EXAMPLES.md<br/>Python SDK Client & Automation Scripts"]
         Driver["driver_and_protection_engine.md<br/>CIM PnP Diagnostics & Authenticode"]
+        Canary["canary_guard_and_crumble_wall.md<br/>Rust Canary Guard, Entropy & Auto-Containment"]
         AirGap["offline_and_remediation.md<br/>Air-Gapped Sync & Staged Rollouts"]
         Migrate["LEGACY_MIGRATION_GUIDE.md<br/>Altiris, Intune, JumpCloud & v1 Migration"]
     end
@@ -66,15 +67,16 @@ graph TD
 | [**Architecture Decision Records**](ADR.md) | Architects, Principal Engineers | Formal record of fundamental technical choices (outbound-only, hybrid DB, HMAC command signing, keyless CVE connectors, ephemeral SSE tickets). |
 | [**Production Setup Guide**](setup_and_installation.md) | SysAdmins, DevOps Engineers | Server deployment (systemd / Nginx / SSL), database configuration (SQLite / PostgreSQL), and agent setup. |
 | [**Enterprise Bulk Deployment**](ENTERPRISE_DEPLOYMENT_GPO.md) | Windows Domain Admins, IT Specialists | Bulk provisioning via Active Directory GPO startup scripts, Microsoft Intune Win32 apps, SCCM, and Ansible. |
-| [**High Availability & Failover**](HIGH_AVAILABILITY.md) | SREs, Enterprise Cloud Architects | Tier 4 topology (>10k hosts), PostgreSQL Patroni streaming replication, RTO < 30s failover, load balancing, and jitter backoff. |
-| [**Monitoring & Observability**](MONITORING_AND_OBSERVABILITY.md) | SREs, On-Call Engineers | Prometheus `/metrics`, Alertmanager P1-P3 rules, Grafana dashboard blueprints, SLOs/Error Budgets, and Loki log aggregation. |
+| [**High Availability & Failover**](HIGH_AVAILABILITY.md) | SREs, Enterprise Cloud Architects | Tier 4 topology (>10k hosts), PostgreSQL 16 Patroni streaming replication, RTO < 30s failover, load balancing, Redis PresenceCache, and streaming telemetry bus. |
+| [**Monitoring & Observability**](MONITORING_AND_OBSERVABILITY.md) | SREs, SOC Operators, On-Call Engineers | Prometheus `/metrics`, Alertmanager P1-P3 rules, Grafana dashboard blueprints, SLOs, ArcSight CEF:0, RFC-5424 Syslog, Splunk HEC, STIX 2.1 threat sharing, and HMAC-SHA256 signed SecOps webhooks. |
 | [**Operations & Runbook**](OPERATIONS_AND_RUNBOOK.md) | Site Reliability Engineers, Support | Daily health checks, SQLite hot backups (`VACUUM INTO`), log rotation, secret rotation, and incident SOPs. |
 | [**Incident Response & War Games**](INCIDENT_RESPONSE_PLAYBOOK.md) | Incident Commanders, SecOps, CISO | Severity escalation matrix, fleet-wide malware playbooks, blameless post-mortem templates, comms, and quarterly war games. |
 | [**Production Deployment Checklist**](DEPLOYMENT_CHECKLIST.md) | Release Managers, QA, CISO | Gate 1 (Security Pre-Flight), Gate 2 (Capacity Planning), Gate 3 (Operations), and Executive Sign-Off Template. |
 | [**Versioning & Upgrades**](VERSIONING_AND_UPGRADES.md) | DevOps, Support Leads | Strict SemVer 2.0 semantics, client-server compatibility matrix, canary agent rollouts, watchdog auto-rollback, and blue-green server upgrades. |
-| [**API Reference Manual**](api_reference.md) | Backend & Integration Developers | REST/SSE specifications, visual sequence diagrams, OpenAPI schemas, per-endpoint rate limits, and webhook integration. |
+| [**API Reference Manual**](api_reference.md) | Backend & Integration Developers | REST/SSE specifications, SCIM 2.0 user lifecycle, OIDC SSO, SIEM exports, sequence diagrams, OpenAPI schemas, and rate limits. |
 | [**Python SDK & Automation**](PYTHON_SDK_EXAMPLES.md) | DevOps, Scripting Engineers | Reusable Python SDK client wrapper, automated offline fleet checking, bulk remediation dispatch, and streaming SSE consumers. |
 | [**Driver & Protection Engine**](driver_and_protection_engine.md) | Security Analysts, Hardware Techs | CIM PnP hardware diagnostics, Microsoft Setup Class GUIDs, problem error codes, and local Authenticode verification. |
+| [**Canary Guard & Crumble Wall**](canary_guard_and_crumble_wall.md) | SecOps, Security Analysts, Endpoint Engineers | Native Rust deception engine (`canary-guard.exe`), multi-tier decoys, Shannon entropy analysis ($H(X) > 7.2$), `NtSuspendProcess` rogue process auto-containment, and Named Pipe IPC. |
 | [**Air-Gapped Sync & Remediation**](offline_and_remediation.md) | Air-Gap Operators, Lab Managers | Signed intelligence bundle export/import, LAN installer cache, dry-run simulation mode, and HMAC command dispatch. |
 | [**Legacy Migration & Cutover**](LEGACY_MIGRATION_GUIDE.md) | IT Directors, Systems Engineers | Strategic migration and replacement playbooks for Symantec Altiris, Microsoft Intune/SCCM coexistence, JumpCloud, and v1.0. |
 | [**Cryptographic Key Management**](KEY_MANAGEMENT.md) | CISO, Cryptographic Engineers | Key hierarchy, 256-bit CSPRNG storage, HSM PKCS#11 guidance, Shamir secret sharing escrow, and zero-downtime rotation. |

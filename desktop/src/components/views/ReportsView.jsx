@@ -12,11 +12,16 @@ import { desktopApi } from '../../api/client';
 
 export function ReportsView() {
   const [downloading, setDownloading] = useState(null);
+  const [exportError, setExportError] = useState(null);
 
   const handleExportCSV = async (type) => {
     setDownloading(type);
+    setExportError(null);
     try {
       const csvData = await desktopApi.generateCSV(type);
+      if (!csvData) {
+        throw new Error('No report records available for export.');
+      }
       const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -25,6 +30,10 @@ export function ReportsView() {
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      console.error('[ReportsView] CSV Export failure:', err);
+      setExportError(err.message || 'Report generation interrupted. Check server connection.');
     } finally {
       setDownloading(null);
     }

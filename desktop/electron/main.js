@@ -80,7 +80,7 @@ function connectToCanaryGuard() {
             }
             try {
               new Notification({
-                title: '🚨 CRUMBLE WALL BREACH DETECTED!',
+                title: 'CRUMBLE WALL BREACH DETECTED!',
                 body: `Decoy [${inc.filename}] was ${inc.event_kind} by ${inc.culprit_process_name || 'Unknown'} (PID: ${inc.culprit_pid || '?'})`
               }).show();
             } catch {}
@@ -250,7 +250,7 @@ function createTray() {
       },
       { type: 'separator' },
       {
-        label: '🛡️ Open Dashboard',
+        label: 'Open Dashboard',
         click: () => {
           if (mainWindow) {
             mainWindow.show();
@@ -259,7 +259,7 @@ function createTray() {
         },
       },
       {
-        label: '⚡ Run Quick Scan',
+        label: 'Run Quick Scan',
         click: () => {
           if (mainWindow) {
             mainWindow.show();
@@ -282,7 +282,7 @@ function createTray() {
       },
       { type: 'separator' },
       {
-        label: '❌ Exit Protection',
+        label: 'Exit Protection',
         click: () => {
           isQuitting = true;
           app.quit();

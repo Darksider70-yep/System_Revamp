@@ -18,8 +18,8 @@ import { RemediationView } from './components/views/RemediationView';
 import { ReportsView } from './components/views/ReportsView';
 import { EnrollmentView } from './components/views/EnrollmentView';
 import { AuthView } from './components/views/AuthView';
-
 import { desktopApi } from './api/client';
+import { ViewErrorBoundary } from './components/ViewErrorBoundary';
 
 export function App() {
   const [activeMode, setActiveMode] = useState('endpoint'); // 'endpoint' | 'fleet'
@@ -364,117 +364,122 @@ export function App() {
             overflow: 'hidden',
           }}
         >
-          {/* Unauthenticated Fleet Gate */}
+          <ViewErrorBoundary
+            viewKey={`${activeMode}-${currentTab}`}
+            onFallbackNavigate={() => handleSwitchMode('endpoint')}
+          >
+            {/* Unauthenticated Fleet Gate */}
             {activeMode === 'fleet' && !currentUser && (
-            <AuthView
-              onAuthSuccess={handleAuthSuccess}
-              onBackToEndpoint={() => handleSwitchMode('endpoint')}
-            />
-          )}
+              <AuthView
+                onAuthSuccess={handleAuthSuccess}
+                onBackToEndpoint={() => handleSwitchMode('endpoint')}
+              />
+            )}
 
-          {/* Endpoint Views (Always Accessible) */}
-          {activeMode === 'endpoint' && currentTab === 'protection' && (
-            <ProtectionCenter
-              scanReport={scanReport}
-              isScanning={isScanning}
-              realtimeProtected={realtimeProtected}
-              onStartScan={handleStartScan}
-              onNavigate={setCurrentTab}
-            />
-          )}
+            {/* Endpoint Views (Always Accessible) */}
+            {activeMode === 'endpoint' && currentTab === 'protection' && (
+              <ProtectionCenter
+                scanReport={scanReport}
+                isScanning={isScanning}
+                realtimeProtected={realtimeProtected}
+                onStartScan={handleStartScan}
+                onNavigate={setCurrentTab}
+              />
+            )}
 
-          {activeMode === 'endpoint' && currentTab === 'scanner' && (
-            <ScanView
-              isScanning={isScanning}
-              scanProgress={scanProgress}
-              scanReport={scanReport}
-              onStartScan={handleStartScan}
-              onCancelScan={handleCancelScan}
-              onNavigate={setCurrentTab}
-            />
-          )}
+            {activeMode === 'endpoint' && currentTab === 'scanner' && (
+              <ScanView
+                isScanning={isScanning}
+                scanProgress={scanProgress}
+                scanReport={scanReport}
+                onStartScan={handleStartScan}
+                onCancelScan={handleCancelScan}
+                onNavigate={setCurrentTab}
+              />
+            )}
 
-          {activeMode === 'endpoint' && currentTab === 'drivers' && (
-            <DriversView
-              drivers={drivers.length > 0 ? drivers : scanReport?.drivers || []}
-              onRemediateDriver={handleRemediateDriver}
-              onStartScan={() => handleStartScan('quick')}
-              isScanning={isScanning}
-            />
-          )}
+            {activeMode === 'endpoint' && currentTab === 'drivers' && (
+              <DriversView
+                drivers={Array.isArray(drivers) && drivers.length > 0 ? drivers : (scanReport?.drivers || [])}
+                onRemediateDriver={handleRemediateDriver}
+                onStartScan={() => handleStartScan('quick')}
+                isScanning={isScanning}
+              />
+            )}
 
-          {activeMode === 'endpoint' && currentTab === 'software' && (
-            <VulnerabilitiesView
-              software={software.length > 0 ? software : scanReport?.software || []}
-              onUpgradeSoftware={handleUpgradeSoftware}
-            />
-          )}
+            {activeMode === 'endpoint' && currentTab === 'software' && (
+              <VulnerabilitiesView
+                software={Array.isArray(software) && software.length > 0 ? software : (scanReport?.software || [])}
+                onUpgradeSoftware={handleUpgradeSoftware}
+              />
+            )}
 
-          {activeMode === 'endpoint' && currentTab === 'threats' && (
-            <ThreatsView software={software.length > 0 ? software : scanReport?.software || []} />
-          )}
+            {activeMode === 'endpoint' && currentTab === 'threats' && (
+              <ThreatsView software={Array.isArray(software) && software.length > 0 ? software : (scanReport?.software || [])} />
+            )}
 
-          {activeMode === 'endpoint' && currentTab === 'remediation' && (
-            <RemediationView
-              targetSoftware={remediationTarget}
-              onClearTarget={() => setRemediationTarget(null)}
-              localSoftware={software.length > 0 ? software : scanReport?.software || []}
-              onUpgradeSoftware={handleUpgradeSoftware}
-              onNavigate={setCurrentTab}
-            />
-          )}
+            {activeMode === 'endpoint' && currentTab === 'remediation' && (
+              <RemediationView
+                targetSoftware={remediationTarget}
+                onClearTarget={() => setRemediationTarget(null)}
+                localSoftware={Array.isArray(software) && software.length > 0 ? software : (scanReport?.software || [])}
+                onUpgradeSoftware={handleUpgradeSoftware}
+                onNavigate={setCurrentTab}
+              />
+            )}
 
-          {/* Fleet Views (Authenticated Gate) */}
-          {activeMode === 'fleet' && currentUser && (
-            <>
-              {currentTab === 'fleet-overview' && (
-                <OverviewView onNavigate={setCurrentTab} />
-              )}
+            {/* Fleet Views (Authenticated Gate) */}
+            {activeMode === 'fleet' && currentUser && (
+              <>
+                {currentTab === 'fleet-overview' && (
+                  <OverviewView onNavigate={setCurrentTab} />
+                )}
 
-              {currentTab === 'fleet-devices' && (
-                <DevicesView />
-              )}
+                {currentTab === 'fleet-devices' && (
+                  <DevicesView />
+                )}
 
-              {currentTab === 'fleet-software' && (
-                <FleetSoftwareView onStartRemediation={handleStartRemediation} />
-              )}
+                {currentTab === 'fleet-software' && (
+                  <FleetSoftwareView onStartRemediation={handleStartRemediation} />
+                )}
 
-              {currentTab === 'fleet-drivers' && (
-                <DriversView
-                  drivers={drivers.length > 0 ? drivers : scanReport?.drivers || []}
-                  onRemediateDriver={handleRemediateDriver}
-                  onStartScan={() => handleStartScan('quick')}
-                  isScanning={isScanning}
-                />
-              )}
+                {currentTab === 'fleet-drivers' && (
+                  <DriversView
+                    drivers={Array.isArray(drivers) && drivers.length > 0 ? drivers : (scanReport?.drivers || [])}
+                    onRemediateDriver={handleRemediateDriver}
+                    onStartScan={() => handleStartScan('quick')}
+                    isScanning={isScanning}
+                  />
+                )}
 
-              {currentTab === 'fleet-remediation' && (
-                <RemediationView
-                  targetSoftware={remediationTarget}
-                  onClearTarget={() => setRemediationTarget(null)}
-                  localSoftware={software.length > 0 ? software : scanReport?.software || []}
-                  onUpgradeSoftware={handleUpgradeSoftware}
-                  onNavigate={setCurrentTab}
-                />
-              )}
+                {currentTab === 'fleet-remediation' && (
+                  <RemediationView
+                    targetSoftware={remediationTarget}
+                    onClearTarget={() => setRemediationTarget(null)}
+                    localSoftware={Array.isArray(software) && software.length > 0 ? software : (scanReport?.software || [])}
+                    onUpgradeSoftware={handleUpgradeSoftware}
+                    onNavigate={setCurrentTab}
+                  />
+                )}
 
-              {currentTab === 'fleet-reports' && (
-                <ReportsView />
-              )}
+                {currentTab === 'fleet-reports' && (
+                  <ReportsView />
+                )}
 
-              {currentTab === 'fleet-enrollment' && (
-                <EnrollmentView />
-              )}
-            </>
-          )}
+                {currentTab === 'fleet-enrollment' && (
+                  <EnrollmentView />
+                )}
+              </>
+            )}
 
-          {/* Settings (Shared) */}
-          {currentTab === 'settings' && (
-            <SettingsView
-              refreshRate={refreshRate}
-              onChangeRefreshRate={setRefreshRate}
-            />
-          )}
+            {/* Settings (Shared) */}
+            {currentTab === 'settings' && (
+              <SettingsView
+                refreshRate={refreshRate}
+                onChangeRefreshRate={setRefreshRate}
+              />
+            )}
+          </ViewErrorBoundary>
         </main>
       </div>
     </div>

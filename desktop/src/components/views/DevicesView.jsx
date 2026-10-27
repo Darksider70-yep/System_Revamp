@@ -44,12 +44,16 @@ export function DevicesView() {
 
   const handleCopyInstallCommand = () => {
     const cmd = "irm http://127.0.0.1:8000/install-agent.ps1 | iex";
-    navigator.clipboard.writeText(cmd);
+    if (navigator?.clipboard?.writeText) {
+      navigator.clipboard.writeText(cmd).catch(() => {});
+    }
     setCopiedScript(true);
     setTimeout(() => setCopiedScript(false), 2200);
   };
 
-  const filtered = devices.filter((d) => {
+  const safeDevices = Array.isArray(devices) ? devices.filter(Boolean) : [];
+
+  const filtered = safeDevices.filter((d) => {
     if (filter === 'online' && d.status !== 'online') return false;
     if (filter === 'issues' && (d.risk_level === 'Low' && (!d.driver_issues || d.driver_issues === 0))) return false;
 

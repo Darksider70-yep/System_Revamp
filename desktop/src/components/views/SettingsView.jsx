@@ -20,10 +20,17 @@ export function SettingsView({ refreshRate, onChangeRefreshRate }) {
 
   const handleTestConnection = async () => {
     setTestingServer(true);
-    desktopApi.setServerUrl(serverUrl);
-    const isOnline = await desktopApi.checkServerHealth();
-    setTestingServer(false);
-    setServerStatus(isOnline ? 'online' : 'offline');
+    setServerStatus(null);
+    try {
+      desktopApi.setServerUrl(serverUrl.trim());
+      const isOnline = await desktopApi.checkServerHealth();
+      setServerStatus(isOnline ? 'online' : 'offline');
+    } catch (err) {
+      console.error('[SettingsView] Connection test error:', err);
+      setServerStatus('offline');
+    } finally {
+      setTestingServer(false);
+    }
   };
 
   const handleSave = () => {

@@ -16,7 +16,8 @@ import {
 import { authenticode } from '../../assets/illustrations';
 
 export function ThreatsView({ software = [] }) {
-  const verifiedCount = software.filter((s) => s.signature_status === 'Valid').length;
+  const safeSoftware = Array.isArray(software) ? software.filter(Boolean) : [];
+  const verifiedCount = safeSoftware.filter((s) => s.signature_status === 'Valid').length;
 
   const [canaryStatus, setCanaryStatus] = useState({
     connected: false,

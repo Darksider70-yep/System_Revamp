@@ -225,8 +225,11 @@ export function DriversView({ drivers = [], onRemediateDriver, onStartScan, isSc
     43: 'Windows stopped this device because it reported problems (Code 43).',
   };
 
-  // Bus categorizer helper
+  // Defensive Array & Bus categorizer helper
+  const safeDrivers = useMemo(() => (Array.isArray(drivers) ? drivers.filter(Boolean) : []), [drivers]);
+
   const getDeviceBus = (deviceId = '') => {
+    if (!deviceId || typeof deviceId !== 'string') return 'SYSTEM';
     const upper = deviceId.toUpperCase();
     if (upper.startsWith('PCI\\')) return 'PCI';
     if (upper.startsWith('USB\\') || upper.startsWith('USBSTOR\\')) return 'USB';
@@ -244,7 +247,7 @@ export function DriversView({ drivers = [], onRemediateDriver, onStartScan, isSc
     let acpiCount = 0;
     let otherCount = 0;
 
-    drivers.forEach((d) => {
+    safeDrivers.forEach((d) => {
       const hasIssue = d.status !== 'OK' || (d.errorCode && d.errorCode !== 0);
       if (hasIssue) issueCount++;
 
@@ -255,7 +258,7 @@ export function DriversView({ drivers = [], onRemediateDriver, onStartScan, isSc
       else otherCount++;
     });
 
-    const total = drivers.length;
+    const total = safeDrivers.length;
     const healthPercent = total > 0 ? Math.round(((total - issueCount) / total) * 100) : 100;
     const integrityScore = total > 0 ? Math.max(90, 100 - issueCount * 5) : 100;
 
@@ -269,11 +272,11 @@ export function DriversView({ drivers = [], onRemediateDriver, onStartScan, isSc
       healthPercent,
       integrityScore,
     };
-  }, [drivers]);
+  }, [safeDrivers]);
 
   // Filtered devices list
   const filteredDrivers = useMemo(() => {
-    return drivers.filter((d) => {
+    return safeDrivers.filter((d) => {
       const hasError = d.status !== 'OK' || (d.errorCode && d.errorCode !== 0);
       const bus = getDeviceBus(d.device_id);
 
@@ -292,7 +295,7 @@ export function DriversView({ drivers = [], onRemediateDriver, onStartScan, isSc
       }
       return true;
     });
-  }, [drivers, filter, searchQuery]);
+  }, [safeDrivers, filter, searchQuery]);
 
   // Paginated Drivers subset to ensure buttery-smooth 60fps scrolling and ultra-low DOM memory footprint
   const effectivePageSize = pageSize === 'all' ? (filteredDrivers.length || 1) : pageSize;
@@ -310,14 +313,16 @@ export function DriversView({ drivers = [], onRemediateDriver, onStartScan, isSc
       if (onRemediateDriver) {
         await onRemediateDriver(deviceId);
       }
+    } catch (err) {
+      console.error('[DriversView] Remediation error:', err);
     } finally {
       setFixingDeviceId(null);
     }
   };
 
   const handleCopyId = (deviceId) => {
-    if (navigator?.clipboard) {
-      navigator.clipboard.writeText(deviceId);
+    if (navigator?.clipboard?.writeText) {
+      navigator.clipboard.writeText(deviceId).catch(() => {});
       setCopiedId(deviceId);
       setTimeout(() => setCopiedId(null), 2000);
     }

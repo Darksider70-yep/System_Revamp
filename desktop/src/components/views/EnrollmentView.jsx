@@ -16,25 +16,44 @@ export function EnrollmentView() {
   const [labName, setLabName] = useState('Lab 1');
   const [maxUses, setMaxUses] = useState(50);
   const [isCreating, setIsCreating] = useState(false);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    desktopApi.getEnrollmentTokens().then(setTokens);
+    desktopApi.getEnrollmentTokens()
+      .then((res) => setTokens(Array.isArray(res) ? res.filter(Boolean) : []))
+      .catch((err) => {
+        console.error('[EnrollmentView] Failed to fetch tokens:', err);
+        setTokens([]);
+      });
   }, []);
 
   const handleCopy = (text, id) => {
-    navigator.clipboard.writeText(text);
+    if (navigator?.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).catch(() => {});
+    }
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
   };
 
   const handleCreateToken = async (e) => {
     e.preventDefault();
-    if (!tokenName) return;
+    if (!tokenName.trim()) return;
     setIsCreating(true);
-    const newToken = await desktopApi.createEnrollmentToken(tokenName, labName, maxUses);
-    setTokens((prev) => [newToken, ...prev]);
-    setTokenName('');
-    setIsCreating(false);
+    setError(null);
+    try {
+      const newToken = await desktopApi.createEnrollmentToken(tokenName.trim(), labName, maxUses);
+      if (newToken && newToken.id) {
+        setTokens((prev) => [newToken, ...(Array.isArray(prev) ? prev : [])]);
+        setTokenName('');
+      } else {
+        setError(newToken?.detail || 'Failed to create enrollment token. Verify server permissions.');
+      }
+    } catch (err) {
+      console.error('[EnrollmentView] Create token error:', err);
+      setError(err.message || 'Network error while generating token.');
+    } finally {
+      setIsCreating(false);
+    }
   };
 
   const psScript = `irm http://127.0.0.1:8000/install-agent.ps1 | iex`;
@@ -215,6 +234,24 @@ export function EnrollmentView() {
             <span>Generate Token</span>
           </button>
         </form>
+
+        {error && (
+          <div
+            style={{
+              padding: '10px 14px',
+              borderRadius: '6px',
+              background: 'rgba(239, 68, 68, 0.15)',
+              border: '1px solid rgba(239, 68, 68, 0.35)',
+              color: '#fca5a5',
+              fontSize: '12px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+            }}
+          >
+            <span>{error}</span>
+          </div>
+        )}
       </div>
 
       {/* Active Tokens List */}

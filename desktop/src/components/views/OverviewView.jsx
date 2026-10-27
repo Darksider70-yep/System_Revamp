@@ -15,23 +15,64 @@ import { fleetOperations } from '../../assets/illustrations';
 export function OverviewView({ onNavigate }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   const fetchOverview = async () => {
     setLoading(true);
-    const res = await desktopApi.getFleetOverview();
-    setData(res);
-    setLoading(false);
+    setError(null);
+    try {
+      const res = await desktopApi.getFleetOverview();
+      setData(res || { isConnected: false });
+    } catch (err) {
+      console.error('[OverviewView] Failed to fetch fleet overview:', err);
+      setError(err.message || 'Unable to query fleet telemetry');
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
     fetchOverview();
   }, []);
 
-  if (loading || !data) {
+  if (loading) {
     return (
       <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>
         <RefreshCw size={20} className="animate-spin" style={{ margin: '0 auto 10px' }} />
         <div>Connecting to fleet database...</div>
+      </div>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>
+        <AlertTriangle size={24} color="var(--color-amber)" style={{ margin: '0 auto 10px' }} />
+        <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px' }}>
+          Fleet Telemetry Unavailable
+        </div>
+        <div style={{ fontSize: '12px', color: 'var(--text-dim)', marginBottom: '16px' }}>
+          {error || 'Central fleet controller is currently unreachable.'}
+        </div>
+        <button
+          onClick={fetchOverview}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            padding: '8px 16px',
+            borderRadius: '4px',
+            background: 'var(--color-primary)',
+            color: '#040812',
+            border: 'none',
+            fontSize: '12px',
+            fontWeight: 700,
+            cursor: 'pointer',
+          }}
+        >
+          <RefreshCw size={13} />
+          <span>Retry Connection</span>
+        </button>
       </div>
     );
   }
