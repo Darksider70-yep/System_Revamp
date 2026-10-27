@@ -78,6 +78,18 @@ class Settings(BaseModel):
     # Distributed Caching & Rate Limiting (Redis Backend)
     REDIS_URL: Optional[str] = os.getenv("REDIS_URL", None)
 
+    # Enterprise Identity: SSO & OIDC (Microsoft Entra ID / Okta)
+    SSO_ENABLED: bool = os.getenv("SSO_ENABLED", "false").lower() in ("true", "1", "yes")
+    SSO_PROVIDER: str = os.getenv("SSO_PROVIDER", "entra_id")  # entra_id, okta, google, generic
+    SSO_CLIENT_ID: Optional[str] = os.getenv("SSO_CLIENT_ID", None)
+    SSO_CLIENT_SECRET: Optional[str] = os.getenv("SSO_CLIENT_SECRET", None)
+    SSO_ISSUER_URL: Optional[str] = os.getenv("SSO_ISSUER_URL", "https://login.microsoftonline.com/common/v2.0")
+    SSO_REDIRECT_URI: str = os.getenv("SSO_REDIRECT_URI", "http://localhost:8000/api/v2/auth/sso/callback")
+
+    # Enterprise Directory Sync: SCIM 2.0 (RFC 7644)
+    SCIM_ENABLED: bool = os.getenv("SCIM_ENABLED", "true").lower() in ("true", "1", "yes")
+    SCIM_BEARER_TOKEN: str = Field(default_factory=lambda: _get_or_create_secret("SCIM_BEARER_TOKEN", ".scim_token"))
+
 
 settings = Settings()
 settings.STORAGE_DIR.mkdir(parents=True, exist_ok=True)

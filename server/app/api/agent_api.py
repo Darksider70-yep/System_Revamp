@@ -80,6 +80,9 @@ def enroll_agent(request: AgentEnrollRequest, db: Session = Depends(get_db)):
         device.ip_address = request.ip_address or device.ip_address
         device.mac_address = request.mac_address or device.mac_address
         device.agent_version = request.agent_version
+        if request.device_public_key:
+            device.device_public_key = request.device_public_key
+        device.tpm_attested = bool(request.tpm_attested)
         device.is_enrolled = True
         device.is_online = True
     else:
@@ -92,6 +95,8 @@ def enroll_agent(request: AgentEnrollRequest, db: Session = Depends(get_db)):
             ip_address=request.ip_address or "",
             mac_address=request.mac_address or "",
             agent_version=request.agent_version,
+            device_public_key=request.device_public_key,
+            tpm_attested=bool(request.tpm_attested),
             is_enrolled=True,
             is_online=True,
             device_token_hash="temporary",

@@ -1,4 +1,5 @@
 import json
+from typing import Optional, Dict, Any
 import pyotp
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
@@ -15,10 +16,17 @@ from server.app.schemas.schemas import (
     AdminUserResponse,
     SetupStatusResponse,
     InitialSetupRequest,
+    SSOConfigResponse,
+    SSOCallbackRequest,
 )
 from server.app.auth.password import verify_password, hash_password, validate_password_complexity
 from server.app.auth.jwt_handler import create_access_token, create_refresh_token, decode_token
 from server.app.auth.rbac import get_current_admin
+from server.app.auth.sso import (
+    get_public_sso_config,
+    generate_sso_authorization_url,
+    process_sso_token_exchange,
+)
 
 router = APIRouter(prefix="/api/v2/auth", tags=["Admin Authentication"])
 
@@ -284,3 +292,40 @@ def get_current_user_profile(user: AdminUser = Depends(get_current_admin)):
         is_active=user.is_active,
         created_at=user.created_at,
     )
+
+
+# --- Enterprise Single Sign-On (SSO / OIDC) Endpoints ---
+
+@router.get("/sso/config", response_model=SSOConfigResponse)
+def get_sso_configuration():
+    """Returns public enterprise SSO settings for UI login buttons."""
+    return get_public_sso_config()
+
+
+@router.get("/sso/authorize")
+def sso_authorize_redirect(redirect_uri: Optional[str] = None):
+    """Generates an OIDC authorization URL with CSRF state token."""
+    auth_url, state = generate_sso_authorization_url(redirect_uri=redirect_uri)
+    return {
+        "authorization_url": auth_url,
+        "state": state,
+    }
+
+
+@router.post("/sso/callback", response_model=TokenResponse)
+def sso_callback(request: SSOCallbackRequest, db: Session = Depends(get_db)):
+    """Exchanges an authorization code for enterprise identity claims and returns access credentials."""
+    try:
+        token_data = process_sso_token_exchange(
+            code=request.code,
+            state=request.state,
+            db=db,
+            mock_claims=request.claims,
+        )
+        return TokenResponse(**token_data)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e),
+        )
+

@@ -129,6 +129,20 @@ class EnrollmentTokenResponse(BaseModel):
     is_revoked: bool
 
 
+class SSOConfigResponse(BaseModel):
+    enabled: bool
+    provider: str
+    provider_display_name: str
+    authorization_endpoint: str
+    callback_endpoint: str
+
+
+class SSOCallbackRequest(BaseModel):
+    code: str
+    state: str
+    claims: Optional[Dict[str, Any]] = None
+
+
 class AgentEnrollRequest(BaseModel):
     enrollment_token: str
     hostname: str
@@ -138,6 +152,8 @@ class AgentEnrollRequest(BaseModel):
     ip_address: Optional[str] = ""
     mac_address: Optional[str] = ""
     agent_version: str = "2.0.0"
+    device_public_key: Optional[str] = None
+    tpm_attested: Optional[bool] = False
 
 
 class AgentEnrollResponse(BaseModel):

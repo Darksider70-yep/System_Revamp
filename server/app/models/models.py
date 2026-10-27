@@ -90,6 +90,8 @@ class Device(Base):
     mac_address = Column(String(64), default="")
     
     device_token_hash = Column(String(255), nullable=False, index=True)
+    device_public_key = Column(Text, nullable=True)
+    tpm_attested = Column(Boolean, default=False)
     is_enrolled = Column(Boolean, default=True)
     is_online = Column(Boolean, default=False)
     last_heartbeat = Column(DateTime, default=utc_now)
@@ -144,6 +146,9 @@ class AdminUser(Base):
     role = Column(String(32), default="LabAdmin")  # SuperAdmin, OrgAdmin, LabAdmin, LabOperator
     totp_secret = Column(String(64), nullable=True)
     totp_enabled = Column(Boolean, default=False)
+    sso_provider = Column(String(32), nullable=True)  # entra_id, okta, google, generic
+    sso_sub = Column(String(255), nullable=True, index=True)
+    scim_external_id = Column(String(255), nullable=True, index=True)
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=utc_now)
 
