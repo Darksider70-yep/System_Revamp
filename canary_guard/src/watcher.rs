@@ -2,9 +2,9 @@ use crate::config::CanaryConfig;
 use crate::containment::execute_containment;
 use crate::forensics::build_incident;
 use crate::ipc::{IpcBroadcaster, IpcMessage};
-use crate::traps::CanaryTrap;
+use crate::traps::{calculate_sha256, CanaryTrap};
 use notify::{Config, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex};
@@ -32,7 +32,13 @@ impl CanaryWatcher {
 
     pub fn start(&self) -> Result<(), Box<dyn std::error::Error>> {
         let (tx, rx) = channel();
-        let mut watcher = RecommendedWatcher::new(tx, Config::default())?;
+        let mut watcher = match RecommendedWatcher::new(tx, Config::default()) {
+            Ok(w) => Some(w),
+            Err(e) => {
+                eprintln!("[!] Warning: Could not initialize RecommendedWatcher ({:?}). Operating in polling-only fallback mode.", e);
+                None
+            }
+        };
 
         // Collect unique parent directories of all traps
         let mut watched_dirs = HashSet::new();
@@ -43,28 +49,97 @@ impl CanaryWatcher {
         }
 
         let mut active_watches = 0;
-        for dir in &watched_dirs {
-            if dir.exists() {
-                match watcher.watch(dir, RecursiveMode::NonRecursive) {
-                    Ok(_) => {
-                        println!("[*] Watching canary perimeter sector: {:?}", dir);
-                        active_watches += 1;
-                    }
-                    Err(e) => {
-                        eprintln!("[!] Warning: Could not attach filesystem watcher to {:?}: {:?}", dir, e);
+        if let Some(ref mut w) = watcher {
+            for dir in &watched_dirs {
+                if dir.exists() {
+                    match w.watch(dir, RecursiveMode::NonRecursive) {
+                        Ok(_) => {
+                            println!("[*] Watching canary perimeter sector: {:?}", dir);
+                            active_watches += 1;
+                        }
+                        Err(e) => {
+                            eprintln!("[!] Warning: Could not attach filesystem watcher to {:?}: {:?}", dir, e);
+                        }
                     }
                 }
             }
         }
 
         if active_watches == 0 {
-            eprintln!("[!] Warning: No active filesystem watches established. Decoy perimeter running in degraded mode.");
+            println!("[!] Notice: Real-time IOCP watches active: 0. Dual-engine polling fallback will provide complete integrity coverage.");
+        } else {
+            println!("[+] Established {} active real-time IOCP filesystem sector watches.", active_watches);
         }
 
-        let traps_ref = Arc::clone(&self.traps);
         let config_ref = Arc::clone(&self.config);
         let broadcaster = self.broadcaster.clone();
 
+        // Shared map to track last incident timestamps per canary to debounce and avoid duplicate alerts
+        let last_incident_timestamps: Arc<Mutex<HashMap<String, Instant>>> =
+            Arc::new(Mutex::new(HashMap::new()));
+
+        let handle_breach = {
+            let config_ref = Arc::clone(&config_ref);
+            let broadcaster = broadcaster.clone();
+            let timestamps_ref = Arc::clone(&last_incident_timestamps);
+
+            move |trap: &CanaryTrap, event_kind: &str| {
+                // Debounce rapid duplicate notifications for same canary within 1.5 seconds
+                {
+                    let mut ts_map = timestamps_ref.lock().unwrap_or_else(|e| e.into_inner());
+                    if let Some(last_ts) = ts_map.get(&trap.id) {
+                        if last_ts.elapsed() < Duration::from_millis(1500) {
+                            return;
+                        }
+                    }
+                    ts_map.insert(trap.id.clone(), Instant::now());
+                }
+
+                let cfg = config_ref.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                let mut incident = build_incident(trap, event_kind, &cfg);
+
+                println!("\n[!] CRUMBLE WALL BREACH DETECTED!");
+                println!("    Canary ID:   {}", incident.canary_id);
+                println!("    File:        {:?}", incident.file_path);
+                println!("    Event:       {}", incident.event_kind);
+                println!("    Entropy:     {:.2} (Spike: {})", incident.shannon_entropy, incident.is_entropy_spike);
+
+                if let Some(pid) = incident.culprit_pid {
+                    println!("    Culprit PID: {} ({:?})", pid, incident.culprit_process_name);
+
+                    // Auto-containment execution
+                    if cfg.auto_contain {
+                        println!("    [+] Auto-Containment active: Executing '{}' on PID {}...", cfg.containment_action, pid);
+                        match execute_containment(
+                            pid,
+                            incident.culprit_process_name.as_deref(),
+                            &cfg.containment_action,
+                            &cfg,
+                        ) {
+                            Ok(msg) => {
+                                println!("    [SUCCESS] {}", msg);
+                                incident.containment_status = msg.clone();
+                                broadcaster.broadcast(&IpcMessage::ContainmentExecuted {
+                                    pid,
+                                    result: msg,
+                                });
+                            }
+                            Err(err) => {
+                                println!("    [ERROR] Containment failed: {}", err);
+                                incident.containment_status = format!("Failed: {}", err);
+                            }
+                        }
+                    }
+                }
+
+                // Broadcast breach incident over IPC to Electron & Python Agent
+                broadcaster.broadcast(&IpcMessage::CanaryBreached { incident });
+            }
+        };
+
+        // Engine A: Real-time event worker thread
+        let handle_breach_iocp = handle_breach.clone();
+        let traps_iocp = Arc::clone(&self.traps);
         thread::spawn(move || {
             let mut last_event_time: Option<(PathBuf, Instant)> = None;
 
@@ -79,9 +154,7 @@ impl CanaryWatcher {
                         };
 
                         for path in event.paths {
-                            // Find if this path corresponds to one of our canaries
-                            if let Some(trap) = traps_ref.iter().find(|t| t.path == path) {
-                                // Debounce rapid consecutive writes to the same file within 800ms
+                            if let Some(trap) = traps_iocp.iter().find(|t| t.path == path) {
                                 if let Some((ref last_p, ref last_t)) = last_event_time {
                                     if last_p == &path && last_t.elapsed() < Duration::from_millis(800) {
                                         continue;
@@ -89,49 +162,36 @@ impl CanaryWatcher {
                                 }
                                 last_event_time = Some((path.clone(), Instant::now()));
 
-                                let cfg = config_ref.lock().unwrap_or_else(|e| e.into_inner()).clone();
-                                let mut incident = build_incident(trap, kind_str, &cfg);
-
-                                println!("\n[!] CRUMBLE WALL BREACH DETECTED!");
-                                println!("    Canary ID:   {}", incident.canary_id);
-                                println!("    File:        {:?}", incident.file_path);
-                                println!("    Event:       {}", incident.event_kind);
-                                println!("    Entropy:     {:.2} (Spike: {})", incident.shannon_entropy, incident.is_entropy_spike);
-
-                                if let Some(pid) = incident.culprit_pid {
-                                    println!("    Culprit PID: {} ({:?})", pid, incident.culprit_process_name);
-
-                                    // Auto-containment trigger
-                                    if cfg.auto_contain {
-                                        println!("    [+] Auto-Containment active: Executing '{}' on PID {}...", cfg.containment_action, pid);
-                                        match execute_containment(pid, &cfg.containment_action, &cfg) {
-                                            Ok(msg) => {
-                                                println!("    [SUCCESS] {}", msg);
-                                                incident.containment_status = msg.clone();
-                                                broadcaster.broadcast(&IpcMessage::ContainmentExecuted {
-                                                    pid,
-                                                    result: msg,
-                                                });
-                                            }
-                                            Err(err) => {
-                                                println!("    [ERROR] Containment failed: {}", err);
-                                                incident.containment_status = format!("Failed: {}", err);
-                                            }
-                                        }
-                                    }
-                                }
-
-                                // Broadcast breach incident over IPC to Electron & Python Agent
-                                broadcaster.broadcast(&IpcMessage::CanaryBreached { incident });
+                                handle_breach_iocp(trap, kind_str);
                             }
                         }
                     }
-                    Err(e) => eprintln!("[!] Watcher event channel error: {:?}", e),
+                    Err(e) => eprintln!("[!] Watcher event channel notice: {:?}", e),
                 }
             }
         });
 
-        // Keep watcher handle alive with periodic health broadcast
+        // Engine B: Polling Fallback Loop (every 5 seconds)
+        // Eliminates IOCP buffer overflow gaps and protects unmonitored sectors
+        let traps_polling = Arc::clone(&self.traps);
+        let handle_breach_polling = handle_breach;
+        thread::spawn(move || {
+            loop {
+                thread::sleep(Duration::from_secs(5));
+
+                for trap in traps_polling.iter() {
+                    if !trap.path.exists() {
+                        handle_breach_polling(trap, "Deleted");
+                    } else if let Some(current_hash) = calculate_sha256(&trap.path) {
+                        if current_hash != trap.expected_sha256 {
+                            handle_breach_polling(trap, "Modified");
+                        }
+                    }
+                }
+            }
+        });
+
+        // Keep main watcher loop alive with periodic health broadcast every 15s
         loop {
             thread::sleep(Duration::from_secs(15));
             let cfg = self.config.lock().unwrap_or_else(|e| e.into_inner()).clone();

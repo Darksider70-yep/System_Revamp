@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 from pathlib import Path
 from typing import Dict, Any, List, Optional
@@ -22,6 +23,9 @@ def get_fallback_log_path() -> Path:
 
 
 def calculate_sha256(file_path: Path) -> Optional[str]:
+    """
+    Computes SHA256 with fallback reads for locked files.
+    """
     if not file_path.is_file():
         return None
     try:
@@ -31,7 +35,7 @@ def calculate_sha256(file_path: Path) -> Optional[str]:
                 hasher.update(chunk)
         return hasher.hexdigest()
     except (PermissionError, OSError):
-        # File may be locked by active malware/ransomware process; attempt fallback read
+        # File may be locked by active malware/ransomware process; attempt fallback unbuffered read
         try:
             with open(file_path, "rb", buffering=0) as f:
                 content = f.read(1024 * 1024)
@@ -75,6 +79,85 @@ def is_canary_daemon_running() -> bool:
     return False
 
 
+def find_canary_guard_binary(custom_path: Optional[str] = None) -> Optional[Path]:
+    """
+    Locates the canary-guard.exe executable using multi-directory search.
+    """
+    if custom_path:
+        p = Path(custom_path)
+        if p.is_file() and os.access(p, os.X_OK):
+            return p
+
+    current_file = Path(__file__).resolve()
+    candidate_paths = [
+        current_file.parent.parent / "bin" / "canary-guard.exe",
+        current_file.parent.parent.parent / "canary_guard" / "bin" / "canary-guard.exe",
+        current_file.parent.parent.parent / "canary_guard" / "target" / "release" / "canary-guard.exe",
+    ]
+
+    local_app_data = os.environ.get("LOCALAPPDATA")
+    if local_app_data:
+        candidate_paths.append(Path(local_app_data) / "SystemRevamp" / "bin" / "canary-guard.exe")
+
+    for path in candidate_paths:
+        if path.is_file():
+            return path
+
+    which_result = shutil.which("canary-guard.exe")
+    if which_result:
+        return Path(which_result)
+
+    return None
+
+
+def ensure_canary_daemon_active(
+    auto_contain: bool = False,
+    binary_path: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Self-healing watchdog: If canary-guard.exe is inactive, automatically respawns it.
+    """
+    if is_canary_daemon_running():
+        return {"running": True, "spawned": False, "message": "Daemon already running"}
+
+    bin_path = find_canary_guard_binary(binary_path)
+    if not bin_path:
+        return {
+            "running": False,
+            "spawned": False,
+            "error": "canary-guard.exe binary not found in standard deployment paths",
+        }
+
+    cmd = [str(bin_path)]
+    if auto_contain:
+        cmd.append("--auto-contain")
+
+    try:
+        creationflags = 0
+        if os.name == "nt":
+            # DETACHED_PROCESS (0x00000008) | CREATE_NO_WINDOW (0x08000000)
+            creationflags = 0x08000008
+
+        proc = subprocess.Popen(
+            cmd,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=creationflags,
+        )
+        return {
+            "running": True,
+            "spawned": True,
+            "pid": proc.pid,
+            "message": f"Successfully spawned Canary Guard daemon (PID: {proc.pid})",
+        }
+    except Exception as e:
+        return {
+            "running": False,
+            "spawned": False,
+            "error": f"Failed to spawn Canary Guard daemon: {str(e)}",
+        }
+
+
 def read_recent_canary_events(limit: int = 5) -> List[Dict[str, Any]]:
     """
     Reads the most recent security events from the Rust fallback JSONL buffer.
@@ -114,11 +197,19 @@ def discover_fallback_canaries() -> List[Dict[str, Any]]:
     user_profile = os.environ.get("USERPROFILE")
     if user_profile:
         base = Path(user_profile)
-        candidate_dirs.extend([base / "Documents", base / "Desktop", base / "Pictures"])
+        candidate_dirs.extend([
+            base / "Documents",
+            base / "Desktop",
+            base / "Pictures",
+            base / "Downloads",
+        ])
 
     local_app_data = os.environ.get("LOCALAPPDATA")
     if local_app_data:
         candidate_dirs.append(Path(local_app_data) / "SystemRevamp" / "Decoys")
+
+    if os.environ.get("PUBLIC"):
+        candidate_dirs.append(Path(os.environ["PUBLIC"]) / "Documents")
 
     temp_dir = Path(os.environ.get("TEMP", "/tmp")) / "SystemRevampDecoys"
     candidate_dirs.append(temp_dir)
@@ -144,11 +235,14 @@ def discover_fallback_canaries() -> List[Dict[str, Any]]:
     return discovered
 
 
-def collect_canary_status() -> Dict[str, Any]:
+def collect_canary_status(auto_heal: bool = False) -> Dict[str, Any]:
     """
     Audits deployed canary tripwires and checks if the Rust Crumble Wall daemon is active.
     Fully fault-tolerant with automatic manifest discovery and fallback JSONL event extraction.
     """
+    if auto_heal and not is_canary_daemon_running():
+        ensure_canary_daemon_active()
+
     manifest_path = get_manifest_path()
     daemon_active = is_canary_daemon_running()
     recent_events = read_recent_canary_events(limit=5)

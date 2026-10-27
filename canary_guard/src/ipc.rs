@@ -14,7 +14,8 @@ use windows::Win32::Foundation::{CloseHandle, GetLastError, HANDLE, INVALID_HAND
 use windows::Win32::Storage::FileSystem::{ReadFile, WriteFile, PIPE_ACCESS_DUPLEX};
 use windows::Win32::System::Pipes::{
     ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe,
-    PIPE_READMODE_BYTE, PIPE_TYPE_BYTE, PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
+    PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE,
+    PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
 };
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -58,6 +59,7 @@ pub struct InboundCommand {
     pub command: String,
     pub value: Option<bool>,
     pub pid: Option<u32>,
+    pub auth_token: Option<String>,
 }
 
 pub fn get_fallback_log_path() -> PathBuf {
@@ -66,7 +68,7 @@ pub fn get_fallback_log_path() -> PathBuf {
             .join("SystemRevamp")
             .join("canary_events.jsonl")
     } else {
-        PathBuf::from("canary_events.jsonl")
+        std::env::temp_dir().join("canary_events.jsonl")
     }
 }
 
@@ -144,10 +146,13 @@ impl IpcBroadcaster {
         thread::spawn(move || {
             loop {
                 unsafe {
+                    // Security: PIPE_REJECT_REMOTE_CLIENTS prevents remote network access across SMB/RPC
+                    let pipe_mode = PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS;
+
                     let pipe_handle = CreateNamedPipeW(
                         PCWSTR(pipe_wide.as_ptr()),
                         PIPE_ACCESS_DUPLEX,
-                        PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
+                        pipe_mode,
                         PIPE_UNLIMITED_INSTANCES,
                         4096,
                         4096,
@@ -165,7 +170,7 @@ impl IpcBroadcaster {
                         continue;
                     }
 
-                    // Wait for client to connect
+                    // Wait for local client to connect
                     let connected = ConnectNamedPipe(pipe_handle, None);
                     if connected.is_ok() {
                         let send_handle = SendHandle::from_handle(pipe_handle);
@@ -174,12 +179,13 @@ impl IpcBroadcaster {
                             clients.push(send_handle);
                         }
 
-                        // Spawn client reader loop
+                        // Spawn client reader loop with strict size & token validation
                         let cfg = Arc::clone(&config);
                         thread::spawn(move || {
                             let raw_handle = send_handle.to_handle();
-                            let mut buffer = [0u8; 1024];
+                            let mut buffer = [0u8; 4096];
                             let mut bytes_read = 0u32;
+
                             while ReadFile(
                                 raw_handle,
                                 Some(&mut buffer),
@@ -188,6 +194,16 @@ impl IpcBroadcaster {
                             ).is_ok() && bytes_read > 0 {
                                 if let Ok(cmd_str) = std::str::from_utf8(&buffer[..bytes_read as usize]) {
                                     if let Ok(cmd) = serde_json::from_str::<InboundCommand>(cmd_str.trim()) {
+                                        let current_cfg = cfg.lock().unwrap_or_else(|e| e.into_inner()).clone();
+
+                                        // Security Token Validation if configured
+                                        if let Some(ref required_token) = current_cfg.auth_token {
+                                            if cmd.auth_token.as_ref() != Some(required_token) {
+                                                eprintln!("[!] Security Alert: Unauthorized IPC command rejected (invalid auth token)");
+                                                continue;
+                                            }
+                                        }
+
                                         if cmd.command == "toggle_auto_contain" {
                                             if let Some(val) = cmd.value {
                                                 if let Ok(mut c) = cfg.lock() {

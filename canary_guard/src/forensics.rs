@@ -51,12 +51,24 @@ pub fn calculate_shannon_entropy(bytes: &[u8]) -> f64 {
     entropy
 }
 
-/// Opens a file with shared read/write access so locked files under active tampering can be examined
+/// Opens a file with shared read/write access and retry backoff for locked files
 pub fn open_file_shared(path: &Path) -> std::io::Result<File> {
     #[cfg(windows)]
     {
         use std::os::windows::fs::OpenOptionsExt;
         // FILE_SHARE_READ (1) | FILE_SHARE_WRITE (2) | FILE_SHARE_DELETE (4) = 7
+        for attempt in 0..3 {
+            let res = std::fs::OpenOptions::new()
+                .read(true)
+                .share_mode(7)
+                .open(path);
+            if res.is_ok() {
+                return res;
+            }
+            if attempt < 2 {
+                std::thread::sleep(std::time::Duration::from_millis(20 * (attempt + 1) as u64));
+            }
+        }
         std::fs::OpenOptions::new()
             .read(true)
             .share_mode(7)
@@ -85,53 +97,98 @@ pub fn calculate_file_entropy(path: &Path) -> f64 {
 }
 
 /// Identifies the most likely culprit process modifying or accessing the canary
+/// Uses a multi-tiered heuristic:
+///   Tier 1: Non-whitelisted processes with active disk write bytes
+///   Tier 2: Non-whitelisted processes with active CPU usage spike (> 5.0%)
+///   Tier 3: Most recently started user process
 pub fn identify_culprit_process(config: &CanaryConfig) -> Option<(u32, String, String, String)> {
     let mut sys = System::new_all();
     sys.refresh_processes();
 
     let my_pid = std::process::id();
 
-    // Look for processes with active disk write activity that aren't whitelisted
-    let mut candidates: Vec<_> = sys
+    let is_whitelisted = |name: &str| -> bool {
+        let clean = name.to_lowercase();
+        for wl in &config.critical_system_processes {
+            if clean == wl.to_lowercase() {
+                return true;
+            }
+        }
+        false
+    };
+
+    let mut eligible_processes: Vec<_> = sys
         .processes()
         .iter()
         .filter(|(pid, proc)| {
             let pid_u32 = pid.as_u32();
-            if pid_u32 == my_pid || pid_u32 <= 4 {
+            if pid_u32 <= 4 || pid_u32 == my_pid {
                 return false;
             }
-
             let name = proc.name().to_lowercase();
-            for whitelist in &config.critical_system_processes {
-                if name == whitelist.to_lowercase() {
-                    return false;
-                }
+            if is_whitelisted(&name) {
+                return false;
             }
-
             true
         })
         .collect();
 
-    // Sort by disk write activity or CPU usage descending
-    candidates.sort_by(|a, b| {
-        let disk_a = a.1.disk_usage().written_bytes;
-        let disk_b = b.1.disk_usage().written_bytes;
-        disk_b.cmp(&disk_a)
+    if eligible_processes.is_empty() {
+        return None;
+    }
+
+    // Heuristic 1: Processes with non-zero disk write activity
+    let mut disk_writers: Vec<_> = eligible_processes
+        .iter()
+        .filter(|(_, p)| p.disk_usage().written_bytes > 0)
+        .cloned()
+        .collect();
+
+    if !disk_writers.is_empty() {
+        disk_writers.sort_by(|a, b| {
+            b.1.disk_usage().written_bytes.cmp(&a.1.disk_usage().written_bytes)
+        });
+        let (pid, proc) = disk_writers[0];
+        return Some((
+            pid.as_u32(),
+            proc.name().to_string(),
+            proc.exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_default(),
+            proc.cmd().join(" "),
+        ));
+    }
+
+    // Heuristic 2: Processes with active CPU usage (> 5.0%)
+    let mut cpu_active: Vec<_> = eligible_processes
+        .iter()
+        .filter(|(_, p)| p.cpu_usage() > 5.0)
+        .cloned()
+        .collect();
+
+    if !cpu_active.is_empty() {
+        cpu_active.sort_by(|a, b| {
+            b.1.cpu_usage().partial_cmp(&a.1.cpu_usage()).unwrap_or(std::cmp::Ordering::Equal)
+        });
+        let (pid, proc) = cpu_active[0];
+        return Some((
+            pid.as_u32(),
+            proc.name().to_string(),
+            proc.exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_default(),
+            proc.cmd().join(" "),
+        ));
+    }
+
+    // Heuristic 3: Most recently started user process
+    eligible_processes.sort_by(|a, b| {
+        b.1.start_time().cmp(&a.1.start_time())
     });
 
-    if let Some((pid, proc)) = candidates.first() {
-        let pid_u32 = pid.as_u32();
-        let name = proc.name().to_string();
-        let exe = proc
-            .exe()
-            .map(|p| p.to_string_lossy().to_string())
-            .unwrap_or_default();
-        let cmd = proc.cmd().join(" ");
-
-        Some((pid_u32, name, exe, cmd))
-    } else {
-        None
-    }
+    let (pid, proc) = eligible_processes[0];
+    Some((
+        pid.as_u32(),
+        proc.name().to_string(),
+        proc.exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_default(),
+        proc.cmd().join(" "),
+    ))
 }
 
 pub fn build_incident(
@@ -143,7 +200,9 @@ pub fn build_incident(
     let is_entropy_spike = entropy >= config.entropy_threshold;
 
     let mut resolved_event = event_kind.to_string();
-    if is_entropy_spike && event_kind == "Modified" {
+    if !trap.path.exists() {
+        resolved_event = "Deleted / Wiped".to_string();
+    } else if is_entropy_spike && event_kind == "Modified" {
         resolved_event = "Encrypted (High Entropy)".to_string();
     }
 
@@ -154,11 +213,11 @@ pub fn build_incident(
         None => (None, None, None, None),
     };
 
+    let incident_salt = format!("{}-{}-{}", Utc::now().to_rfc3339(), trap.id, trap.filename);
+    let incident_hash = hex::encode(sha2::Sha256::digest(incident_salt.as_bytes()));
+
     CanaryIncident {
-        incident_id: format!(
-            "inc-{}",
-            hex::encode(sha2::Sha256::digest(Utc::now().to_rfc3339().as_bytes()))[..12].to_string()
-        ),
+        incident_id: format!("inc-{}", &incident_hash[..12]),
         timestamp: Utc::now().to_rfc3339(),
         canary_id: trap.id.clone(),
         filename: trap.filename.clone(),

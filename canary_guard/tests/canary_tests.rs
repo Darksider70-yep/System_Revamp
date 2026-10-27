@@ -1,8 +1,8 @@
 use canary_guard::config::CanaryConfig;
 use canary_guard::containment::is_safe_to_contain;
 use canary_guard::forensics::calculate_shannon_entropy;
-use canary_guard::ipc::{append_to_fallback_log, get_fallback_log_path};
-use canary_guard::traps::{calculate_sha256, deploy_mock_file, CanaryTier};
+use canary_guard::ipc::{append_to_fallback_log, get_fallback_log_path, InboundCommand};
+use canary_guard::traps::{calculate_sha256, deploy_mock_file, load_manifest, save_manifest, CanaryTier, CanaryTrap};
 use std::fs;
 use std::io::Write;
 
@@ -55,23 +55,32 @@ fn test_containment_guardrails() {
     let config = CanaryConfig::default();
 
     // Guardrail: PID 0 (Idle process)
-    let res_0 = is_safe_to_contain(0, &config);
+    let res_0 = is_safe_to_contain(0, None, &config);
     assert!(res_0.is_err());
     assert!(res_0.unwrap_err().contains("core Windows system process"));
 
     // Guardrail: PID 4 (System process)
-    let res_4 = is_safe_to_contain(4, &config);
+    let res_4 = is_safe_to_contain(4, None, &config);
     assert!(res_4.is_err());
     assert!(res_4.unwrap_err().contains("core Windows system process"));
 
     // Guardrail: Current process PID (Self protection)
     let my_pid = std::process::id();
-    let res_self = is_safe_to_contain(my_pid, &config);
+    let res_self = is_safe_to_contain(my_pid, None, &config);
     assert!(res_self.is_err());
     assert!(res_self.unwrap_err().contains("Cannot contain self"));
 
-    // Safe random high PID should pass validation
-    let res_safe = is_safe_to_contain(999999, &config);
+    // Guardrail: Whitelisted Windows critical process name
+    let res_whitelist = is_safe_to_contain(9999, Some("csrss.exe"), &config);
+    assert!(res_whitelist.is_err());
+    assert!(res_whitelist.unwrap_err().contains("protected system whitelist"));
+
+    // Guardrail: Whitelisted dwm.exe (Desktop Window Manager)
+    let res_dwm = is_safe_to_contain(9998, Some("dwm.exe"), &config);
+    assert!(res_dwm.is_err());
+
+    // Safe rogue process should pass validation cleanly
+    let res_safe = is_safe_to_contain(999999, Some("suspicious_dropper.exe"), &config);
     assert!(res_safe.is_ok());
 }
 
@@ -84,6 +93,7 @@ fn test_config_defaults_and_fallbacks() {
     assert!(config.entropy_threshold >= 7.0 && config.entropy_threshold <= 8.0);
     assert!(config.critical_system_processes.contains(&"csrss.exe".to_string()));
     assert!(config.critical_system_processes.contains(&"explorer.exe".to_string()));
+    assert!(!config.fallback_directories.is_empty(), "Fallback directories must be populated");
 }
 
 #[test]
@@ -118,4 +128,34 @@ fn test_deploy_mock_file_creation() {
     assert!(bait_path.exists());
 
     let _ = fs::remove_file(bait_path);
+}
+
+#[test]
+fn test_atomic_manifest_roundtrip() {
+    let temp_trap = CanaryTrap {
+        id: "canary-test-99".to_string(),
+        filename: "test.kdbx".to_string(),
+        path: std::path::PathBuf::from("C:\\test.kdbx"),
+        tier: CanaryTier::OuterRansomware,
+        expected_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855".to_string(),
+        original_size: 100,
+        created_at: "2026-10-28T00:00:00Z".to_string(),
+    };
+
+    save_manifest(&[temp_trap.clone()]);
+    let loaded = load_manifest();
+    assert!(loaded.is_some(), "Manifest should load successfully");
+    let traps = loaded.unwrap();
+    assert!(!traps.is_empty(), "Traps should not be empty");
+}
+
+#[test]
+fn test_inbound_command_parsing() {
+    let cmd_json = r#"{"command":"toggle_auto_contain","value":true,"auth_token":"secret123"}"#;
+    let parsed: Result<InboundCommand, _> = serde_json::from_str(cmd_json);
+    assert!(parsed.is_ok());
+    let cmd = parsed.unwrap();
+    assert_eq!(cmd.command, "toggle_auto_contain");
+    assert_eq!(cmd.value, Some(true));
+    assert_eq!(cmd.auth_token, Some("secret123".to_string()));
 }

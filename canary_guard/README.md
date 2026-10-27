@@ -1,7 +1,7 @@
 # Canary Guard Daemon (`canary-guard`)
 
 <p align="center">
-  <strong>Native High-Performance Cyber Deception & Anti-Ransomware Tripwire Engine</strong>
+  <strong>Native High-Performance Cyber Deception, Zero-Gap Security & Anti-Ransomware Tripwire Engine</strong>
 </p>
 
 ---
@@ -10,12 +10,13 @@
 
 `canary-guard` is a high-performance Windows background security daemon written in **Rust**. It implements the **Crumble Wall** perimeter defense for System Revamp v2.0:
 
-* **Deception Technology**: Plants decoy files (`.kdbx`, `.xlsx`, `.secrets`) with early-alphabet naming prefixes (`_00_*`) in sensitive directories.
-* **Kernel Event Watcher**: Monitors filesystem changes via Windows I/O Completion Ports (`ReadDirectoryChangesW`) with **0% idle CPU overhead**.
+* **Deception Technology**: Plants decoy files (`.kdbx`, `.xlsx`, `.secrets`) with early-alphabet naming prefixes (`_00_*`) in sensitive directories with `FILE_ATTRIBUTE_HIDDEN`.
+* **Zero-Gap Dual-Engine Watcher**: Combines kernel filesystem event watching via Windows I/O Completion Ports (`ReadDirectoryChangesW`) with an asynchronous 5-second polling fallback loop (eliminating IOCP buffer overflow blind spots).
 * **Shannon Entropy Analysis**: Detects ransomware mass-encryption by calculating byte entropy ($H(X) > 7.2$).
-* **Active Process Containment**: Uses `NtSuspendProcess` from `ntdll.dll` to freeze rogue processes within milliseconds.
-* **Windows Named Pipe IPC**: Streams structured JSON events to Electron and Python over `\\.\pipe\SystemRevampCanary`.
-* **Multi-Tier Fallbacks**: Automatically falls back to `%LOCALAPPDATA%\SystemRevamp\canary_events.jsonl` if IPC is unavailable, and deploys to `%TEMP%` if target sectors are read-only.
+* **Anti-TOCTOU Process Containment**: Verifies process image path before calling `NtSuspendProcess` to prevent PID recycling race conditions.
+* **Windows Named Pipe IPC**: Streams structured JSON events to Electron and Python over `\\.\pipe\SystemRevampCanary` with `PIPE_REJECT_REMOTE_CLIENTS`.
+* **Multi-Tier Fallbacks**: Automatically falls back to `%LOCALAPPDATA%\SystemRevamp\canary_events.jsonl` with 5MB log rotation if IPC is unavailable, and cascades through secondary and temporary directories if target sectors are restricted.
+* **Self-Healing Integration**: Supported by an automated Python agent watchdog (`ensure_canary_daemon_active`) and Electron launcher.
 
 ---
 
@@ -24,20 +25,20 @@
 ```
 canary_guard/
 ├── bin/
-│   └── canary-guard.exe        # Pre-compiled standalone release binary (735 KB)
+│   └── canary-guard.exe        # Pre-compiled standalone release binary (819 KB)
 ├── src/
 │   ├── lib.rs                  # Library module declarations
 │   ├── main.rs                 # Daemon CLI entry point & lifecycle
 │   ├── config.rs               # Guardrails, entropy thresholds & whitelist
-│   ├── traps.rs                # Multi-tier decoy deployment & manifest tracking
-│   ├── forensics.rs            # Shannon entropy calculation & PID resolution
-│   ├── containment.rs          # Low-level Windows NT process suspension
-│   ├── watcher.rs              # Asynchronous directory monitoring & debouncing
-│   └── ipc.rs                  # Windows Named Pipe server & fallback JSONL logger
+│   ├── traps.rs                # Multi-tier decoy deployment, hidden attributes & atomic manifest
+│   ├── forensics.rs            # Shannon entropy calculation & multi-tier PID resolution
+│   ├── containment.rs          # Low-level Windows NT process suspension with anti-TOCTOU
+│   ├── watcher.rs              # Dual-engine IOCP + 5s polling fallback monitoring
+│   └── ipc.rs                  # Windows Named Pipe server (PIPE_REJECT_REMOTE_CLIENTS) & rotating log
 ├── tests/
-│   └── canary_tests.rs         # Automated test suite (8 passing unit & integration tests)
+│   └── canary_tests.rs         # Automated test suite (10 unit & integration tests)
 ├── .cargo/
-│   └── config.toml             # Local build target configuration
+│   └── config.toml             # Local build target configuration (routes outside OneDrive)
 └── Cargo.toml                  # Package dependencies & metadata
 ```
 
@@ -47,7 +48,7 @@ canary_guard/
 
 ### 1. Compile From Source
 ```powershell
-# Debug build & test
+# Debug build & test (10 tests)
 cargo test
 
 # Optimized release binary

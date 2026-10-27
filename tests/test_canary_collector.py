@@ -187,3 +187,34 @@ def test_is_canary_daemon_running():
     with patch("psutil.process_iter", return_value=[]):
         with patch("subprocess.check_output", side_effect=Exception("command failed")):
             assert is_canary_daemon_running() is False
+
+
+def test_ensure_canary_daemon_active(tmp_path):
+    from agent.collectors.canary import ensure_canary_daemon_active
+
+    # When already running
+    with patch("agent.collectors.canary.is_canary_daemon_running", return_value=True):
+        res = ensure_canary_daemon_active()
+        assert res["running"] is True
+        assert res["spawned"] is False
+
+    # When not running and binary not found
+    with patch("agent.collectors.canary.is_canary_daemon_running", return_value=False):
+        with patch("agent.collectors.canary.find_canary_guard_binary", return_value=None):
+            res = ensure_canary_daemon_active()
+            assert res["running"] is False
+            assert "error" in res
+
+    # When not running and binary found, successful spawn
+    fake_bin = tmp_path / "canary-guard.exe"
+    fake_bin.write_bytes(b"MZ_BINARY")
+    mock_popen = MagicMock()
+    mock_popen.pid = 4321
+    with patch("agent.collectors.canary.is_canary_daemon_running", return_value=False):
+        with patch("agent.collectors.canary.find_canary_guard_binary", return_value=fake_bin):
+            with patch("subprocess.Popen", return_value=mock_popen):
+                res = ensure_canary_daemon_active(auto_contain=True)
+                assert res["running"] is True
+                assert res["spawned"] is True
+                assert res["pid"] == 4321
+

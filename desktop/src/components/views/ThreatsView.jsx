@@ -11,6 +11,7 @@ import {
   FolderLock,
   Layers,
   Terminal,
+  Play,
 } from 'lucide-react';
 import { authenticode } from '../../assets/illustrations';
 
@@ -62,6 +63,20 @@ export function ThreatsView({ software = [] }) {
       if (status) setCanaryStatus((prev) => ({ ...prev, ...status }));
     }
     setLoading(false);
+  };
+
+  const handleStartDaemon = async () => {
+    setLoading(true);
+    if (window.electronAPI?.canary?.startDaemon) {
+      await window.electronAPI.canary.startDaemon();
+      setTimeout(async () => {
+        const status = await window.electronAPI.canary.getStatus();
+        if (status) setCanaryStatus((prev) => ({ ...prev, ...status }));
+        setLoading(false);
+      }, 1200);
+    } else {
+      setLoading(false);
+    }
   };
 
   return (
@@ -130,6 +145,29 @@ export function ThreatsView({ software = [] }) {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          {!canaryStatus.connected && (
+            <button
+              onClick={handleStartDaemon}
+              disabled={loading}
+              className="btn-primary"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '8px 14px',
+                fontSize: '12px',
+                fontWeight: 600,
+                cursor: 'pointer',
+                borderRadius: 'var(--radius-xs)',
+                background: 'rgba(0, 229, 255, 0.15)',
+                border: '1px solid var(--color-primary)',
+                color: 'var(--color-primary)',
+              }}
+            >
+              <Play size={14} />
+              Start Guard
+            </button>
+          )}
           <button
             onClick={handleDeployTraps}
             disabled={loading}

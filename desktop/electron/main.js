@@ -33,10 +33,22 @@ let canaryState = {
   activeTraps: 9,
   incidents: [],
 };
+let canaryReconnectTimer = null;
+
+function scheduleCanaryReconnect() {
+  canaryState.connected = false;
+  if (!canaryReconnectTimer) {
+    canaryReconnectTimer = setTimeout(() => {
+      canaryReconnectTimer = null;
+      connectToCanaryGuard();
+    }, 4000);
+  }
+}
 
 function connectToCanaryGuard() {
   if (canaryClient) {
     try { canaryClient.destroy(); } catch {}
+    canaryClient = null;
   }
 
   const pipePath = '\\\\.\\pipe\\SystemRevampCanary';
@@ -44,6 +56,10 @@ function connectToCanaryGuard() {
     canaryClient = net.createConnection(pipePath, () => {
       console.log('[Canary Guard] Successfully connected to Rust Named Pipe');
       canaryState.connected = true;
+      if (canaryReconnectTimer) {
+        clearTimeout(canaryReconnectTimer);
+        canaryReconnectTimer = null;
+      }
     });
 
     let buffer = '';
@@ -83,17 +99,14 @@ function connectToCanaryGuard() {
     });
 
     canaryClient.on('error', () => {
-      canaryState.connected = false;
-      setTimeout(connectToCanaryGuard, 5000);
+      scheduleCanaryReconnect();
     });
 
     canaryClient.on('close', () => {
-      canaryState.connected = false;
-      setTimeout(connectToCanaryGuard, 5000);
+      scheduleCanaryReconnect();
     });
   } catch (err) {
-    canaryState.connected = false;
-    setTimeout(connectToCanaryGuard, 5000);
+    scheduleCanaryReconnect();
   }
 }
 
@@ -683,15 +696,52 @@ function setupIPC() {
     return canaryState.autoContain;
   });
 
+  function findCanaryBinary() {
+    const candidates = [
+      path.resolve(__dirname, '../../agent/bin/canary-guard.exe'),
+      path.resolve(__dirname, '../../canary_guard/bin/canary-guard.exe'),
+      path.join(process.resourcesPath || '', 'canary-guard.exe'),
+      path.join(process.env.LOCALAPPDATA || '', 'SystemRevamp', 'bin', 'canary-guard.exe'),
+    ];
+    for (const c of candidates) {
+      if (fs.existsSync(c)) return c;
+    }
+    return null;
+  }
+
   ipcMain.handle('canary:deployTraps', () => {
     return new Promise((resolve) => {
-      const exePath = path.resolve(__dirname, '../../agent/bin/canary-guard.exe');
-      if (fs.existsSync(exePath)) {
+      const exePath = findCanaryBinary();
+      if (exePath) {
         exec(`"${exePath}" --install-only`, (err, stdout) => {
           resolve({ success: !err, output: stdout });
         });
       } else {
-        resolve({ success: false, message: 'canary-guard.exe not found' });
+        resolve({ success: false, message: 'canary-guard.exe not found in deployment paths' });
+      }
+    });
+  });
+
+  ipcMain.handle('canary:startDaemon', () => {
+    return new Promise((resolve) => {
+      if (canaryState.connected) {
+        return resolve({ success: true, message: 'Daemon is already running and connected.' });
+      }
+      const exePath = findCanaryBinary();
+      if (!exePath) {
+        return resolve({ success: false, message: 'canary-guard.exe binary not found.' });
+      }
+      try {
+        const child = spawn(exePath, canaryState.autoContain ? ['--auto-contain'] : [], {
+          detached: true,
+          stdio: 'ignore',
+          windowsHide: true,
+        });
+        child.unref();
+        setTimeout(connectToCanaryGuard, 1000);
+        resolve({ success: true, message: `Spawned Canary Guard daemon (PID: ${child.pid})` });
+      } catch (e) {
+        resolve({ success: false, message: `Failed to spawn daemon: ${e.message}` });
       }
     });
   });

@@ -76,6 +76,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     getStatus: () => ipcRenderer.invoke('canary:getStatus'),
     toggleAutoContain: (enabled) => ipcRenderer.invoke('canary:toggleAutoContain', enabled),
     deployTraps: () => ipcRenderer.invoke('canary:deployTraps'),
+    startDaemon: () => ipcRenderer.invoke('canary:startDaemon'),
     onBreachAlert: (callback) => {
       const listener = (event, data) => callback(data);
       ipcRenderer.on('canary:breach-alert', listener);
