@@ -62,8 +62,8 @@ def is_device_online(device_id: str) -> bool:
         try:
             key = f"sr:presence:{device_id}"
             return bool(_redis_client.exists(key))
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Redis exists check failed for %s, falling back to RAM: %s", device_id, exc)
 
     if device_id in _LOCAL_PRESENCE:
         data = _LOCAL_PRESENCE[device_id]
@@ -82,8 +82,8 @@ def get_device_presence(device_id: str) -> Optional[Dict[str, Any]]:
             raw = _redis_client.get(f"sr:presence:{device_id}")
             if raw:
                 return json.loads(raw)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Redis get failed for %s, falling back to RAM: %s", device_id, exc)
 
     if device_id in _LOCAL_PRESENCE:
         return _LOCAL_PRESENCE[device_id]

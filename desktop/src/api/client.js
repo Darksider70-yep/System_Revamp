@@ -273,6 +273,7 @@ class DesktopApiClient {
 
   // Real RFC-4180 CSV Reports Generator
   async generateCSV(type = 'inventory') {
+    const esc = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
     if (type === 'inventory') {
       const software = await this.getFleetSoftware();
       let csv = 'Software Name,Installed Version,Available Version,Risk Level,CVE Identifier,CVSS Score\r\n';
@@ -280,7 +281,7 @@ class DesktopApiClient {
         csv += 'No fleet software records collected yet.,,,,\r\n';
       } else {
         software.forEach((s) => {
-          csv += `"${s.name || ''}","${s.installed_version || ''}","${s.available_version || ''}","${s.risk_level || 'Low'}","${s.cve_id || ''}","${s.cvss_score || 0}"\r\n`;
+          csv += `${esc(s.name)},${esc(s.installed_version)},${esc(s.available_version)},${esc(s.risk_level || 'Low')},${esc(s.cve_id)},${esc(s.cvss_score || 0)}\r\n`;
         });
       }
       return csv;
@@ -292,7 +293,7 @@ class DesktopApiClient {
         csv += 'No enrolled devices in fleet.,,,,,,\r\n';
       } else {
         devices.forEach((d) => {
-          csv += `"${d.device_id || ''}","${d.hostname || ''}","${d.ip_address || ''}","${d.os_release || ''}","${d.status || ''}","${d.risk_level || ''}","${d.last_seen || ''}"\r\n`;
+          csv += `${esc(d.device_id)},${esc(d.hostname)},${esc(d.ip_address)},${esc(d.os_release)},${esc(d.status)},${esc(d.risk_level)},${esc(d.last_seen)}\r\n`;
         });
       }
       return csv;

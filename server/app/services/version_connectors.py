@@ -1,11 +1,14 @@
 import datetime
 import json
+import logging
 import re
 import urllib.request
 import urllib.error
 from typing import Optional, Tuple, Dict
 from sqlalchemy.orm import Session
 from server.app.models.models import LatestVersionCache
+
+logger = logging.getLogger("systemrevamp.version_connectors")
 
 # Map common normalized desktop/server app names to endoflife.date product identifiers
 ENDOFLIFE_PRODUCT_MAP: Dict[str, str] = {
@@ -49,8 +52,8 @@ def _fetch_from_endoflife(product_id: str) -> Optional[str]:
                         latest = cycle.get("latest")
                         if latest:
                             return str(latest).strip()
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("endoflife.date version query failed for %s: %s", product_id, exc)
     return None
 
 
@@ -69,8 +72,8 @@ def _fetch_from_pypi(package_name: str) -> Optional[str]:
                 version = data.get("info", {}).get("version")
                 if version:
                     return str(version).strip()
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("PyPI version query failed for %s: %s", clean_pkg, exc)
     return None
 
 

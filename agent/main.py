@@ -22,12 +22,12 @@ from agent.commands.executor import dispatch_command
 if hasattr(sys.stdout, "reconfigure"):
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    except Exception:
+    except (AttributeError, ValueError, OSError):
         pass
 if hasattr(sys.stderr, "reconfigure"):
     try:
         sys.stderr.reconfigure(encoding="utf-8", errors="replace")
-    except Exception:
+    except (AttributeError, ValueError, OSError):
         pass
 
 
@@ -162,8 +162,11 @@ def send_heartbeat():
             headers=headers,
             timeout=5,
         )
-    except Exception:
+    except requests.RequestException:
+        # Expected transient network absence during workstation roaming/offline
         pass
+    except Exception as exc:
+        print(f"[AGENT] [HEARTBEAT] Unexpected error: {exc}", file=sys.stderr)
 
 
 def run_daemon(demo_fast: bool = False):

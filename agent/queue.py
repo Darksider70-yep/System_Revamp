@@ -151,8 +151,8 @@ def flush_queue() -> int:
                         (now, row_id),
                     )
                     conn.commit()
-            except Exception:
-                pass
+            except sqlite3.Error as db_err:
+                logger.debug("Database error updating retry attempts for row %s: %s", row_id, db_err)
             logger.debug(f"Queue item {row_id} connection exception: {e}")
 
     return flushed_count

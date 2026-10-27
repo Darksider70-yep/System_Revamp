@@ -13,11 +13,13 @@ import { desktopApi } from '../../api/client';
 export function FleetSoftwareView({ onStartRemediation }) {
   const [software, setSoftware] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [riskFilter, setRiskFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   const loadSoftware = async () => {
     setLoading(true);
+    setError(null);
     try {
       const list = await desktopApi.getFleetSoftware(riskFilter);
       if (Array.isArray(list) && list.length > 0) {
@@ -27,8 +29,10 @@ export function FleetSoftwareView({ onStartRemediation }) {
         const localList = window.electronAPI?.software ? await window.electronAPI.software.getList() : [];
         setSoftware(Array.isArray(localList) ? localList : []);
       }
-    } catch {
-      setSoftware([]);
+    } catch (err) {
+      setError('Unable to reach fleet management backend. Displaying local telemetry fallback.');
+      const localList = window.electronAPI?.software ? await window.electronAPI.software.getList() : [];
+      setSoftware(Array.isArray(localList) ? localList : []);
     } finally {
       setLoading(false);
     }
@@ -130,6 +134,37 @@ export function FleetSoftwareView({ onStartRemediation }) {
           <span>Sync Upstream</span>
         </button>
       </div>
+
+      {error && (
+        <div
+          style={{
+            padding: '10px 14px',
+            borderRadius: 'var(--radius-sm)',
+            background: 'rgba(239, 68, 68, 0.12)',
+            border: '1px solid rgba(239, 68, 68, 0.3)',
+            color: '#fca5a5',
+            fontSize: '12px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <span>{error}</span>
+          <button
+            onClick={loadSoftware}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: 'var(--color-primary)',
+              cursor: 'pointer',
+              fontWeight: 600,
+              fontSize: '12px',
+            }}
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Filter and Search Bar */}
       <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>

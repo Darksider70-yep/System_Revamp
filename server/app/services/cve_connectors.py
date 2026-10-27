@@ -147,9 +147,8 @@ def query_osv_vulnerabilities(
                         "summary": summary,
                         "source": "osv.dev",
                     })
-    except Exception:
-        # Network timeout or unlisted package
-        pass
+    except Exception as exc:
+        logger.debug("OSV query for %s encountered network or parsing notice: %s", app_name, exc)
 
     return results
 
@@ -217,8 +216,8 @@ def query_nvd_vulnerabilities(app_name: str) -> List[Dict[str, Any]]:
                         "summary": desc_text,
                         "source": "nvd.nist.gov",
                     })
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("NVD query for %s encountered network or parsing notice: %s", app_name, exc)
 
     return results
 
@@ -295,8 +294,8 @@ def sync_and_check_app_vulnerabilities(
                 fix_v = pkg_version.parse(cve.fixed_in_version)
                 if cur_v >= fix_v:
                     is_affected = False
-            except Exception:
-                pass
+            except (pkg_version.InvalidVersion, TypeError) as exc:
+                logger.debug("Version parse skipped for non-semver string %s / %s: %s", installed_version, cve.fixed_in_version, exc)
 
         if is_affected:
             matches.append({

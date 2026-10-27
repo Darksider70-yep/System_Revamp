@@ -1,8 +1,11 @@
+import logging
 import os
 import secrets
 from pathlib import Path
 from pydantic import BaseModel, Field
 from typing import Optional
+
+logger = logging.getLogger("systemrevamp.config")
 
 BASE_DIR = Path(__file__).resolve().parents[3]
 DATA_DIR = BASE_DIR / "server_data"
@@ -19,14 +22,14 @@ def _get_or_create_secret(env_var_name: str, secret_filename: str) -> str:
             stored = secret_path.read_text(encoding="utf-8").strip()
             if stored:
                 return stored
-        except Exception:
-            pass
+        except (OSError, UnicodeDecodeError) as e:
+            logger.warning("Could not read persistent secret from %s: %s", secret_path, e)
     # Generate cryptographically strong 256-bit key
     new_secret = secrets.token_hex(32)
     try:
         secret_path.write_text(new_secret, encoding="utf-8")
-    except Exception:
-        pass
+    except OSError as e:
+        logger.warning("Could not persist secret to %s: %s (will regenerate on restart)", secret_path, e)
     return new_secret
 
 

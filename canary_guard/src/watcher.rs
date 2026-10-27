@@ -133,7 +133,7 @@ impl CanaryWatcher {
                 }
 
                 // Broadcast breach incident over IPC to Electron & Python Agent
-                broadcaster.broadcast(&IpcMessage::CanaryBreached { incident });
+                broadcaster.broadcast(&IpcMessage::CanaryBreached { incident: Box::new(incident) });
             }
         };
 

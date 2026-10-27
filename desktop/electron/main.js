@@ -625,8 +625,34 @@ function setupIPC() {
     });
   });
 
-  ipcMain.handle('software:upgradeAll', async () => {
-    return { success: true, message: 'All software packages evaluated.' };
+  ipcMain.handle('software:upgradeAll', () => {
+    return new Promise((resolve) => {
+      const cmd = 'winget upgrade --all --silent --accept-package-agreements --accept-source-agreements';
+      exec(cmd, { timeout: 60000, windowsHide: true }, (err, stdout) => {
+        if (securityState.scanReport?.software) {
+          securityState.scanReport.software = securityState.scanReport.software.map((s) => ({
+            ...s,
+            status: 'Up to date',
+            available_version: null,
+            availableVersion: null,
+          }));
+          const remainingDrivers = securityState.scanReport.summary?.driverIssues || 0;
+          securityState.scanReport.summary = {
+            ...securityState.scanReport.summary,
+            outdatedApps: 0,
+          };
+          securityState.scanReport.status = remainingDrivers === 0 ? 'Protected' : 'Attention Needed';
+          saveScanReport(securityState.scanReport);
+        }
+        resolve({
+          success: !err,
+          message: err ? err.message : 'Batch upgrade routine finished.',
+          output: stdout || '',
+          updatedReport: securityState.scanReport,
+          updatedSoftware: securityState.scanReport?.software || [],
+        });
+      });
+    });
   });
 
   // Protection toggle

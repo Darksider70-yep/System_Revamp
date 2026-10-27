@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { TitleBar } from './components/TitleBar';
 import { Sidebar } from './components/Sidebar';
 
@@ -44,6 +44,15 @@ export function App() {
   // Staged remediation target state
   const [remediationTarget, setRemediationTarget] = useState(null);
   const [isWindowVisible, setIsWindowVisible] = useState(true);
+
+  // Memoized defensive telemetry arrays (removes duplicate inline fallbacks)
+  const activeDrivers = useMemo(() => {
+    return Array.isArray(drivers) && drivers.length > 0 ? drivers : (scanReport?.drivers || []);
+  }, [drivers, scanReport?.drivers]);
+
+  const activeSoftware = useMemo(() => {
+    return Array.isArray(software) && software.length > 0 ? software : (scanReport?.software || []);
+  }, [software, scanReport?.software]);
 
   // Subscribe to window visibility and app close changes from Electron
   useEffect(() => {
@@ -400,7 +409,7 @@ export function App() {
 
             {activeMode === 'endpoint' && currentTab === 'drivers' && (
               <DriversView
-                drivers={Array.isArray(drivers) && drivers.length > 0 ? drivers : (scanReport?.drivers || [])}
+                drivers={activeDrivers}
                 onRemediateDriver={handleRemediateDriver}
                 onStartScan={() => handleStartScan('quick')}
                 isScanning={isScanning}
@@ -409,20 +418,20 @@ export function App() {
 
             {activeMode === 'endpoint' && currentTab === 'software' && (
               <VulnerabilitiesView
-                software={Array.isArray(software) && software.length > 0 ? software : (scanReport?.software || [])}
+                software={activeSoftware}
                 onUpgradeSoftware={handleUpgradeSoftware}
               />
             )}
 
             {activeMode === 'endpoint' && currentTab === 'threats' && (
-              <ThreatsView software={Array.isArray(software) && software.length > 0 ? software : (scanReport?.software || [])} />
+              <ThreatsView software={activeSoftware} />
             )}
 
             {activeMode === 'endpoint' && currentTab === 'remediation' && (
               <RemediationView
                 targetSoftware={remediationTarget}
                 onClearTarget={() => setRemediationTarget(null)}
-                localSoftware={Array.isArray(software) && software.length > 0 ? software : (scanReport?.software || [])}
+                localSoftware={activeSoftware}
                 onUpgradeSoftware={handleUpgradeSoftware}
                 onNavigate={setCurrentTab}
               />
@@ -445,7 +454,7 @@ export function App() {
 
                 {currentTab === 'fleet-drivers' && (
                   <DriversView
-                    drivers={Array.isArray(drivers) && drivers.length > 0 ? drivers : (scanReport?.drivers || [])}
+                    drivers={activeDrivers}
                     onRemediateDriver={handleRemediateDriver}
                     onStartScan={() => handleStartScan('quick')}
                     isScanning={isScanning}
@@ -456,7 +465,7 @@ export function App() {
                   <RemediationView
                     targetSoftware={remediationTarget}
                     onClearTarget={() => setRemediationTarget(null)}
-                    localSoftware={Array.isArray(software) && software.length > 0 ? software : (scanReport?.software || [])}
+                    localSoftware={activeSoftware}
                     onUpgradeSoftware={handleUpgradeSoftware}
                     onNavigate={setCurrentTab}
                   />

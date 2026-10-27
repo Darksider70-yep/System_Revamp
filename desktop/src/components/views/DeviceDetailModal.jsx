@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X,
   Monitor,
@@ -7,22 +7,47 @@ import {
   RotateCw,
   CheckCircle2,
   AlertTriangle,
+  ShieldAlert,
 } from 'lucide-react';
+import { desktopApi } from '../../api/client';
 
 export function DeviceDetailModal({ device, onClose }) {
   const [activeTab, setActiveTab] = useState('specs'); // 'specs', 'drivers', 'software'
   const [actionLoading, setActionLoading] = useState(false);
   const [actionMessage, setActionMessage] = useState(null);
+  const [assessment, setAssessment] = useState(null);
+  const [loadingAssessment, setLoadingAssessment] = useState(false);
 
   if (!device) return null;
 
-  const handleTriggerScan = () => {
+  useEffect(() => {
+    if (activeTab === 'software' && device.device_id && !assessment) {
+      setLoadingAssessment(true);
+      desktopApi
+        .getDeviceVulnerabilityAssessment(device.device_id)
+        .then((data) => {
+          if (data) setAssessment(data);
+        })
+        .catch(() => {})
+        .finally(() => setLoadingAssessment(false));
+    }
+  }, [activeTab, device.device_id, assessment]);
+
+  const handleTriggerScan = async () => {
     setActionLoading(true);
-    setTimeout(() => {
+    try {
+      const res = await desktopApi.queueCommand('device', device.device_id, 'scan');
+      if (res && res.command_id) {
+        setActionMessage(`On-demand HMAC telemetry scan queued (Command: ${res.command_id.slice(0, 8)}).`);
+      } else {
+        setActionMessage(res?.detail || 'On-demand scan dispatched to endpoint queue.');
+      }
+    } catch {
+      setActionMessage('Endpoint dispatch failed: fleet server unreachable.');
+    } finally {
       setActionLoading(false);
-      setActionMessage('On-demand HMAC telemetry scan command dispatched to endpoint.');
-      setTimeout(() => setActionMessage(null), 3500);
-    }, 1000);
+      setTimeout(() => setActionMessage(null), 4000);
+    }
   };
 
   const isOnline = device.status === 'online';
@@ -260,15 +285,90 @@ export function DeviceDetailModal({ device, onClose }) {
 
           {activeTab === 'software' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <div className="minimal-card" style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)' }}>
-                <Package size={24} color="var(--color-primary)" style={{ margin: '0 auto 8px' }} />
-                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                  Inventory Linked
+              {loadingAssessment ? (
+                <div className="minimal-card" style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                  <RotateCw size={18} className="animate-spin" style={{ margin: '0 auto 8px', color: 'var(--color-primary)' }} />
+                  <div style={{ fontSize: '12px' }}>Querying exposure assessment engine...</div>
                 </div>
-                <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginTop: '2px' }}>
-                  Workstation software packages and drift analysis are synchronized in the Fleet Software tab.
+              ) : assessment ? (
+                <>
+                  <div
+                    className="minimal-card"
+                    style={{
+                      padding: '12px 16px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: '11px', color: 'var(--text-dim)' }}>Endpoint Risk Score</div>
+                      <div style={{ fontSize: '18px', fontWeight: 700, color: (assessment.risk_score || 0) > 70 ? 'var(--color-rose)' : 'var(--color-emerald)' }}>
+                        {assessment.risk_score ?? 0} <span style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-dim)' }}>/ 100</span>
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <span className="badge-clean badge-rose">
+                        {assessment.critical_cves_count || 0} Critical
+                      </span>
+                      <span className="badge-clean badge-amber">
+                        {assessment.high_cves_count || 0} High
+                      </span>
+                      <span className="badge-clean badge-neutral">
+                        {assessment.outdated_packages_count || 0} Outdated
+                      </span>
+                    </div>
+                  </div>
+
+                  {Array.isArray(assessment.vulnerabilities) && assessment.vulnerabilities.length > 0 ? (
+                    assessment.vulnerabilities.map((vuln, idx) => (
+                      <div
+                        key={vuln.cve_id || idx}
+                        className="minimal-card"
+                        style={{
+                          padding: '12px 14px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                        }}
+                      >
+                        <div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                              {vuln.app_name}
+                            </span>
+                            <span className="badge-clean badge-rose">{vuln.cve_id}</span>
+                          </div>
+                          <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginTop: '2px' }}>
+                            Installed: {vuln.installed_version} • Fixed: {vuln.fixed_in_version || 'Latest'}
+                          </div>
+                        </div>
+                        <span className="badge-clean badge-rose">CVSS {vuln.cvss_score || 9.8}</span>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="minimal-card" style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                      <CheckCircle2 size={24} color="var(--color-emerald)" style={{ margin: '0 auto 8px' }} />
+                      <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                        Zero Active CVEs on Endpoint
+                      </div>
+                      <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginTop: '2px' }}>
+                        All tracked software packages comply with authoritative security baselines.
+                      </div>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="minimal-card" style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                  <Package size={24} color="var(--color-primary)" style={{ margin: '0 auto 8px' }} />
+                  <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    Inventory Linked
+                  </div>
+                  <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginTop: '2px' }}>
+                    Workstation software packages and drift analysis are synchronized in the Fleet Software tab.
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           )}
         </div>

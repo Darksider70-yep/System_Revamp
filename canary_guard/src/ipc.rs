@@ -42,7 +42,7 @@ pub enum IpcMessage {
         auto_contain_enabled: bool,
     },
     CanaryBreached {
-        incident: CanaryIncident,
+        incident: Box<CanaryIncident>,
     },
     ContainmentExecuted {
         pid: u32,
@@ -224,5 +224,11 @@ impl IpcBroadcaster {
                 }
             }
         });
+    }
+}
+
+impl Default for IpcBroadcaster {
+    fn default() -> Self {
+        Self::new()
     }
 }

@@ -1,4 +1,5 @@
 import argparse
+import logging
 import os
 import platform
 import subprocess
@@ -12,6 +13,8 @@ from agent.collectors.canary import ensure_canary_daemon_active
 from agent.main import scan_and_report, poll_and_execute_commands, send_heartbeat
 from agent.queue import flush_queue
 from agent.security.hardening import apply_installation_acls, protect_sensitive_file
+
+logger = logging.getLogger("systemrevamp.agent.service")
 
 SERVICE_NAME = "SystemRevampAgent"
 SERVICE_DISPLAY_NAME = "System Revamp Enterprise Fleet Agent"
@@ -83,8 +86,8 @@ def run_service_daemon(demo_fast: bool = False):
         if now - last_canary_check_time >= 60:
             try:
                 ensure_canary_daemon_active()
-            except Exception:
-                pass
+            except Exception as e:
+                logger.warning("Canary Guard watchdog notice: %s", e)
             last_canary_check_time = now
 
         # Offline Queue Retry

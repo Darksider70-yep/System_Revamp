@@ -1,11 +1,14 @@
 import hashlib
 import json
+import logging
 import secrets
 from typing import List, Dict, Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, Header, Query, Response, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, HttpUrl
 from sqlalchemy.orm import Session
+
+logger = logging.getLogger("systemrevamp.siem_api")
 
 from server.app.core.database import get_db, get_read_db
 from server.app.models.models import (
@@ -71,8 +74,8 @@ async def get_incident_reporter(
                 user = db.query(AdminUser).filter(AdminUser.id == user_id, AdminUser.is_active == True).first()
                 if user:
                     return IncidentReporter(admin=user)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Bearer token verification failed in get_incident_reporter: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Unauthorized: Invalid or expired Bearer token",

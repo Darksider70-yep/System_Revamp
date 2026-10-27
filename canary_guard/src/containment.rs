@@ -139,7 +139,7 @@ pub fn execute_containment(
                     pid, e
                 )),
             },
-            "suspend" | _ => {
+            _ => {
                 if let Ok(ntdll) = GetModuleHandleA(s!("ntdll.dll")) {
                     if let Some(proc_addr) = GetProcAddress(ntdll, s!("NtSuspendProcess")) {
                         let nt_suspend: NtSuspendProcessFn = std::mem::transmute(proc_addr);

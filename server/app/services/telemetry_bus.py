@@ -67,8 +67,8 @@ def publish_telemetry_event(device_id: str, report_data: Dict[str, Any]) -> str:
         try:
             _MEMORY_STREAM.get_nowait()
             _MEMORY_STREAM.put_nowait(envelope)
-        except Exception:
-            pass
+        except (queue.Empty, queue.Full) as exc:
+            logger.debug("Memory stream eviction retry notice: %s", exc)
 
     return event_id
 

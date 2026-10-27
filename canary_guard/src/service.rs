@@ -84,8 +84,10 @@ unsafe extern "system" fn service_main_entry(_argc: u32, _argv: *mut PWSTR) {
 
     update_service_state(SERVICE_START_PENDING, 0, 0);
 
-    let mut config = CanaryConfig::default();
-    config.auto_contain = true; // High-security default for autonomous service
+    let config = CanaryConfig {
+        auto_contain: true, // High-security default for autonomous service
+        ..Default::default()
+    };
 
     let traps = deploy_all_traps(&config);
     let shared_config = Arc::new(Mutex::new(config.clone()));

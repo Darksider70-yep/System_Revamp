@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import platform
 import subprocess
@@ -6,6 +7,8 @@ from typing import Dict, Any, Tuple
 from agent.collectors.drivers import collect_drivers
 from agent.collectors.protection import audit_software_binary
 from agent.collectors.software import collect_installed_software
+
+logger = logging.getLogger("systemrevamp.agent.executor")
 
 
 def execute_rescan(params: dict, dry_run: bool) -> Tuple[bool, Dict[str, Any], str]:
@@ -72,8 +75,8 @@ def execute_enable_device(params: dict, dry_run: bool) -> Tuple[bool, Dict[str, 
             )
             if lookup_res.returncode == 0 and lookup_res.stdout.strip():
                 device_id = lookup_res.stdout.strip()
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("PnP name lookup notice: %s", exc)
 
     if not device_id:
         return False, {}, f"Unable to identify PnP device. Parameter 'device_id' or valid 'device_name' required. Received: {params}"
