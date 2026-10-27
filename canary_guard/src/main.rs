@@ -1,5 +1,6 @@
 use canary_guard::config::CanaryConfig;
 use canary_guard::ipc::IpcBroadcaster;
+use canary_guard::service;
 use canary_guard::traps::deploy_all_traps;
 use canary_guard::watcher::CanaryWatcher;
 use std::env;
@@ -19,11 +20,16 @@ fn print_banner() {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let args: Vec<String> = env::args().collect();
+
+    // 1. Silent Windows Service Dispatcher (Runs under SCM)
+    if args.iter().any(|a| a == "--service") {
+        return service::run_as_service();
+    }
+
     print_banner();
 
     let mut config = CanaryConfig::default();
-    let args: Vec<String> = env::args().collect();
-
     let mut install_only = false;
 
     let mut i = 1;
@@ -48,15 +54,89 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "--install-only" => {
                 install_only = true;
             }
+            "--install-service" => {
+                println!("[*] Installing SystemRevampCanary as a Windows Service...");
+                match service::install_service(None, config.auto_contain) {
+                    Ok(_) => {
+                        println!("[✓] Successfully installed SystemRevampCanary service into Windows SCM!");
+                        println!("    Start Type: Automatic (Boot-time)");
+                        println!("    Recovery: Auto-restart on failure (5s, 10s, 60s)");
+                        return Ok(());
+                    }
+                    Err(e) => {
+                        eprintln!("[x] Error installing Windows Service: {}", e);
+                        std::process::exit(1);
+                    }
+                }
+            }
+            "--uninstall-service" => {
+                println!("[*] Stopping and removing SystemRevampCanary Windows Service...");
+                match service::uninstall_service() {
+                    Ok(_) => {
+                        println!("[✓] SystemRevampCanary Windows Service successfully uninstalled.");
+                        return Ok(());
+                    }
+                    Err(e) => {
+                        eprintln!("[x] Error uninstalling Windows Service: {}", e);
+                        std::process::exit(1);
+                    }
+                }
+            }
+            "--start-service" => {
+                println!("[*] Starting SystemRevampCanary Windows Service...");
+                match service::start_service() {
+                    Ok(_) => {
+                        println!("[✓] Service start signal dispatched successfully.");
+                        return Ok(());
+                    }
+                    Err(e) => {
+                        eprintln!("[x] Error starting Windows Service: {}", e);
+                        std::process::exit(1);
+                    }
+                }
+            }
+            "--stop-service" => {
+                println!("[*] Stopping SystemRevampCanary Windows Service...");
+                match service::stop_service() {
+                    Ok(_) => {
+                        println!("[✓] Service stop signal dispatched successfully.");
+                        return Ok(());
+                    }
+                    Err(e) => {
+                        eprintln!("[x] Error stopping Windows Service: {}", e);
+                        std::process::exit(1);
+                    }
+                }
+            }
+            "--status-service" => {
+                match service::query_service_status() {
+                    Ok(st) => {
+                        println!("[*] SystemRevampCanary Service Status: {}", st);
+                        return Ok(());
+                    }
+                    Err(e) => {
+                        eprintln!("[x] Error querying Windows Service: {}", e);
+                        std::process::exit(1);
+                    }
+                }
+            }
             "--help" | "-h" => {
                 println!("Usage: canary-guard.exe [OPTIONS]");
                 println!();
-                println!("Options:");
-                println!("  --auto-contain          Enable auto-suspension/termination of culprit processes");
+                println!("Operational Options:");
+                println!("  --auto-contain                Enable auto-suspension/termination of culprit processes");
                 println!("  --action <suspend|terminate>  Containment action (default: suspend)");
-                println!("  --pipe <path>           Named pipe path (default: \\\\.\\pipe\\SystemRevampCanary)");
-                println!("  --install-only          Deploy decoy canaries to disk and exit");
-                println!("  --help, -h              Display this help menu");
+                println!("  --pipe <path>                 Named pipe path (default: \\\\.\\pipe\\SystemRevampCanary)");
+                println!("  --install-only                Deploy decoy canaries to disk and exit");
+                println!();
+                println!("Enterprise Windows Service Commands (Requires Elevation):");
+                println!("  --service                     Run in SCM service mode (called by Windows services.msc)");
+                println!("  --install-service             Register SystemRevampCanary as an auto-start Windows Service");
+                println!("  --uninstall-service           Stop and remove SystemRevampCanary from Windows SCM");
+                println!("  --start-service               Start the SystemRevampCanary Windows Service");
+                println!("  --stop-service                Stop the SystemRevampCanary Windows Service");
+                println!("  --status-service              Query current Windows Service status");
+                println!("  --help, -h                    Display this help menu");
                 return Ok(());
             }
             _ => {}

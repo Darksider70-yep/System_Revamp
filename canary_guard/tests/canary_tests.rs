@@ -159,3 +159,18 @@ fn test_inbound_command_parsing() {
     assert_eq!(cmd.value, Some(true));
     assert_eq!(cmd.auth_token, Some("secret123".to_string()));
 }
+
+#[test]
+fn test_service_constants_and_query() {
+    use canary_guard::service::{query_service_status, SERVICE_DESCRIPTION_STR, SERVICE_NAME_STR};
+
+    assert_eq!(SERVICE_NAME_STR, "SystemRevampCanary");
+    assert!(SERVICE_DESCRIPTION_STR.contains("ransomware crumble wall"));
+
+    // Query should return a valid state string without panicking
+    let status_res = query_service_status();
+    assert!(status_res.is_ok(), "query_service_status must return Ok");
+    let status = status_res.unwrap();
+    let valid_states = ["RUNNING", "STOPPED", "START_PENDING", "STOP_PENDING", "NOT_INSTALLED", "PAUSED", "UNKNOWN"];
+    assert!(valid_states.contains(&status.as_str()), "Status {} must be one of the known valid states", status);
+}

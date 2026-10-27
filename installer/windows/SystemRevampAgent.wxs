@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <!-- System Revamp v2.0 Enterprise Endpoint Suite WiX Installer Definition -->
+  <Product Id="*"
+           Name="System Revamp Enterprise Endpoint Suite"
+           Language="1033"
+           Version="2.0.0.0"
+           Manufacturer="System Revamp"
+           UpgradeCode="B6F3E1A2-892D-4C91-B789-9A8C7F012345">
+
+    <Package InstallerVersion="500"
+             Compressed="yes"
+             InstallScope="perMachine"
+             InstallPrivileges="elevated"
+             Description="System Revamp Enterprise Endpoint Defense, Driver Diagnostics, and Cyber Deception Daemon"
+             Comments="Authoritative Enterprise Endpoint Security for Windows Workstations and Academic Computer Labs" />
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of System Revamp is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <!-- Configurable Enterprise Parameters (Passable via msiexec /i ... PROPERTY=value) -->
+    <Property Id="SERVER_URL" Value="http://127.0.0.1:8000" Secure="yes" />
+    <Property Id="ENROLL_TOKEN" Value="srt_lab_deployment" Secure="yes" />
+    <Property Id="AUTO_CONTAIN" Value="1" Secure="yes" />
+
+    <!-- Directory Structure -->
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFilesFolder">
+        <Directory Id="INSTALLFOLDER" Name="SystemRevampAgent">
+          <Directory Id="BINDIR" Name="bin" />
+        </Directory>
+      </Directory>
+    </Directory>
+
+    <!-- Core Binary & Service Components -->
+    <ComponentGroup Id="ProductComponents">
+      <!-- Native Canary Guard Daemon & Windows Service -->
+      <Component Id="CanaryGuardBinary" Directory="BINDIR" Guid="C1A2B3D4-5E6F-7A8B-9C0D-1E2F3A4B5C6D">
+        <File Id="CanaryGuardExe"
+              Source="..\..\agent\bin\canary-guard.exe"
+              KeyPath="yes" />
+
+        <ServiceInstall Id="CanaryServiceInstaller"
+                        Type="ownProcess"
+                        Name="SystemRevampCanary"
+                        DisplayName="System Revamp Canary Guard Deception Daemon"
+                        Description="Autonomous ransomware crumble wall and cyber deception tripwire daemon for System Revamp."
+                        Start="auto"
+                        ErrorControl="normal"
+                        Arguments="--service --auto-contain" />
+
+        <ServiceControl Id="CanaryServiceControl"
+                        Name="SystemRevampCanary"
+                        Start="install"
+                        Stop="both"
+                        Remove="uninstall"
+                        Wait="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <!-- Features -->
+    <Feature Id="ProductFeature" Title="System Revamp Endpoint Security" Level="1">
+      <ComponentGroupRef Id="ProductComponents" />
+    </Feature>
+
+  </Product>
+</Wix>

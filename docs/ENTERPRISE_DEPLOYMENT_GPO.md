@@ -186,3 +186,57 @@ Run the playbook:
 ```bash
 ansible-playbook -i hosts.ini deploy_system_revamp.yml
 ```
+
+---
+
+## 6. Windows Services, Anti-Tampering Hardening & MSI Packaging
+
+System Revamp v2.0 Phase 1 introduces enterprise endpoint hardening, wrapping both the native Canary Guard and the Python Fleet Collector as resilient Windows Services with kernel recovery loops.
+
+### 6.1 Dual Windows Services Architecture
+
+| Service Name | Display Name | Process Host | Description | Failure Recovery Loop |
+| :--- | :--- | :--- | :--- | :--- |
+| `SystemRevampCanary` | System Revamp Canary Guard Deception Daemon | `canary-guard.exe --service --auto-contain` | Native Rust cyber deception and Shannon entropy tripwire monitor. | Restart after 5s (1st), 10s (2nd), 60s (3rd), Reset after 24h. |
+| `SystemRevampAgent` | System Revamp Enterprise Fleet Agent | `python.exe -m agent.service run` | Hardware PnP diagnostics, software inventory, and staged remediation runner. | Restart after 5s (1st), 10s (2nd), 60s (3rd), Reset after 24h. |
+
+### 6.2 Manual CLI Service Control
+
+```powershell
+# Canary Guard Native Service Commands (Elevated Prompt)
+canary-guard.exe --install-service    # Registers service with automatic boot-time start
+canary-guard.exe --start-service      # Dispatches start signal
+canary-guard.exe --status-service     # Queries SCM state (RUNNING, STOPPED)
+canary-guard.exe --stop-service       # Dispatches stop signal
+canary-guard.exe --uninstall-service  # Stops and unregisters from Windows SCM
+
+# Python Fleet Agent Service Commands
+python -m agent.service install       # Registers SystemRevampAgent service with failure restarts
+python -m agent.service start         # Starts service via sc.exe
+python -m agent.service status        # Queries current service state
+python -m agent.service stop          # Stops service
+python -m agent.service uninstall     # Removes service from Windows SCM
+```
+
+### 6.3 Anti-Tampering NTFS ACL Hardening
+
+To prevent malware running in user space from tampering with configurations or deleting decoy manifests, the installer applies strict security descriptors:
+
+* **`NT AUTHORITY\SYSTEM`**: Full Control `(OI)(CI)(F)`
+* **`BUILTIN\Administrators`**: Full Control `(OI)(CI)(F)`
+* **`BUILTIN\Users`**: Read & Execute `(OI)(CI)(RX)` (Write and Delete explicitly revoked)
+* **Inheritance**: Disabled from untrusted parent directories to prevent DLL injection attacks.
+
+### 6.4 WiX Toolset Enterprise MSI Packaging
+
+Compile the raw WiX source into an official enterprise `.msi` package:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\installer\windows\build-msi.ps1
+```
+
+Silent deployment via SCCM, Intune, or Group Policy:
+
+```powershell
+msiexec /i SystemRevampAgent.msi /qn /norestart SERVER_URL="https://fleet.domain.edu:8000" ENROLL_TOKEN="srt_token_here" AUTO_CONTAIN="1"
+```
