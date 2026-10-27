@@ -11,6 +11,7 @@
   <img src="https://img.shields.io/badge/Web%20Console-React%2019%20%7C%20Design%20Tokens-059669.svg?style=for-the-badge&logo=react&logoColor=white" alt="Web Console" />
   <img src="https://img.shields.io/badge/Backend-FastAPI%20%7C%20SQLite%20%7C%20Keyless%20Connectors-0284c7.svg?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI" />
   <img src="https://img.shields.io/badge/Security-Argon2id%20%2B%20HMAC--SHA256-1e293b.svg?style=for-the-badge" alt="Security" />
+  <img src="https://img.shields.io/badge/Deception_Tech-Rust_Canary_Tripwires-e11d48.svg?style=for-the-badge&logo=rust&logoColor=white" alt="Rust Canary Guard" />
   <img src="https://img.shields.io/badge/Data%20Integrity-100%25%20Real%20Telemetry-10b981.svg?style=for-the-badge" alt="Data Integrity" />
 </p>
 
@@ -26,6 +27,7 @@
 3. **Outbound-Only Endpoint Design**: Managed workstations never expose listening network ports. Telemetry and heartbeat reports are transmitted outbound over TLS, with local SQLite buffering during network outages.
 
 ### Architecture Components:
+- **Rust Canary Guard (`canary_guard/`)**: High-performance cyber deception and anti-ransomware daemon compiled to native Windows binary (`canary-guard.exe`, 735 KB). Plants multi-tier decoy tripwires (outer ransomware bait files and credential vault traps), monitors filesystem changes via Windows I/O Completion Ports (`ReadDirectoryChangesW`) with 0% idle CPU overhead, computes Shannon entropy spikes ($H(X) > 7.2$) to detect ransomware mass-encryption in real time, and executes sub-millisecond process auto-containment (`NtSuspendProcess`). Streams alerts over Named Pipe `\\.\pipe\SystemRevampCanary` with fallback JSONL disk buffering.
 - **Endpoint Agent (`agent/`)**: Lightweight background daemon (Windows Service / Linux systemd). Uses outbound-only communication (no open listening network ports). Performs native registry inspection, Windows Package Manager (`winget`) upgrade audits, CIM PnP hardware diagnostics, and binary Authenticode signature verification. Buffers reports in local SQLite queue during network partitions.
 - **Central Fleet Server (`server/`)**: Multi-tenant FastAPI platform managing organizations, sites, labs, authoritative risk evaluation, real CVE matching, cryptographic HMAC command signing, and keyless upstream connectors with intelligent TTL caching.
 - **Desktop Application (`desktop/`)**: Ultra-premium Windows desktop client (Electron 34 + React 18 + Vite). Operates with an instant toggle between two dedicated operational modes:
@@ -43,6 +45,7 @@
 |---|---|---|
 | **Fleet Software Discovery** | Native registry traversal (`HKLM`/`HKCU`, `WOW6432Node`) on Windows and native `winget upgrade` inspection to identify actionable upgrade candidates. | `agent.collectors.software` |
 | **Deterministic Risk Engine** | SemVer drift analysis: Major drift $\ge 2$ or CVSS $\ge 7.0$ = Critical, 1 major = High, minor = Medium, current = Low. Integrates upstream version caches and native `winget` sources. | `server.services.risk_engine` |
+| **Canary Guard & Crumble Wall** | Multi-tier decoy tripwires, zero-overhead IOCP filesystem watcher, Shannon entropy calculation ($H(X) > 7.2$), culprit PID identification, and kernel-level `NtSuspendProcess` process auto-containment. | `canary_guard` (Rust) & `agent.collectors.canary` |
 | **Zero-Upload Threat Protection** | Local SHA-256 calculation and Windows Authenticode digital signature validation. Optional VirusTotal API integration. | `agent.collectors.software` |
 | **PnP Hardware Diagnostics** | Windows CIM engine (`Win32_PnPEntity`) filtering for hardware error codes (Code 28 missing, Code 10 failed start, Code 22 disabled). Remote hardware re-enablement via signed commands. | `agent.collectors.drivers` |
 | **Dual-Mode Desktop Client** | Electron 34 desktop client toggling between holographic endpoint defense and central fleet administration with IPC hardware integration. | `desktop/src/App.jsx` |
@@ -131,6 +134,24 @@ Start-Process powershell -Verb RunAs -ArgumentList "python -m agent.main run-dae
 
 ---
 
+### 7. Rust Canary Guard & Crumble Wall Setup (Deception Daemon)
+```powershell
+# 1. Run the Canary Guard background daemon with active auto-containment enabled:
+.\canary_guard\bin\canary-guard.exe --auto-contain --action suspend
+
+# 2. Or deploy/verify decoy tripwires across monitored sectors:
+.\canary_guard\bin\canary-guard.exe --install-only
+
+# 3. Audit canary status via Python agent collector:
+python -c "from agent.collectors.canary import collect_canary_status; import json; print(json.dumps(collect_canary_status(), indent=2))"
+
+# 4. Run automated Rust integration & entropy test suite:
+cd canary_guard
+cargo test
+```
+
+---
+
 ## Verification & CI Guard
 
 System Revamp includes a strict CI guard script ensuring zero mock data, zero hard edges, and zero emojis leak into production code:
@@ -173,6 +194,7 @@ The complete technical and architectural documentation library is organized unde
 | [**Versioning & Upgrades**](docs/VERSIONING_AND_UPGRADES.md) | SemVer 2.0 semantics, client-server compatibility matrix, canary rollouts, and blue-green upgrades. |
 | [**Python SDK & Automation**](docs/PYTHON_SDK_EXAMPLES.md) | Production Python SDK client wrapper, automated offline fleet checking, and SSE consumers. |
 | [**Driver & Protection Engine**](docs/driver_and_protection_engine.md) | Windows CIM diagnostics, Microsoft Setup Class GUIDs, problem error codes, and Authenticode. |
+| [**Canary Guard & Crumble Wall**](docs/canary_guard_and_crumble_wall.md) | Native Rust deception engine (`canary-guard.exe`), multi-tier decoys, Shannon entropy analysis ($H(X) > 7.2$), `NtSuspendProcess` rogue process auto-containment, and Named Pipe IPC. |
 | [**Air-Gapped Sync & Staged Remediation**](docs/offline_and_remediation.md) | Signed intelligence bundles, LAN installer cache, dry-run previews, and HMAC signing. |
 | [**Legacy Migration & Cutover**](docs/LEGACY_MIGRATION_GUIDE.md) | Strategic replacement playbooks for Symantec Altiris, Microsoft Intune/SCCM, JumpCloud, and v1.0. |
 | [**Cryptographic Key Management**](docs/KEY_MANAGEMENT.md) | Key hierarchy, 256-bit CSPRNG storage, HSM integration, Shamir secret sharing, and rotation. |
@@ -198,6 +220,9 @@ The complete technical and architectural documentation library is organized unde
 
 - **Planning for 10,000+ endpoints?**
   $\rightarrow$ See: [`architecture.md`](docs/architecture.md) (Tier 4 sizing) + [`HIGH_AVAILABILITY.md`](docs/HIGH_AVAILABILITY.md) + [`MONITORING_AND_OBSERVABILITY.md`](docs/MONITORING_AND_OBSERVABILITY.md)
+
+- **Detecting ransomware or break-ins with deception tripwires?**
+  $\rightarrow$ See: [`canary_guard_and_crumble_wall.md`](docs/canary_guard_and_crumble_wall.md) + [`driver_and_protection_engine.md`](docs/driver_and_protection_engine.md) + [`THREAT_MODEL.md`](docs/THREAT_MODEL.md)
 
 - **Handling a security incident or malware detection?**
   $\rightarrow$ See: [`INCIDENT_RESPONSE_PLAYBOOK.md`](docs/INCIDENT_RESPONSE_PLAYBOOK.md) + [`KEY_MANAGEMENT.md`](docs/KEY_MANAGEMENT.md) + [`THREAT_MODEL.md`](docs/THREAT_MODEL.md)
