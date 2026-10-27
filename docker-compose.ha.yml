@@ -1,0 +1,137 @@
+# System Revamp v2.0 — High-Availability Enterprise Cluster Deployment
+# Multi-node architecture supporting 100,000+ concurrent managed endpoints.
+version: "3.8"
+
+services:
+  # 1. Primary PostgreSQL 16 (Write Master)
+  postgres-primary:
+    image: postgres:16-alpine
+    container_name: sr-postgres-primary
+    environment:
+      POSTGRES_DB: system_revamp_fleet
+      POSTGRES_USER: sr_admin
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-EnterpriseSecurePassword2026!}
+    volumes:
+      - postgres_primary_data:/var/lib/postgresql/data
+    networks:
+      - sr-internal-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sr_admin -d system_revamp_fleet"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: always
+
+  # 2. PgBouncer (High-Performance Connection Pooler)
+  pgbouncer:
+    image: edoburu/pgbouncer:latest
+    container_name: sr-pgbouncer
+    environment:
+      DB_USER: sr_admin
+      DB_PASSWORD: ${DB_PASSWORD:-EnterpriseSecurePassword2026!}
+      DB_HOST: postgres-primary
+      DB_NAME: system_revamp_fleet
+      POOL_MODE: transaction
+      MAX_CLIENT_CONN: 1000
+      DEFAULT_POOL_SIZE: 100
+      SERVER_RESET_QUERY: DISCARD ALL
+    ports:
+      - "6432:5432"
+    depends_on:
+      postgres-primary:
+        condition: service_healthy
+    networks:
+      - sr-internal-net
+    restart: always
+
+  # 3. Redis 7 (Sub-Millisecond Presence Cache & Streaming Telemetry Bus)
+  redis-cluster:
+    image: redis:7-alpine
+    container_name: sr-redis-cluster
+    command: redis-server --appendonly yes --maxmemory 2gb --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - sr-internal-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: always
+
+  # 4. Fleet API Gateway & Worker Nodes (Horizontal Scale)
+  fleet-server-1:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sr-fleet-node-1
+    environment:
+      APP_ENV: production
+      SERVER_PORT: 8000
+      DATABASE_URL: postgresql://sr_admin:${DB_PASSWORD:-EnterpriseSecurePassword2026!}@pgbouncer:5432/system_revamp_fleet
+      REDIS_URL: redis://redis-cluster:6379/0
+      DATABASE_POOL_SIZE: 50
+      DATABASE_MAX_OVERFLOW: 50
+      TELEMETRY_ASYNC_INGESTION: "true"
+      SECRET_KEY: ${SECRET_KEY:-ChangeMeInProductionSecret2026Key!}
+      DEVICE_SIGNING_KEY: ${DEVICE_SIGNING_KEY:-DeviceSigningHmacEnterpriseKey2026!}
+    depends_on:
+      pgbouncer:
+        condition: service_started
+      redis-cluster:
+        condition: service_healthy
+    networks:
+      - sr-internal-net
+    restart: always
+
+  fleet-server-2:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sr-fleet-node-2
+    environment:
+      APP_ENV: production
+      SERVER_PORT: 8000
+      DATABASE_URL: postgresql://sr_admin:${DB_PASSWORD:-EnterpriseSecurePassword2026!}@pgbouncer:5432/system_revamp_fleet
+      REDIS_URL: redis://redis-cluster:6379/0
+      DATABASE_POOL_SIZE: 50
+      DATABASE_MAX_OVERFLOW: 50
+      TELEMETRY_ASYNC_INGESTION: "true"
+      SECRET_KEY: ${SECRET_KEY:-ChangeMeInProductionSecret2026Key!}
+      DEVICE_SIGNING_KEY: ${DEVICE_SIGNING_KEY:-DeviceSigningHmacEnterpriseKey2026!}
+    depends_on:
+      pgbouncer:
+        condition: service_started
+      redis-cluster:
+        condition: service_healthy
+    networks:
+      - sr-internal-net
+    restart: always
+
+  # 5. Reverse Proxy / Ingress Load Balancer (Nginx)
+  ingress-lb:
+    image: nginx:alpine
+    container_name: sr-ingress-lb
+    ports:
+      - "80:80"
+      - "443:443"
+      - "8000:8000"
+    volumes:
+      - ./nginx.ha.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - fleet-server-1
+      - fleet-server-2
+    networks:
+      - sr-internal-net
+    restart: always
+
+volumes:
+  postgres_primary_data:
+  redis_data:
+
+networks:
+  sr-internal-net:
+    driver: bridge

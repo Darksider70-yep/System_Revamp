@@ -39,11 +39,20 @@ class Settings(BaseModel):
     HOST: str = os.getenv("SERVER_HOST", "0.0.0.0")
     PORT: int = int(os.getenv("SERVER_PORT", "8000"))
     
-    # Database
+    # Database (PostgreSQL 16 HA / SQLite)
     DATABASE_URL: str = os.getenv(
         "DATABASE_URL",
         f"sqlite:///{DATA_DIR / 'fleet.db'}"
     )
+    DATABASE_READ_REPLICA_URL: Optional[str] = os.getenv("DATABASE_READ_REPLICA_URL", None)
+    DATABASE_POOL_SIZE: int = int(os.getenv("DATABASE_POOL_SIZE", "50"))
+    DATABASE_MAX_OVERFLOW: int = int(os.getenv("DATABASE_MAX_OVERFLOW", "50"))
+    DATABASE_POOL_RECYCLE: int = int(os.getenv("DATABASE_POOL_RECYCLE", "1800"))
+
+    # High-Throughput Telemetry Ingestion & Presence
+    TELEMETRY_ASYNC_INGESTION: bool = os.getenv("TELEMETRY_ASYNC_INGESTION", "true").lower() in ("true", "1", "yes")
+    PRESENCE_CACHE_TTL_SECONDS: int = int(os.getenv("PRESENCE_CACHE_TTL_SECONDS", "120"))
+    PRESENCE_FLUSH_BATCH_SIZE: int = int(os.getenv("PRESENCE_FLUSH_BATCH_SIZE", "100"))
     
     # Security & Auth
     SECRET_KEY: str = Field(default_factory=lambda: _get_or_create_secret("SECRET_KEY", ".jwt_secret"))

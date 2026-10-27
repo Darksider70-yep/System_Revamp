@@ -28,6 +28,8 @@ from server.app.schemas.schemas import (
 from server.app.auth.device_auth import generate_device_token, sign_command
 from server.app.auth.rbac import verify_device_token
 from server.app.services.risk_engine import evaluate_software_risk
+from server.app.services.presence_cache import record_heartbeat, is_device_online
+from server.app.services.telemetry_bus import publish_telemetry_event
 
 router = APIRouter(prefix="/api/v2/agent", tags=["Agent Communication"])
 
@@ -142,6 +144,13 @@ def agent_heartbeat(
 ):
     if device.id != request.device_id:
         raise HTTPException(status_code=403, detail="Device ID mismatch with token")
+
+    record_heartbeat(
+        device_id=device.id,
+        ip_address=request.ip_address,
+        uptime_seconds=request.uptime_seconds,
+        disk_free_gb=request.disk_free_gb,
+    )
 
     device.is_online = True
     device.last_heartbeat = datetime.datetime.now(datetime.timezone.utc)

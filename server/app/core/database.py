@@ -5,35 +5,56 @@ from server.app.core.config import settings
 
 Base = declarative_base()
 
-connect_args = {}
-if settings.DATABASE_URL.startswith("sqlite"):
-    connect_args["check_same_thread"] = False
+def _build_engine(url: str, is_read_only: bool = False):
+    connect_args = {}
+    engine_kwargs = {}
+    if url.startswith("sqlite"):
+        connect_args["check_same_thread"] = False
+        engine_kwargs["pool_pre_ping"] = False
+    else:
+        # Enterprise PostgreSQL / PgBouncer pool settings
+        engine_kwargs["pool_size"] = settings.DATABASE_POOL_SIZE
+        engine_kwargs["max_overflow"] = settings.DATABASE_MAX_OVERFLOW
+        engine_kwargs["pool_recycle"] = settings.DATABASE_POOL_RECYCLE
+        engine_kwargs["pool_pre_ping"] = True
 
-engine = create_engine(
-    settings.DATABASE_URL,
-    connect_args=connect_args,
-    pool_pre_ping=True if not settings.DATABASE_URL.startswith("sqlite") else False,
-)
+    return create_engine(url, connect_args=connect_args, **engine_kwargs)
 
+
+# Primary Write Engine
+engine = _build_engine(settings.DATABASE_URL)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+# Read-Replica Engine (Defaults to primary engine if replica URL is not configured)
+read_engine = (
+    _build_engine(settings.DATABASE_READ_REPLICA_URL, is_read_only=True)
+    if settings.DATABASE_READ_REPLICA_URL
+    else engine
+)
+ReadSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=read_engine)
 
 
 def set_database_url(url: str):
     """Reconfigure database engine and SessionLocal binding (e.g. for isolated test suites)."""
-    global engine, SessionLocal
-    connect_args = {}
-    if url.startswith("sqlite"):
-        connect_args["check_same_thread"] = False
-    engine = create_engine(
-        url,
-        connect_args=connect_args,
-        pool_pre_ping=True if not url.startswith("sqlite") else False,
-    )
+    global engine, read_engine, SessionLocal, ReadSessionLocal
+    engine = _build_engine(url)
+    read_engine = engine
     SessionLocal.configure(bind=engine)
+    ReadSessionLocal.configure(bind=read_engine)
 
 
 def get_db():
+    """Primary database session for write transactions and critical reads."""
     db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+def get_read_db():
+    """High-throughput read-replica database session for analytical and query workloads."""
+    db = ReadSessionLocal()
     try:
         yield db
     finally:
