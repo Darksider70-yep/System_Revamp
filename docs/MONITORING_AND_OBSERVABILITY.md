@@ -280,3 +280,75 @@ def sanitize_log_message(msg: str) -> str:
         msg = pattern.sub(replacement, msg)
     return msg
 ```
+
+---
+
+## 8. SIEM, SOC & Threat Sharing Integrations (Phase 4)
+
+System Revamp v2.0 exports high-fidelity endpoint security telemetry directly into enterprise Security Operations Centers (SOC), Security Information and Event Management (SIEM), and Threat Intelligence Platforms (TIP) through standardized formats and real-time push webhooks.
+
+### 8.1 ArcSight Common Event Format (CEF:0)
+- **Endpoint**: `GET /api/v2/siem/export/cef?limit=100`
+- **Media Type**: `text/plain; charset=utf-8`
+- **Specification**: ArcSight CEF Rev 25 standard prefix:
+  `CEF:0|System Revamp|Enterprise Endpoint Defense|2.0.0|<EventClassId>|<Name>|<Severity>|<Extension>`
+- **Fields**:
+  - `src`: Originating device IP address
+  - `dhost`: Originating endpoint hostname
+  - `cs1`: Culprit process name (`cs1Label=CulpritProcess`)
+  - `cn1`: Culprit process ID (`cn1Label=CulpritPID`)
+  - `cf1`: Shannon entropy score (`cf1Label=ShannonEntropy`)
+  - `filePath`: Decoy honeypot or affected asset path
+  - `act`: Automated response outcome (`contained` or `observed`)
+  - `msg`: Diagnostic summary message
+  - `externalId`: Unique incident UUID
+
+### 8.2 RFC-5424 Structured Syslog Stream
+- **Endpoint**: `GET /api/v2/siem/export/syslog?limit=100`
+- **Format**: `<PRI>VERSION TIMESTAMP HOSTNAME APP-NAME PROCID MSGID [SD-ELEMENT] MSG`
+- **Enterprise Fields**: Includes structured data block `[threatIntel@41123 incidentId="..." culprit="..." entropy="..." contained="..."]` for automated SOC parsing in IBM QRadar, Microsoft Sentinel, and Graylog.
+
+### 8.3 Splunk HTTP Event Collector (HEC)
+- **Endpoint**: `GET /api/v2/siem/export/splunk?limit=100`
+- **Media Type**: `application/json`
+- **Sourcetype**: `systemrevamp:threat:incident`
+- **Payload Envelope**:
+  ```json
+  {
+    "count": 1,
+    "events": [
+      {
+        "time": 1761619200.0,
+        "host": "WS-CANARY-01",
+        "source": "systemrevamp:agent",
+        "sourcetype": "systemrevamp:threat:incident",
+        "event": {
+          "incident_id": "...",
+          "type": "canary_breach",
+          "severity": "CRITICAL",
+          "culprit_process": "mimikatz.exe",
+          "shannon_entropy": 8.0,
+          "contained": true
+        }
+      }
+    ]
+  }
+  ```
+
+### 8.4 OASIS STIX 2.1 Threat Sharing
+- **Endpoint**: `GET /api/v2/siem/export/stix?limit=50`
+- **Specification**: OASIS STIX Version 2.1 Cyber Threat Intelligence specification.
+- **Output Objects**:
+  - `identity`: System Revamp Fleet Defense organization identity
+  - `indicator`: Patterned indicators (`[file:hashes.'SHA-256' = '...']` or `[process:name = '...']`)
+  - `malware`: Malware object mapping threats and severity classifications
+  - `relationship`: Inter-object relationships (`indicates` links connecting indicators to malware)
+
+### 8.5 Real-Time HMAC-SHA256 Signed SecOps Webhooks
+Enterprise SecOps teams can register webhook subscriptions for automated SOAR playbook execution (Cortex XSOAR, Tines, Torq, Slack/Teams):
+- **Registration**: `POST /api/v2/siem/webhooks`
+- **Signature Verification**: Every HTTP POST delivered by System Revamp includes:
+  - `X-Revamp-Timestamp`: UNIX timestamp of dispatch
+  - `X-Revamp-Signature`: `t=<timestamp>,v1=<HMAC-SHA256(secret, t + "." + payload)>`
+- **Replay Protection**: Receivers verify signature with a tolerance window of $\le 300\text{s}$.
+

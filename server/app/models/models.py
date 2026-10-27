@@ -320,3 +320,35 @@ class AuditLog(Base):
     timestamp = Column(DateTime, default=utc_now)
 
     organization = relationship("Organization", back_populates="audit_logs")
+
+
+class SecurityIncident(Base):
+    __tablename__ = "security_incidents"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    device_id = Column(String(36), ForeignKey("devices.id", ondelete="SET NULL"), nullable=True, index=True)
+    incident_type = Column(String(64), nullable=False, index=True)  # canary_breach, ransomware_burst, malicious_hash
+    severity = Column(String(32), default="CRITICAL")  # CRITICAL, HIGH, MEDIUM, LOW
+    title = Column(String(255), nullable=False)
+    description = Column(Text, default="")
+    culprit_process_name = Column(String(255), default="")
+    culprit_pid = Column(Integer, default=0)
+    entropy = Column(Float, default=0.0)
+    decoy_file = Column(String(255), default="")
+    raw_details_json = Column(Text, default="{}")
+    is_contained = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=utc_now)
+
+
+class WebhookSubscription(Base):
+    __tablename__ = "webhook_subscriptions"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    org_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String(255), nullable=False)
+    target_url = Column(String(1024), nullable=False)
+    secret_key = Column(String(255), nullable=False)
+    events_json = Column(Text, default='["*"]')  # ["threat.canary_breach", "threat.malicious_hash"]
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=utc_now)
+

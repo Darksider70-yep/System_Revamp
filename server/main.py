@@ -19,6 +19,7 @@ from server.app.api.exposure_api import router as exposure_router
 from server.app.api.offline_api import router as offline_router
 from server.app.api.metrics_api import router as metrics_router
 from server.app.api.scim_api import router as scim_router
+from server.app.api.siem_api import router as siem_router
 from server.app.core.logging_config import setup_logging
 from server.app.core.middleware import CorrelationIdMiddleware
 from server.app.core.security_headers import SecurityHeadersMiddleware
@@ -69,6 +70,7 @@ app.include_router(exposure_router)
 app.include_router(offline_router)
 app.include_router(metrics_router)
 app.include_router(scim_router)
+app.include_router(siem_router)
 
 
 def seed_initial_admin(admin_email=None, admin_password=None):
