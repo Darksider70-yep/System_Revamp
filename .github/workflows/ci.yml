@@ -1,4 +1,4 @@
-name: System Revamp v2.0 - Enterprise CI & Quality Guard
+name: System Revamp v2.0 - Enterprise Multi-Stage CI/CD Pipeline
 
 on:
   push:
@@ -11,10 +11,112 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  ci-guard-and-tests:
-    name: Verify Real Data Integrity & Enterprise Test Suite
+  ci-guard:
+    name: 1. CI Guard (Verify Real Data & UI Tokens)
     runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
 
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run CI Guard Script
+        run: |
+          python scripts/verify_no_mocks.py
+
+  python-test-matrix:
+    name: 2. Python Test Suite (${{ matrix.os }})
+    needs: ci-guard
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install Python Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Full Test Suite
+        env:
+          APP_ENV: testing
+          DATABASE_URL: sqlite:///:memory:
+          SECRET_KEY: test_secret_key_hex_32_characters_for_ci_runner_0000000000000
+          DEVICE_SIGNING_KEY: test_device_signing_key_hex_32_characters_for_ci_runner_0
+        run: |
+          pytest -v
+
+  rust-canary-guard:
+    name: 3. Rust Canary Guard Suite & Build (Windows)
+    needs: ci-guard
+    runs-on: windows-latest
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Set up Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Run Canary Guard Unit & Integration Tests (12 tests)
+        run: |
+          cargo test --manifest-path canary_guard/Cargo.toml --verbose
+
+      - name: Build Optimized Release Binary
+        run: |
+          cargo build --release --manifest-path canary_guard/Cargo.toml
+
+      - name: Upload Canary Binary Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: canary-guard-windows-binary
+          path: canary_guard/target/release/canary-guard.exe
+
+  frontend-and-desktop-builds:
+    name: 4. Frontend & Desktop Build Verification
+    needs: ci-guard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "npm"
+          cache-dependency-path: |
+            frontend/package-lock.json
+            desktop/package-lock.json
+
+      - name: Build Web Admin Console (React 19)
+        run: |
+          cd frontend
+          npm ci
+          npm run build
+
+      - name: Build Desktop Client Renderer (Electron 34 + React 18 + Vite)
+        run: |
+          cd desktop
+          npm ci
+          npm run build:renderer
+
+  code-signing-and-smoke-test:
+    name: 5. Code Signing & E2E Smoke Test (Windows)
+    needs: [python-test-matrix, rust-canary-guard]
+    runs-on: windows-latest
     steps:
       - name: Checkout Source Code
         uses: actions/checkout@v4
@@ -30,15 +132,20 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run CI Guard (Verify No Mocks, No Placeholder CVEs, UI Integrity)
-        run: |
-          python scripts/verify_no_mocks.py
+      - name: Download Compiled Canary Guard Binary
+        uses: actions/download-artifact@v4
+        with:
+          name: canary-guard-windows-binary
+          path: canary_guard/bin/
 
-      - name: Run Enterprise Automated Test Suite
-        env:
-          APP_ENV: testing
-          DATABASE_URL: sqlite:///:memory:
-          SECRET_KEY: test_secret_key_hex_32_characters_for_ci_runner_0000000000000
-          DEVICE_SIGNING_KEY: test_device_signing_key_hex_32_characters_for_ci_runner_0
+      - name: Copy Binary to Agent Directory
         run: |
-          pytest -v
+          Copy-Item canary_guard/bin/canary-guard.exe agent/bin/canary-guard.exe -Force
+
+      - name: Execute Authenticode Code Signing Pipeline
+        run: |
+          powershell -ExecutionPolicy Bypass -File scripts/sign_binaries.ps1
+
+      - name: Verify Signed Authenticode Signatures
+        run: |
+          python -c "from agent.security.hardening import verify_authenticode_signature; sig = verify_authenticode_signature('agent/bin/canary-guard.exe'); print(sig); assert sig['signer'] is not None"
