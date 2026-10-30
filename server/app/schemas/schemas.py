@@ -159,6 +159,7 @@ class AgentEnrollRequest(BaseModel):
 class AgentEnrollResponse(BaseModel):
     device_id: str
     device_token: str
+    command_signing_key: Optional[str] = None
     org_id: str
     lab_id: Optional[str] = None
     poll_interval_seconds: int = 300

@@ -40,11 +40,21 @@ canary_manifest*.json
 # Database & Cache data
 postgres_data/
 redis_data/
+server_data/*.db*
 server_data/test_fleet.db*
 server_data/openapi.json
 server_data/.*
+*.db
+*.sqlite
+*.sqlite3
 *.db-wal
 *.db-shm
+
+# Compiled Binaries & Executables
+*.exe
+bin/*.exe
+agent/bin/*.exe
+canary_guard/bin/*.exe
 
 # Logs & Generated Remediation Scripts
 *.log

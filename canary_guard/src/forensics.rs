@@ -96,12 +96,190 @@ pub fn calculate_file_entropy(path: &Path) -> f64 {
     0.0
 }
 
-/// Identifies the most likely culprit process modifying or accessing the canary
-/// Uses a multi-tiered heuristic:
-///   Tier 1: Non-whitelisted processes with active disk write bytes
-///   Tier 2: Non-whitelisted processes with active CPU usage spike (> 5.0%)
-///   Tier 3: Most recently started user process
+/// Queries the Windows Restart Manager API (rstrtmgr.dll) to identify the exact
+/// process holding an open handle to the tripped canary trap file.
+#[cfg(windows)]
+pub fn find_culprit_via_restart_manager(
+    path: &Path,
+    config: &CanaryConfig,
+) -> Option<(u32, String, String, String)> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::core::s;
+    use windows::Win32::Foundation::FILETIME;
+    use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryA};
+
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct RmUniqueProcess {
+        dw_process_id: u32,
+        process_start_time: FILETIME,
+    }
+
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct RmProcessInfo {
+        process: RmUniqueProcess,
+        str_app_name: [u16; 256],
+        str_service_short_name: [u16; 64],
+        application_type: u32,
+        app_status: u32,
+        ts_session_id: u32,
+        b_restartable: i32,
+    }
+
+    type RmStartSessionFn = unsafe extern "system" fn(*mut u32, u32, *mut u16) -> u32;
+    type RmRegisterResourcesFn = unsafe extern "system" fn(
+        u32,
+        u32,
+        *const *const u16,
+        u32,
+        *const std::ffi::c_void,
+        u32,
+        *const *const u16,
+    ) -> u32;
+    type RmGetListFn = unsafe extern "system" fn(
+        u32,
+        *mut u32,
+        *mut u32,
+        *mut RmProcessInfo,
+        *mut u32,
+    ) -> u32;
+    type RmEndSessionFn = unsafe extern "system" fn(u32) -> u32;
+
+    if !path.exists() {
+        return None;
+    }
+
+    unsafe {
+        let dll = LoadLibraryA(s!("rstrtmgr.dll")).ok()?;
+        let p_start: RmStartSessionFn =
+            std::mem::transmute(GetProcAddress(dll, s!("RmStartSession"))?);
+        let p_reg: RmRegisterResourcesFn =
+            std::mem::transmute(GetProcAddress(dll, s!("RmRegisterResources"))?);
+        let p_get: RmGetListFn = std::mem::transmute(GetProcAddress(dll, s!("RmGetList"))?);
+        let p_end: RmEndSessionFn = std::mem::transmute(GetProcAddress(dll, s!("RmEndSession"))?);
+
+        let mut session_handle: u32 = 0;
+        let mut session_key = [0u16; 64];
+        if p_start(&mut session_handle, 0, session_key.as_mut_ptr()) != 0 {
+            return None;
+        }
+
+        let wide_path: Vec<u16> = path
+            .as_os_str()
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+        let files = [wide_path.as_ptr()];
+
+        if p_reg(
+            session_handle,
+            1,
+            files.as_ptr(),
+            0,
+            std::ptr::null(),
+            0,
+            std::ptr::null(),
+        ) != 0
+        {
+            let _ = p_end(session_handle);
+            return None;
+        }
+
+        let mut n_proc_needed: u32 = 0;
+        let mut n_proc: u32 = 10;
+        let mut proc_info: Vec<RmProcessInfo> = vec![std::mem::zeroed(); 10];
+        let mut reboot_reasons: u32 = 0;
+
+        let res = p_get(
+            session_handle,
+            &mut n_proc_needed,
+            &mut n_proc,
+            proc_info.as_mut_ptr(),
+            &mut reboot_reasons,
+        );
+
+        let _ = p_end(session_handle);
+
+        if res == 0 && n_proc > 0 {
+            let my_pid = std::process::id();
+            let mut sys = System::new_all();
+            sys.refresh_processes();
+
+            for i in 0..n_proc as usize {
+                let pid = proc_info[i].process.dw_process_id;
+                if pid <= 4 || pid == my_pid {
+                    continue;
+                }
+
+                let mut name_end = 0;
+                while name_end < proc_info[i].str_app_name.len()
+                    && proc_info[i].str_app_name[name_end] != 0
+                {
+                    name_end += 1;
+                }
+                let app_name = String::from_utf16_lossy(&proc_info[i].str_app_name[..name_end]);
+
+                let is_whitelisted = config
+                    .critical_system_processes
+                    .iter()
+                    .any(|wl| wl.eq_ignore_ascii_case(&app_name));
+
+                if is_whitelisted {
+                    continue;
+                }
+
+                let sys_proc = sys.process(sysinfo::Pid::from_u32(pid));
+                let resolved_name = sys_proc
+                    .map(|p| p.name().to_string())
+                    .unwrap_or(app_name);
+                let exe_path = sys_proc
+                    .and_then(|p| p.exe())
+                    .map(|p| p.to_string_lossy().to_string())
+                    .unwrap_or_default();
+                let cmdline = sys_proc.map(|p| p.cmd().join(" ")).unwrap_or_default();
+
+                return Some((pid, resolved_name, exe_path, cmdline));
+            }
+        }
+    }
+
+    None
+}
+
+#[cfg(not(windows))]
+pub fn find_culprit_via_restart_manager(
+    _path: &Path,
+    _config: &CanaryConfig,
+) -> Option<(u32, String, String, String)> {
+    None
+}
+
+/// Identifies the culprit process by combining Windows Restart Manager handle
+/// inspection with the multi-tier activity heuristic fallback.
+pub fn identify_culprit_process_for_file(
+    file_path: &Path,
+    config: &CanaryConfig,
+) -> Option<(u32, String, String, String)> {
+    // 1. Authoritative: Inspect exact file handle via Restart Manager API
+    #[cfg(windows)]
+    {
+        if let Some(culprit) = find_culprit_via_restart_manager(file_path, config) {
+            return Some(culprit);
+        }
+    }
+
+    // 2. Fallback heuristic
+    identify_culprit_process_heuristic(config)
+}
+
+/// Backward-compatible alias
 pub fn identify_culprit_process(config: &CanaryConfig) -> Option<(u32, String, String, String)> {
+    identify_culprit_process_heuristic(config)
+}
+
+/// Heuristic-based process identification fallback
+pub fn identify_culprit_process_heuristic(config: &CanaryConfig) -> Option<(u32, String, String, String)> {
     let mut sys = System::new_all();
     sys.refresh_processes();
 
@@ -206,7 +384,7 @@ pub fn build_incident(
         resolved_event = "Encrypted (High Entropy)".to_string();
     }
 
-    let culprit = identify_culprit_process(config);
+    let culprit = identify_culprit_process_for_file(&trap.path, config);
 
     let (culprit_pid, culprit_process_name, culprit_executable_path, culprit_cmdline) = match culprit {
         Some((pid, name, exe, cmd)) => (Some(pid), Some(name), Some(exe), Some(cmd)),

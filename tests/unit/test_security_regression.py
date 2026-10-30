@@ -62,6 +62,44 @@ def test_tampered_command_signature_rejected():
     # Tampered signature fails
     assert verify_signature(command_id, command_type, valid_params, "0" * 64, signing_key) is False
 
+def test_agent_enrollment_provisions_signing_key():
+    """Ensure enrollment endpoint securely issues the command signing key to the agent."""
+    db = SessionLocal()
+    try:
+        org = db.query(Organization).first()
+        from server.app.models.models import EnrollmentToken
+        import hashlib, datetime
+        raw_tok = "sr_enroll_test_key_distribution"
+        tok_hash = hashlib.sha256(raw_tok.encode("utf-8")).hexdigest()
+        t = EnrollmentToken(
+            org_id=org.id,
+            token_hash=tok_hash,
+            name="Signing Key Test",
+            expires_at=datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=1),
+            max_uses=5,
+        )
+        db.add(t)
+        db.commit()
+
+        enroll_res = client.post(
+            "/api/v2/agent/enroll",
+            json={
+                "enrollment_token": raw_tok,
+                "hostname": "WKS-KEY-TEST",
+                "os_name": "Windows",
+                "os_version": "11",
+                "ip_address": "192.168.1.99",
+                "agent_version": "2.0.0",
+            },
+        )
+        assert enroll_res.status_code == 200
+        data = enroll_res.json()
+        assert "command_signing_key" in data
+        assert data["command_signing_key"] is not None
+        assert len(data["command_signing_key"]) >= 32
+    finally:
+        db.close()
+
 def test_ticket_endpoint_requires_auth():
     """Ensure generating an exposure ticket requires valid Admin Bearer token."""
     res = client.post("/api/v2/exposure/ticket?device_id=sample-id")

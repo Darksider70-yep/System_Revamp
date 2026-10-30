@@ -174,3 +174,23 @@ fn test_service_constants_and_query() {
     let valid_states = ["RUNNING", "STOPPED", "START_PENDING", "STOP_PENDING", "NOT_INSTALLED", "PAUSED", "UNKNOWN"];
     assert!(valid_states.contains(&status.as_str()), "Status {} must be one of the known valid states", status);
 }
+
+#[test]
+fn test_restart_manager_handle_query() {
+    use canary_guard::forensics::find_culprit_via_restart_manager;
+
+    let temp_dir = std::env::temp_dir().join("sysrevamp_test_rstrtmgr");
+    let _ = fs::create_dir_all(&temp_dir);
+    let test_file = temp_dir.join("idle_canary.docx");
+
+    let mut f = fs::File::create(&test_file).expect("Failed to create test canary");
+    f.write_all(b"Canary tripwire test data").expect("Write failed");
+    drop(f);
+
+    let config = CanaryConfig::default();
+    let result = find_culprit_via_restart_manager(&test_file, &config);
+    // Closed file with no active locking process should return None cleanly without error
+    assert!(result.is_none());
+
+    let _ = fs::remove_file(test_file);
+}

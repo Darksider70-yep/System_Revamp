@@ -55,6 +55,7 @@ class AgentConfig:
         self.server_url: str = os.getenv("SERVER_URL", "http://127.0.0.1:8000")
         self.device_id: Optional[str] = None
         self.device_token: Optional[str] = None
+        self.command_signing_key: Optional[str] = None
         self.org_id: Optional[str] = None
         self.lab_id: Optional[str] = None
         self.poll_interval_seconds: int = 300
@@ -86,6 +87,7 @@ class AgentConfig:
                     self.server_url = data.get("server_url", self.server_url)
                     self.device_id = data.get("device_id")
                     self.device_token = data.get("device_token")
+                    self.command_signing_key = data.get("command_signing_key")
                     self.org_id = data.get("org_id")
                     self.lab_id = data.get("lab_id")
                     self.poll_interval_seconds = data.get("poll_interval_seconds", 300)
@@ -105,6 +107,7 @@ class AgentConfig:
                         "server_url": self.server_url,
                         "device_id": self.device_id,
                         "device_token": self.device_token,
+                        "command_signing_key": self.command_signing_key,
                         "org_id": self.org_id,
                         "lab_id": self.lab_id,
                         "poll_interval_seconds": self.poll_interval_seconds,

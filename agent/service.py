@@ -6,7 +6,16 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Tuple
+from typing import Tuple, Optional, Callable
+
+try:
+    import win32serviceutil
+    import win32service
+    import win32event
+    import servicemanager
+    HAVE_PYWIN32 = True
+except ImportError:
+    HAVE_PYWIN32 = False
 
 from agent.config import agent_config
 from agent.collectors.canary import ensure_canary_daemon_active
@@ -21,7 +30,32 @@ SERVICE_DISPLAY_NAME = "System Revamp Enterprise Fleet Agent"
 SERVICE_DESCRIPTION = "Autonomous fleet endpoint intelligence, driver diagnostics, and cyber deception collector for System Revamp."
 
 
-def run_service_daemon(demo_fast: bool = False):
+if HAVE_PYWIN32:
+    class SystemRevampAgentService(win32serviceutil.ServiceFramework):
+        _svc_name_ = SERVICE_NAME
+        _svc_display_name_ = SERVICE_DISPLAY_NAME
+        _svc_description_ = SERVICE_DESCRIPTION
+
+        def __init__(self, args):
+            super().__init__(args)
+            self.stop_event = win32event.CreateEvent(None, 0, 0, None)
+            self.is_running = True
+
+        def SvcStop(self):
+            self.ReportServiceStatus(win32service.SERVICE_STOP_PENDING)
+            self.is_running = False
+            win32event.SetEvent(self.stop_event)
+
+        def SvcDoRun(self):
+            servicemanager.LogMsg(
+                servicemanager.EVENTLOG_INFORMATION_TYPE,
+                servicemanager.PYS_SERVICE_STARTED,
+                (self._svc_name_, "")
+            )
+            run_service_daemon(stop_checker=lambda: not self.is_running)
+
+
+def run_service_daemon(demo_fast: bool = False, stop_checker: Optional[Callable[[], bool]] = None):
     """Autonomous continuous daemon loop for the System Revamp Agent.
     Runs scans, polls commands, sends heartbeats, flushes offline queues,
     and maintains the Canary Guard deception watchdog."""
@@ -42,6 +76,9 @@ def run_service_daemon(demo_fast: bool = False):
     if not agent_config.is_enrolled():
         print("[!] Agent not yet enrolled. Awaiting enrollment configuration...")
         while not agent_config.is_enrolled():
+            if stop_checker and stop_checker():
+                print("[*] Service stop requested during enrollment wait. Exiting cleanly.")
+                return
             time.sleep(5)
             agent_config.load()
             if agent_config.is_enrolled():
@@ -65,6 +102,10 @@ def run_service_daemon(demo_fast: bool = False):
     print(f"[✓] {SERVICE_DISPLAY_NAME} is active and monitoring.")
 
     while True:
+        if stop_checker and stop_checker():
+            print("[*] Service stop signal received. Exiting daemon loop.")
+            break
+
         now = time.time()
 
         # Heartbeat
@@ -104,8 +145,8 @@ def install_service(install_dir: str = None, python_exe: str = None) -> Tuple[bo
     py_bin = python_exe or sys.executable
     target_dir = Path(install_dir) if install_dir else Path(__file__).resolve().parent.parent
 
-    # Launch command: python.exe -m agent.service run
-    bin_path = f'"{py_bin}" -m agent.service run'
+    # Launch command with SCM dispatcher flag
+    bin_path = f'"{py_bin}" -m agent.service --service'
 
     try:
         # 1. Create service in SCM
@@ -188,13 +229,36 @@ def query_service_status() -> str:
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] in ("--service", "/service"):
+        if HAVE_PYWIN32:
+            try:
+                servicemanager.Initialize()
+                servicemanager.PrepareToHostSingle(SystemRevampAgentService)
+                servicemanager.StartServiceCtrlDispatcher()
+                sys.exit(0)
+            except Exception as e:
+                logger.error("Service controller dispatcher error: %s", e)
+        run_service_daemon()
+        sys.exit(0)
+
     parser = argparse.ArgumentParser(description="System Revamp Enterprise Windows Service Manager")
-    parser.add_argument("action", choices=["run", "install", "uninstall", "start", "stop", "status"])
+    parser.add_argument("action", nargs="?", default="run", choices=["run", "install", "uninstall", "start", "stop", "status"])
     parser.add_argument("--demo-fast", action="store_true", help="Enable high-frequency demo mode intervals")
+    parser.add_argument("--service", action="store_true", help="Run under Windows Service Control Manager")
 
     args = parser.parse_args()
 
-    if args.action == "run":
+    if args.service:
+        if HAVE_PYWIN32:
+            try:
+                servicemanager.Initialize()
+                servicemanager.PrepareToHostSingle(SystemRevampAgentService)
+                servicemanager.StartServiceCtrlDispatcher()
+                sys.exit(0)
+            except Exception as e:
+                logger.error("Service controller dispatcher error: %s", e)
+        run_service_daemon(demo_fast=args.demo_fast)
+    elif args.action == "run":
         run_service_daemon(demo_fast=args.demo_fast)
     elif args.action == "install":
         success, msg = install_service()

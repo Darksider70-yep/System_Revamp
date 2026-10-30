@@ -16,7 +16,7 @@ from agent.collectors.system import collect_system_metrics
 from agent.collectors.software import collect_installed_software
 from agent.collectors.drivers import collect_drivers
 from agent.collectors.protection import audit_software_binary
-from agent.commands.executor import dispatch_command
+from agent.commands.executor import dispatch_command, verify_command_signature
 
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -107,8 +107,31 @@ def poll_and_execute_commands():
             cmd_type = cmd["command_type"]
             params = cmd.get("params", {})
             dry_run = cmd.get("dry_run", False)
+            sig = cmd.get("signature", "")
 
             print(f"[AGENT] [CMD] Command received: '{cmd_type}' (ID: {cmd_id}) [Dry-Run: {dry_run}]")
+
+            # Cryptographic HMAC-SHA256 signature verification
+            if agent_config.command_signing_key:
+                if not sig or not verify_command_signature(cmd_id, cmd_type, params, sig, agent_config.command_signing_key):
+                    print(f"[AGENT] [SECURITY ALERT] Command '{cmd_id}' signature verification failed! Potential tampering detected.")
+                    result_payload = {
+                        "command_id": cmd_id,
+                        "device_id": agent_config.device_id or "",
+                        "status": "failed",
+                        "result": {"error": "signature_verification_failed"},
+                        "execution_log": "Cryptographic signature verification failed. Command rejected by endpoint security guard.",
+                    }
+                    try:
+                        requests.post(
+                            f"{agent_config.server_url}/api/v2/agent/commands/result",
+                            json=result_payload,
+                            headers=headers,
+                            timeout=10,
+                        )
+                    except Exception:
+                        pass
+                    continue
 
             # Execute via allowlist dispatcher
             success, result_data, log_output = dispatch_command(cmd_type, params, dry_run=dry_run)

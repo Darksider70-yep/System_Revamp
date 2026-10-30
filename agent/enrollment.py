@@ -48,6 +48,7 @@ def enroll(server_url: str, enrollment_token: str) -> bool:
             data = resp.json()
             agent_config.device_id = data["device_id"]
             agent_config.device_token = data["device_token"]
+            agent_config.command_signing_key = data.get("command_signing_key")
             agent_config.org_id = data.get("org_id")
             agent_config.lab_id = data.get("lab_id")
             agent_config.poll_interval_seconds = data.get("poll_interval_seconds", 300)

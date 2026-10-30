@@ -4,6 +4,7 @@ import json
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+from server.app.core.config import settings
 from server.app.core.database import get_db
 from server.app.models.models import (
     EnrollmentToken,
@@ -29,7 +30,7 @@ from server.app.auth.device_auth import generate_device_token, sign_command
 from server.app.auth.rbac import verify_device_token
 from server.app.services.risk_engine import evaluate_software_risk
 from server.app.services.presence_cache import record_heartbeat, is_device_online
-from server.app.services.telemetry_bus import publish_telemetry_event
+from server.app.services.telemetry_bus import publish_telemetry_event, _redis_bus
 
 router = APIRouter(prefix="/api/v2/agent", tags=["Agent Communication"])
 
@@ -129,6 +130,7 @@ def enroll_agent(request: AgentEnrollRequest, db: Session = Depends(get_db)):
     return AgentEnrollResponse(
         device_id=device.id,
         device_token=raw_token,
+        command_signing_key=settings.DEVICE_SIGNING_KEY,
         org_id=enroll_token.org_id,
         lab_id=target_lab_id,
         poll_interval_seconds=300,
@@ -173,6 +175,18 @@ def ingest_telemetry(
 ):
     if device.id != report.device_id:
         raise HTTPException(status_code=403, detail="Device ID mismatch with token")
+
+    # High-throughput asynchronous streaming bus route when distributed Redis is active
+    if settings.TELEMETRY_ASYNC_INGESTION and _redis_bus is not None:
+        publish_telemetry_event(device.id, report.model_dump())
+        return TelemetryIngestResponse(
+            device_id=device.id,
+            status="enqueued",
+            software_count=len(report.software),
+            driver_issues_count=len([d for d in report.drivers if getattr(d, "error_code", 0) != 0]),
+            critical_risks=0,
+            received_at=datetime.datetime.now(datetime.timezone.utc),
+        )
 
     device.is_online = True
     device.last_heartbeat = datetime.datetime.now(datetime.timezone.utc)

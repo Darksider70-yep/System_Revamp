@@ -61,55 +61,49 @@ def get_read_db():
         db.close()
 
 
-from pathlib import Path
+from sqlalchemy import inspect, text
 
 
-def _sync_sqlite_columns():
-    """Ensure newly added columns are present in existing SQLite database files."""
-    if not settings.DATABASE_URL.startswith("sqlite"):
-        return
-    import sqlite3
-    db_path = settings.DATABASE_URL.replace("sqlite:///", "")
-    if not Path(db_path).exists():
-        return
+def _sync_database_columns():
+    """Ensure newly added columns are present in existing database tables across SQLite and PostgreSQL."""
     try:
-        conn = sqlite3.connect(db_path)
-        cursor = conn.cursor()
+        inspector = inspect(engine)
+        is_postgres = not settings.DATABASE_URL.startswith("sqlite")
         target_columns = {
             "device_software": [
                 ("version_source", "VARCHAR(64) DEFAULT 'unknown'"),
-                ("version_fetched_at", "DATETIME"),
-                ("is_stale", "BOOLEAN DEFAULT 0"),
+                ("version_fetched_at", "TIMESTAMP" if is_postgres else "DATETIME"),
+                ("is_stale", "BOOLEAN DEFAULT FALSE" if is_postgres else "BOOLEAN DEFAULT 0"),
             ],
             "device_drivers": [
                 ("device_class_guid", "VARCHAR(128) DEFAULT ''"),
                 ("source", "VARCHAR(64) DEFAULT 'pnp_entity'"),
-                ("is_stale", "BOOLEAN DEFAULT 0"),
+                ("is_stale", "BOOLEAN DEFAULT FALSE" if is_postgres else "BOOLEAN DEFAULT 0"),
             ],
             "threat_reputations": [
                 ("source", "VARCHAR(64) DEFAULT 'virustotal'"),
-                ("is_stale", "BOOLEAN DEFAULT 0"),
+                ("is_stale", "BOOLEAN DEFAULT FALSE" if is_postgres else "BOOLEAN DEFAULT 0"),
             ],
             "vulnerability_catalog": [
                 ("cve_source", "VARCHAR(64) DEFAULT 'osv'"),
-                ("cve_fetched_at", "DATETIME"),
+                ("cve_fetched_at", "TIMESTAMP" if is_postgres else "DATETIME"),
             ],
         }
-        for table, cols in target_columns.items():
-            cursor.execute(f"SELECT name FROM sqlite_master WHERE type='table' AND name='{table}'")
-            if not cursor.fetchone():
-                continue
-            cursor.execute(f"PRAGMA table_info({table})")
-            existing = {row[1] for row in cursor.fetchall()}
-            for col_name, col_def in cols:
-                if col_name not in existing:
-                    cursor.execute(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_def}")
-        conn.commit()
-        conn.close()
+
+        existing_tables = set(inspector.get_table_names())
+        with engine.connect() as conn:
+            for table, cols in target_columns.items():
+                if table not in existing_tables:
+                    continue
+                existing_cols = {c["name"] for c in inspector.get_columns(table)}
+                for col_name, col_def in cols:
+                    if col_name not in existing_cols:
+                        conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_def}"))
+            conn.commit()
     except Exception as e:
-        print(f"[DB] SQLite column sync notice: {e}")
+        print(f"[DB] Database column sync notice: {e}")
 
 
 def init_db():
     Base.metadata.create_all(bind=engine)
-    _sync_sqlite_columns()
+    _sync_database_columns()
