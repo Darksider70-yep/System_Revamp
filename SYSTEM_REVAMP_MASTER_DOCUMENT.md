@@ -329,3 +329,4 @@ System Revamp v2.0 adheres to rigorous software craftsmanship and verification s
 * Replay Protection & Device Remediation Executor: [agent/commands/executor.py](file:///c:/Users/Daksh%20Gehlot/OneDrive/Desktop/System%20Revamp/agent/commands/executor.py)
 * Canary Guard Memory Dump & Containment Core: [canary_guard/src/containment.rs](file:///c:/Users/Daksh%20Gehlot/OneDrive/Desktop/System%20Revamp/canary_guard/src/containment.rs)
 * Risk Engine & Ordered Fallback: [server/app/services/risk_engine.py](file:///c:/Users/Daksh%20Gehlot/OneDrive/Desktop/System%20Revamp/server/app/services/risk_engine.py)
+
