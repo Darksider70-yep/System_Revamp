@@ -1,7 +1,12 @@
 import os
 import platform
 import subprocess
+import time
 from typing import List, Dict, Any, Optional
+
+_WINGET_CACHE: Dict[str, Dict[str, str]] = {}
+_LAST_WINGET_SCAN_TIME: float = 0.0
+WINGET_CACHE_TTL_SECONDS: float = 14400.0  # 4 hours TTL to avoid repeated 15s subprocess CPU spikes
 
 COMMON_WINGET_MAPPINGS: Dict[str, str] = {
     "google chrome": "Google.Chrome",
@@ -29,11 +34,16 @@ def _resolve_winget_id(app_name: str) -> Optional[str]:
     return None
 
 
-def get_winget_upgrade_candidates() -> Dict[str, Dict[str, str]]:
+def get_winget_upgrade_candidates(force_refresh: bool = False, ttl_seconds: float = WINGET_CACHE_TTL_SECONDS) -> Dict[str, Dict[str, str]]:
     """
     Parses live winget upgrade table to find real available upgrades, exact package IDs,
-    and target versions on Windows endpoints.
+    and target versions on Windows endpoints. Utilizes a TTL cache to prevent CPU spikes.
     """
+    global _WINGET_CACHE, _LAST_WINGET_SCAN_TIME
+    now = time.time()
+    if not force_refresh and _WINGET_CACHE and (now - _LAST_WINGET_SCAN_TIME) < ttl_seconds:
+        return _WINGET_CACHE
+
     upgrades: Dict[str, Dict[str, str]] = {}
     try:
         res = subprocess.run(
@@ -79,15 +89,17 @@ def get_winget_upgrade_candidates() -> Dict[str, Dict[str, str]]:
                             }
                             upgrades[name.lower()] = entry
                             upgrades[pkg_id.lower()] = entry
+            _WINGET_CACHE = upgrades
+            _LAST_WINGET_SCAN_TIME = now
     except Exception:
         pass
     return upgrades
 
 
-def scan_windows_registry() -> List[Dict[str, Any]]:
+def scan_windows_registry(force_refresh: bool = False) -> List[Dict[str, Any]]:
     import winreg
     apps = {}
-    winget_upgrades = get_winget_upgrade_candidates()
+    winget_upgrades = get_winget_upgrade_candidates(force_refresh=force_refresh)
 
     hives = [
         (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", winreg.KEY_READ | winreg.KEY_WOW64_64KEY),
@@ -209,10 +221,10 @@ def scan_linux_packages() -> List[Dict[str, Any]]:
     return apps
 
 
-def collect_installed_software() -> List[Dict[str, Any]]:
+def collect_installed_software(force_refresh: bool = False) -> List[Dict[str, Any]]:
     system = platform.system()
     if system == "Windows":
-        return scan_windows_registry()
+        return scan_windows_registry(force_refresh=force_refresh)
     elif system == "Linux":
         return scan_linux_packages()
     return []

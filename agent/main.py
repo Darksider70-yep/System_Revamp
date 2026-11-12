@@ -31,14 +31,14 @@ if hasattr(sys.stderr, "reconfigure"):
         pass
 
 
-def run_full_scan() -> Dict[str, Any]:
+def run_full_scan(force_refresh: bool = False) -> Dict[str, Any]:
     print("[AGENT] [SCAN] Starting full system telemetry collection...")
 
     # 1. System metrics
     sys_metrics = collect_system_metrics()
 
     # 2. Software collection + Binary audit
-    raw_software = collect_installed_software()
+    raw_software = collect_installed_software(force_refresh=force_refresh)
     processed_software = []
     for sw in raw_software:
         audit = audit_software_binary(sw.get("install_path", ""))
@@ -69,12 +69,12 @@ def run_full_scan() -> Dict[str, Any]:
     return report
 
 
-def scan_and_report() -> bool:
+def scan_and_report(force_refresh: bool = False) -> bool:
     if not agent_config.is_enrolled():
         print("[AGENT] [ERROR] Device not enrolled. Cannot report telemetry.")
         return False
 
-    report = run_full_scan()
+    report = run_full_scan(force_refresh=force_refresh)
     enqueue_report("telemetry", report)
     flushed = flush_queue()
     print(f"[AGENT] [REPORT] Telemetry report sent to server ({len(report['software'])} apps, {len(report['drivers'])} drivers).")
@@ -164,7 +164,7 @@ def poll_and_execute_commands():
 
         if needs_rescan:
             print("[AGENT] [REMEDIATION] Triggering post-remediation verification telemetry scan...")
-            scan_and_report()
+            scan_and_report(force_refresh=True)
 
     except Exception as e:
         print(f"[AGENT] [ERR] Command poller exception: {e}")

@@ -207,7 +207,30 @@ def ingest_telemetry(
     critical_risks_count = 0
     now = datetime.datetime.now(datetime.timezone.utc)
 
-    # Ingest and classify software
+    # Pre-seed threat reputations table for unknown hashes in a single batched query
+    candidate_hashes = {sw.binary_sha256 for sw in report.software if sw.binary_sha256}
+    if candidate_hashes:
+        existing_hashes = {
+            row[0]
+            for row in db.query(ThreatReputation.sha256)
+            .filter(ThreatReputation.sha256.in_(candidate_hashes))
+            .all()
+        }
+        new_hashes = candidate_hashes - existing_hashes
+        if new_hashes:
+            db.add_all([
+                ThreatReputation(
+                    sha256=h,
+                    vt_status="Unknown",
+                    source="virustotal",
+                    is_stale=False,
+                    last_checked_at=now,
+                )
+                for h in new_hashes
+            ])
+
+    # Ingest and classify software in batch
+    software_to_add = []
     for sw in report.software:
         avail_ver = getattr(sw, "available_version", None)
         latest_ver, risk_level, ver_source, ver_fetched_at, is_stale = evaluate_software_risk(
@@ -216,7 +239,7 @@ def ingest_telemetry(
         if risk_level == "Critical":
             critical_risks_count += 1
 
-        db.add(
+        software_to_add.append(
             DeviceSoftware(
                 device_id=device.id,
                 app_name=sw.name,
@@ -235,28 +258,17 @@ def ingest_telemetry(
                 last_scanned_at=now,
             )
         )
+    if software_to_add:
+        db.add_all(software_to_add)
 
-        # Pre-seed threat reputations table for unknown hashes
-        if sw.binary_sha256:
-            existing_threat = db.query(ThreatReputation).filter(ThreatReputation.sha256 == sw.binary_sha256).first()
-            if not existing_threat:
-                db.add(
-                    ThreatReputation(
-                        sha256=sw.binary_sha256,
-                        vt_status="Unknown",
-                        source="virustotal",
-                        is_stale=False,
-                        last_checked_at=now,
-                    )
-                )
-
-    # Ingest drivers
+    # Ingest drivers in batch
     driver_issues_count = 0
+    drivers_to_add = []
     for drv in report.drivers:
         if drv.error_code > 0 or drv.status in ["Missing", "Disabled", "Error"]:
             driver_issues_count += 1
 
-        db.add(
+        drivers_to_add.append(
             DeviceDriver(
                 device_id=device.id,
                 device_name=drv.device_name,
@@ -274,6 +286,8 @@ def ingest_telemetry(
                 last_scanned_at=now,
             )
         )
+    if drivers_to_add:
+        db.add_all(drivers_to_add)
 
     # Record Scan Snapshot
     snapshot = ScanSnapshot(
