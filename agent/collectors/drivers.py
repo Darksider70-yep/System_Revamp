@@ -1,7 +1,7 @@
 import json
 import platform
 import subprocess
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Tuple, Optional
 
 PNP_ERROR_DESCRIPTIONS = {
     1: "Device is not configured correctly.",
@@ -103,6 +103,85 @@ def _impact_score(impact: str) -> int:
         "Medium": 50,
         "Low": 25,
     }.get(impact, 20)
+
+
+# Policy Table indexed by (Class Severity Tier / Identifier, Error Code)
+# Implements Claim Set 2 (Hardware peripheral remediation, Claims 1, 4, 5)
+DRIVER_POLICY_TABLE: Dict[Tuple[str, int], Dict[str, Any]] = {
+    # 1. Critical classes excluded from automated remediation (Claim 5)
+    ("Critical", 10): {
+        "action": "manual_handling_required",
+        "automated_permitted": False,
+        "description": "Critical system hardware failed to start. Automated action excluded to prevent system instability.",
+    },
+    ("Critical", 22): {
+        "action": "manual_handling_required",
+        "automated_permitted": False,
+        "description": "Critical system hardware is disabled. Manual administrative verification required.",
+    },
+    ("Critical", 28): {
+        "action": "manual_handling_required",
+        "automated_permitted": False,
+        "description": "Critical system storage or security device missing driver. Manual staging required.",
+    },
+
+    # 2. Non-Critical classes permitted for automated remediation (Claims 1, 4)
+    # "disabled" error code (22) maps to enable action (Claim 4)
+    ("*", 22): {
+        "action": "enable",
+        "automated_permitted": True,
+        "description": "Execute native enable routine followed by hardware bus re-enumeration.",
+    },
+    # "device failed to start" error code (10) maps to disable-then-enable cycle + re-enumeration (Claim 4)
+    ("*", 10): {
+        "action": "disable_enable_cycle",
+        "automated_permitted": True,
+        "description": "Execute disable-then-enable cycle followed by hardware bus re-enumeration.",
+    },
+    # "drivers not installed" error code (28) maps to bus re-enumeration to bind drivers from DriverStore
+    ("*", 28): {
+        "action": "scan_devices",
+        "automated_permitted": True,
+        "description": "Trigger hardware bus re-enumeration to bind drivers from local DriverStore.",
+    },
+}
+
+
+def evaluate_driver_remediation_policy(
+    device_name: str,
+    device_class: str = "",
+    class_guid: str = "",
+    error_code: int = 0,
+) -> Dict[str, Any]:
+    """
+    Evaluates policy table indexed by class setup/severity and error code.
+    Enforces severity gate on automated actions per Patent Claim Set 2.
+    """
+    impact = _classify_impact(device_name, device_class, class_guid)
+
+    # 1. Check specific (impact, error_code) mapping
+    if (impact, error_code) in DRIVER_POLICY_TABLE:
+        policy = DRIVER_POLICY_TABLE[(impact, error_code)].copy()
+        policy["severity_tier"] = impact
+        return policy
+
+    # 2. Check general (*, error_code) mapping
+    if ("*", error_code) in DRIVER_POLICY_TABLE:
+        policy = DRIVER_POLICY_TABLE[("*", error_code)].copy()
+        policy["severity_tier"] = impact
+        if impact == "Critical":
+            policy["automated_permitted"] = False
+            policy["action"] = "manual_handling_required"
+            policy["description"] = "Critical device class requires manual administrator handling."
+        return policy
+
+    return {
+        "action": "manual_handling_required",
+        "automated_permitted": False,
+        "severity_tier": impact,
+        "description": f"No automated remediation policy defined for error code {error_code}.",
+    }
+
 
 
 def collect_drivers() -> List[Dict[str, Any]]:

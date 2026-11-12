@@ -113,6 +113,8 @@ def process_telemetry_event(device_id: str, report_data: Dict[str, Any], db: Ses
         if risk_level == "Critical":
             critical_risks_count += 1
 
+        wid = sw.get("winget_id") if isinstance(sw, dict) else getattr(sw, "winget_id", None)
+        is_pkg_managed = bool(sw.get("is_package_managed", False) if isinstance(sw, dict) else getattr(sw, "is_package_managed", False) or wid)
         db.add(
             DeviceSoftware(
                 device_id=device.id,
@@ -125,7 +127,8 @@ def process_telemetry_event(device_id: str, report_data: Dict[str, Any], db: Ses
                 signer_name=sw.get("signer_name", "") if isinstance(sw, dict) else getattr(sw, "signer_name", ""),
                 risk_level=risk_level,
                 latest_version=latest_ver,
-                winget_id=sw.get("winget_id") if isinstance(sw, dict) else getattr(sw, "winget_id", None),
+                winget_id=wid,
+                is_package_managed=is_pkg_managed,
                 version_source=ver_source,
                 version_fetched_at=ver_fetched_at,
                 is_stale=is_stale,

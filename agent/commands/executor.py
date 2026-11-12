@@ -3,12 +3,66 @@ import logging
 import os
 import platform
 import subprocess
-from typing import Dict, Any, Tuple
-from agent.collectors.drivers import collect_drivers
+import time
+from typing import Dict, Any, Tuple, Optional, Set
+from agent.collectors.drivers import collect_drivers, evaluate_driver_remediation_policy
 from agent.collectors.protection import audit_software_binary
 from agent.collectors.software import collect_installed_software
 
 logger = logging.getLogger("systemrevamp.agent.executor")
+
+_EXECUTED_NONCES: Set[str] = set()
+
+
+def validate_command_envelope(params: dict) -> Tuple[bool, Optional[str]]:
+    """
+    Validates command expiry and replay protection (Patent Claim Set 2, Claim 6).
+    Rejects commands that are expired or previously used.
+    """
+    now = time.time()
+    expires_at = params.get("expires_at") if "expires_at" in params else params.get("_cmd_expires_at")
+    if expires_at is not None:
+        try:
+            if float(expires_at) < now:
+                return False, f"Command rejected: Expired at timestamp {expires_at} (current: {now})"
+        except (ValueError, TypeError):
+            pass
+
+    nonce = params.get("nonce") or params.get("_cmd_nonce")
+    if nonce:
+        if str(nonce) in _EXECUTED_NONCES:
+            return False, f"Command rejected: Duplicate nonce '{nonce}' detected (replay attack protection)."
+        _EXECUTED_NONCES.add(str(nonce))
+
+    return True, None
+
+
+def _query_pnp_device_info(device_id: str) -> Dict[str, Any]:
+    """Interrogates CIM for exact device status, error code, and class GUID."""
+    if platform.system() != "Windows" or not device_id:
+        return {}
+    try:
+        clean_id = device_id.replace("'", "''")
+        ps_cmd = (
+            f"Get-CimInstance Win32_PnPEntity | "
+            f"Where-Object {{ $_.DeviceID -eq '{clean_id}' }} | "
+            f"Select-Object Name, DeviceID, Status, ConfigManagerErrorCode, PNPClass, ClassGuid | "
+            f"ConvertTo-Json -Compress"
+        )
+        res = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_cmd],
+            capture_output=True,
+            text=True,
+            timeout=12,
+            check=False,
+        )
+        if res.returncode == 0 and res.stdout.strip():
+            raw = json.loads(res.stdout)
+            if isinstance(raw, dict):
+                return raw
+    except Exception as exc:
+        logger.debug("PnP CIM query notice: %s", exc)
+    return {}
 
 
 def execute_rescan(params: dict, dry_run: bool) -> Tuple[bool, Dict[str, Any], str]:
@@ -46,6 +100,11 @@ def execute_scan_drivers(params: dict, dry_run: bool) -> Tuple[bool, Dict[str, A
 
 
 def execute_enable_device(params: dict, dry_run: bool) -> Tuple[bool, Dict[str, Any], str]:
+    # 1. Envelope validation: Nonce replay & Expiry check (Claim Set 2, Claim 6)
+    valid, err_msg = validate_command_envelope(params)
+    if not valid:
+        return False, {"error": "envelope_rejected"}, err_msg
+
     device_id = (
         params.get("device_id")
         or params.get("deviceId")
@@ -84,39 +143,87 @@ def execute_enable_device(params: dict, dry_run: bool) -> Tuple[bool, Dict[str, 
     if dry_run:
         return True, {"action": "enable-device", "target": device_id}, f"Dry run: Enable device '{device_id}' simulated."
 
-    try:
-        # 1. Primary method: Native Windows pnputil (authoritative, silent, non-interactive)
-        res = subprocess.run(
-            ["pnputil", "/enable-device", device_id],
-            capture_output=True,
-            text=True,
-            timeout=25,
-            check=False,
-        )
-        log = res.stdout + ("\n" + res.stderr if res.stderr else "")
-        if res.returncode == 0 or "enabled successfully" in log.lower():
-            # Refresh device tree
-            subprocess.run(["pnputil", "/scan-devices"], capture_output=True, timeout=15, check=False)
-            return True, {"returncode": 0, "device_id": device_id, "method": "pnputil"}, log
+    # 2. Interrogate current hardware device state via CIM
+    dev_info = _query_pnp_device_info(device_id)
+    curr_code = dev_info.get("ConfigManagerErrorCode", 22)
+    dev_class = dev_info.get("PNPClass", "")
+    class_guid = dev_info.get("ClassGuid", "")
+    resolved_name = dev_info.get("Name", device_name or device_id)
 
-        # 2. Fallback method: PowerShell Enable-PnpDevice with bypass
-        ps_cmd = f"Enable-PnpDevice -InstanceId '{device_id}' -Confirm:$false -ErrorAction SilentlyContinue"
-        res_ps = subprocess.run(
-            ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", ps_cmd],
-            capture_output=True,
-            text=True,
-            timeout=20,
-            check=False,
-        )
-        ps_log = res_ps.stdout + ("\n" + res_ps.stderr if res_ps.stderr else "")
-        success = (res_ps.returncode == 0)
-        return success, {"returncode": res_ps.returncode, "device_id": device_id, "method": "powershell"}, f"{log}\n{ps_log}"
+    # 3. Policy Table Gating per Claim Set 2, Claims 1, 4, 5
+    policy = evaluate_driver_remediation_policy(resolved_name, dev_class, class_guid, curr_code)
+
+    # Severity Tier Gate (Claim 5: Excludes Critical classes from automated remediation)
+    if not policy["automated_permitted"] and not params.get("manual_override", False):
+        return False, {
+            "error": "automated_remediation_excluded",
+            "severity_tier": policy["severity_tier"],
+            "policy": policy,
+        }, f"Policy Table Gate: {policy['description']}"
+
+    policy_action = policy.get("action", "enable")
+    log_messages = []
+
+    try:
+        # 4. Action Execution based on Policy Table (Claim 4)
+        if policy_action == "disable_enable_cycle":
+            # "device failed to start" (Code 10) -> disable-then-enable cycle + re-enumeration
+            log_messages.append("Executing disable-then-enable recovery cycle (Claim 4)...")
+            subprocess.run(["pnputil", "/disable-device", device_id], capture_output=True, timeout=20, check=False)
+            time.sleep(1.0)
+            res = subprocess.run(["pnputil", "/enable-device", device_id], capture_output=True, text=True, timeout=25, check=False)
+            log_messages.append(res.stdout or "")
+            subprocess.run(["pnputil", "/scan-devices"], capture_output=True, timeout=15, check=False)
+        else:
+            # "disabled" error code (Code 22) -> enable action
+            res = subprocess.run(
+                ["pnputil", "/enable-device", device_id],
+                capture_output=True,
+                text=True,
+                timeout=25,
+                check=False,
+            )
+            log = res.stdout + ("\n" + res.stderr if res.stderr else "")
+            log_messages.append(log)
+            if res.returncode != 0 and "enabled successfully" not in log.lower():
+                # Fallback to PowerShell
+                ps_cmd = f"Enable-PnpDevice -InstanceId '{device_id}' -Confirm:$false -ErrorAction SilentlyContinue"
+                res_ps = subprocess.run(
+                    ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", ps_cmd],
+                    capture_output=True,
+                    text=True,
+                    timeout=20,
+                    check=False,
+                )
+                log_messages.append(res_ps.stdout or "")
+            subprocess.run(["pnputil", "/scan-devices"], capture_output=True, timeout=15, check=False)
+
+        # 5. Post-Action Verification: Re-query error code (Claim Set 2, Claim 7)
+        post_info = _query_pnp_device_info(device_id)
+        post_code = post_info.get("ConfigManagerErrorCode", 0)
+        full_log = "\n".join([m.strip() for m in log_messages if m.strip()])
+
+        if post_code != 0:
+            return False, {
+                "returncode": 1,
+                "device_id": device_id,
+                "remaining_error_code": post_code,
+                "status": "remediation_unresolved",
+            }, f"{full_log}\nRemediation Failure: Device remains in degraded state with ConfigManagerErrorCode {post_code}."
+
+        return True, {
+            "returncode": 0,
+            "device_id": device_id,
+            "remaining_error_code": 0,
+            "status": "healed",
+            "policy_applied": policy_action,
+        }, f"{full_log}\nRemediation Verified: Device successfully restored to ConfigManagerErrorCode 0."
     except subprocess.TimeoutExpired as e:
-        return False, {"error": "timeout", "timeout_seconds": e.timeout}, f"Device enable timed out after {e.timeout}s"
+        return False, {"error": "timeout", "timeout_seconds": e.timeout}, f"Device remediation timed out after {e.timeout}s"
     except FileNotFoundError:
         return False, {"error": "executable_not_found"}, "Required system command not found on PATH."
     except PermissionError as e:
-        return False, {"error": "permission_denied"}, f"Insufficient permissions to enable device: {e}"
+        return False, {"error": "permission_denied"}, f"Insufficient permissions to remediate device: {e}"
     except Exception as e:
         return False, {"error": str(e)}, str(e)
 

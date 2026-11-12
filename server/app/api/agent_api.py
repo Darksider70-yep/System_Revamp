@@ -233,6 +233,7 @@ def ingest_telemetry(
     software_to_add = []
     for sw in report.software:
         avail_ver = getattr(sw, "available_version", None)
+        is_pkg_managed = bool(getattr(sw, "is_package_managed", False) or sw.winget_id)
         latest_ver, risk_level, ver_source, ver_fetched_at, is_stale = evaluate_software_risk(
             sw.name, sw.version, db, available_version=avail_ver
         )
@@ -252,6 +253,7 @@ def ingest_telemetry(
                 risk_level=risk_level,
                 latest_version=latest_ver,
                 winget_id=sw.winget_id,
+                is_package_managed=is_pkg_managed,
                 version_source=ver_source,
                 version_fetched_at=ver_fetched_at,
                 is_stale=is_stale,
@@ -332,6 +334,8 @@ def poll_commands(
         params_dict = json.loads(cmd.params_json) if cmd.params_json else {}
         params_str = json.dumps(params_dict, sort_keys=True)
         sig = sign_command(cmd.id, cmd.command_type, params_str)
+        cmd_nonce = hashlib.sha256(f"{cmd.id}:{now.timestamp()}".encode()).hexdigest()[:16]
+        expires_at_val = (now + datetime.timedelta(minutes=10)).timestamp()
 
         items.append(
             CommandPollItem(
@@ -340,6 +344,8 @@ def poll_commands(
                 params=params_dict,
                 signature=sig,
                 dry_run=cmd.dry_run,
+                nonce=cmd_nonce,
+                expires_at=expires_at_val,
             )
         )
         cmd.status = "dispatched"

@@ -152,6 +152,7 @@ def scan_windows_registry(force_refresh: bool = False) -> List[Dict[str, Any]]:
 
                             wid = upgrade_info["winget_id"] if upgrade_info else _resolve_winget_id(name)
                             avail_v = upgrade_info["available_version"] if upgrade_info else None
+                            is_pkg_managed = bool(wid)
 
                             if name_lower not in apps or (apps[name_lower]["version"] == "Unknown" and version != "Unknown"):
                                 apps[name_lower] = {
@@ -161,6 +162,7 @@ def scan_windows_registry(force_refresh: bool = False) -> List[Dict[str, Any]]:
                                     "install_path": install_location or display_icon,
                                     "winget_id": wid,
                                     "available_version": avail_v,
+                                    "is_package_managed": is_pkg_managed,
                                 }
                     except OSError:
                         continue
@@ -190,6 +192,9 @@ def scan_linux_packages() -> List[Dict[str, Any]]:
                         "version": parts[1],
                         "publisher": parts[2] if len(parts) > 2 else "",
                         "install_path": "",
+                        "winget_id": None,
+                        "available_version": None,
+                        "is_package_managed": True,
                     })
             return apps
     except Exception:
@@ -213,6 +218,9 @@ def scan_linux_packages() -> List[Dict[str, Any]]:
                         "version": parts[1],
                         "publisher": parts[2] if len(parts) > 2 else "",
                         "install_path": "",
+                        "winget_id": None,
+                        "available_version": None,
+                        "is_package_managed": True,
                     })
             return apps
     except Exception:

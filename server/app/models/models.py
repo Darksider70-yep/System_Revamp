@@ -185,6 +185,7 @@ class DeviceSoftware(Base):
     risk_level = Column(String(32), default="Low")  # Critical, High, Medium, Low, Unknown
     latest_version = Column(String(128), default="Unknown")
     winget_id = Column(String(128), nullable=True)
+    is_package_managed = Column(Boolean, default=False)
     version_source = Column(String(64), default="unknown")  # winget, pypi, endoflife, local_heuristic
     version_fetched_at = Column(DateTime, nullable=True)
     is_stale = Column(Boolean, default=False)

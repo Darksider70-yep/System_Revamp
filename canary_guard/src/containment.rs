@@ -145,9 +145,14 @@ pub fn execute_containment(
                         let nt_suspend: NtSuspendProcessFn = std::mem::transmute(proc_addr);
                         let status = nt_suspend(handle);
                         if status >= 0 {
+                            let dump_info = if let Some(dmp_path) = capture_process_memory_dump(handle, pid) {
+                                format!(" | Memory Dump Captured: {}", dmp_path.display())
+                            } else {
+                                String::new()
+                            };
                             Ok(format!(
-                                "Successfully Suspended Rogue Process (PID: {})",
-                                pid
+                                "Successfully Suspended Rogue Process (PID: {}){}",
+                                pid, dump_info
                             ))
                         } else {
                             Err(format!(
@@ -169,4 +174,79 @@ pub fn execute_containment(
         result
     }
 }
+
+/// Captures a forensic process memory dump for cryptographic key recovery (AES/ChaCha20 keys)
+#[cfg(windows)]
+pub fn capture_process_memory_dump(handle: HANDLE, pid: u32) -> Option<std::path::PathBuf> {
+    use std::fs;
+    use windows::core::s;
+    use windows::Win32::Foundation::GENERIC_WRITE;
+    use windows::Win32::Storage::FileSystem::{CreateFileA, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_READ};
+
+    type MiniDumpWriteDumpFn = unsafe extern "system" fn(
+        HANDLE,
+        u32,
+        HANDLE,
+        u32,
+        *const std::ffi::c_void,
+        *const std::ffi::c_void,
+        *const std::ffi::c_void,
+    ) -> i32;
+
+    unsafe {
+        let dbghelp = windows::Win32::System::LibraryLoader::LoadLibraryA(s!("dbghelp.dll")).ok()?;
+        let p_dump: MiniDumpWriteDumpFn = std::mem::transmute(
+            windows::Win32::System::LibraryLoader::GetProcAddress(dbghelp, s!("MiniDumpWriteDump"))?,
+        );
+
+        let dump_dir = if let Some(local_app) = std::env::var_os("LOCALAPPDATA") {
+            std::path::PathBuf::from(local_app).join("SystemRevamp").join("Dumps")
+        } else {
+            std::env::temp_dir().join("SystemRevampDumps")
+        };
+        let _ = fs::create_dir_all(&dump_dir);
+        let dump_path = dump_dir.join(format!(
+            "ransomware_dump_pid_{}_{}.dmp",
+            pid,
+            chrono::Utc::now().timestamp()
+        ));
+        let c_path = std::ffi::CString::new(dump_path.to_string_lossy().as_bytes()).ok()?;
+
+        let file_handle = CreateFileA(
+            windows::core::PCSTR(c_path.as_ptr() as *const u8),
+            GENERIC_WRITE.0,
+            FILE_SHARE_READ,
+            None,
+            CREATE_ALWAYS,
+            FILE_ATTRIBUTE_NORMAL,
+            HANDLE(std::ptr::null_mut()),
+        )
+        .ok()?;
+
+        // MiniDumpWithDataSegs (0x00000001) captures memory data segments containing crypto keys
+        let success = p_dump(
+            handle,
+            pid,
+            file_handle,
+            0x00000001,
+            std::ptr::null(),
+            std::ptr::null(),
+            std::ptr::null(),
+        );
+
+        let _ = CloseHandle(file_handle);
+
+        if success != 0 {
+            Some(dump_path)
+        } else {
+            None
+        }
+    }
+}
+
+#[cfg(not(windows))]
+pub fn capture_process_memory_dump(_handle: HANDLE, _pid: u32) -> Option<std::path::PathBuf> {
+    None
+}
+
 

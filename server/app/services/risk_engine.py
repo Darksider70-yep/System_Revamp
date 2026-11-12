@@ -122,13 +122,6 @@ def evaluate_software_risk(
         source = "installed_current"
         is_stale = False
 
-    # 4. If still unknown, treat current installed version as baseline
-    if latest_ver == "Unknown":
-        latest_ver = current_version
-        source = "installed_baseline"
-        fetched_at = now
-        is_stale = False
-
     # Check vulnerability catalog
     is_vuln = False
     if db:
@@ -138,6 +131,15 @@ def evaluate_software_risk(
         ).first()
         if vuln:
             is_vuln = True
+
+    # 4. If no source returned a version, assign "Unresolved" classification per Patent Claim Set 3
+    if latest_ver in ("Unknown", "Unresolved"):
+        latest_ver = "Unresolved"
+        source = "unresolved"
+        fetched_at = now
+        is_stale = False
+        risk = "Critical" if is_vuln else "Unresolved"
+        return latest_ver, risk, source, fetched_at, is_stale
 
     risk = calculate_risk_level(current_version, latest_ver, is_vulnerable=is_vuln)
     return latest_ver, risk, source, fetched_at, is_stale

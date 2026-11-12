@@ -133,6 +133,12 @@ def poll_and_execute_commands():
                         pass
                     continue
 
+            # Envelope replay & expiry attributes (Claim Set 2, Claim 6)
+            if "nonce" in cmd and "nonce" not in params:
+                params["nonce"] = cmd["nonce"]
+            if "expires_at" in cmd and "expires_at" not in params:
+                params["expires_at"] = cmd["expires_at"]
+
             # Execute via allowlist dispatcher
             success, result_data, log_output = dispatch_command(cmd_type, params, dry_run=dry_run)
             status_label = "success" if success else "failed"

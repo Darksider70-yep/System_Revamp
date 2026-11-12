@@ -187,6 +187,7 @@ class SoftwareReportItem(BaseModel):
     signer_name: Optional[str] = ""
     winget_id: Optional[str] = None
     available_version: Optional[str] = None
+    is_package_managed: Optional[bool] = False
 
 
 class DriverReportItem(BaseModel):
@@ -249,6 +250,8 @@ class CommandPollItem(BaseModel):
     params: Dict[str, Any]
     signature: str
     dry_run: bool
+    nonce: Optional[str] = None
+    expires_at: Optional[float] = None
 
 
 class CommandResultSubmit(BaseModel):
