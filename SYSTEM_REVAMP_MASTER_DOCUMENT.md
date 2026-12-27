@@ -3,7 +3,7 @@
 
 **Document ID:** `SR-V2-MASTER-SPEC-2026`  
 **Classification:** Confidential / Proprietary IP & Formal Patent Documentation  
-**Product State:** Production Ready (`v2.0.0-RELEASE`) | 114 Pytest Passing | 12 Rust Tests Passing | Authenticode Signed  
+**Product State:** Production Ready (`v2.0.0-RELEASE`) | 122 Pytest Passing | 12 Rust Tests Passing | Authenticode Signed  
 **Target Jurisdictions:** United States Patent and Trademark Office (USPTO), European Patent Office (EPO), Indian Patent Office (IPO), PCT International Phase.
 
 ---
@@ -108,14 +108,14 @@ Where $P(x_i)$ represents the empirical byte frequency across the written buffer
 
 ### 3.4 Dynamic Process Lock Attribution & Closed-Handle Fallback
 Once high entropy confirms an active encryption attempt, Canary Guard identifies the culpable process without terminating innocent software:
-* **Primary Path (Windows Restart Manager API):** Canary Guard invokes `RmStartSession` to create an ephemeral session, registers the attacked decoy file via `RmRegisterResources`, and calls `RmGetList`. The Windows kernel returns the exact Process ID (PID) and application name holding an active file handle.
-* **Secondary Fallback (Closed-Handle Timestamp Correlation):** Sophisticated ransomware variants may open a file, overwrite it, and close the handle within microseconds. If `RmGetList` returns `ERROR_SHARING_VIOLATION` or an empty list because the handle was closed, Canary Guard correlates the file system event timestamp against active process I/O counters and recent ETW disk write traces, identifying the offending PID with high certainty.
+* **Primary Path (Windows Restart Manager API):** Canary Guard invokes `RmStartSession` to create an ephemeral session, registers the attacked decoy file via `RmRegisterResources`, and calls `RmGetList`. If more than 10 processes hold handles (`ERROR_MORE_DATA`), the buffer resizes dynamically and retries up to 3 times. The Windows kernel returns the exact Process ID (PID) and application name holding an active file handle (`attribution_source = "restart_manager"`).
+* **Secondary Fallback (Closed-Handle Heuristic, Alert-Only):** Sophisticated ransomware variants may open a file, overwrite it, and close the handle within microseconds. If `RmGetList` returns no active handle, Canary Guard runs a multi-tier process-activity heuristic (disk writers → high CPU → most recently started user process) and explicitly tags the incident `attribution_source = "heuristic"`. Auto-containment is gated on **both** `is_entropy_spike` **and** `attribution_source == "restart_manager"`, preventing false-positive suspension of innocent applications.
 
-### 3.5 Sub-50ms Kernel Process Suspension (`NtSuspendProcess`)
-Rather than calling `TerminateProcess`—which destroys volatile RAM containing encryption keys—Canary Guard dynamically resolves the undocumented native system routine `NtSuspendProcess` from `ntdll.dll`. Invoking `NtSuspendProcess(process_handle)` freezes all user and kernel threads of the target process within 5 to 15 milliseconds of notification. The malware's encryption loop is instantly paralyzed while retaining its complete memory state intact.
+### 3.5 Sub-50ms Kernel Process Suspension (`NtSuspendProcess`) & Thread Fallback
+Rather than calling `TerminateProcess`—which destroys volatile RAM containing encryption keys—Canary Guard dynamically resolves `NtSuspendProcess` from `ntdll.dll`. Invoking `NtSuspendProcess(process_handle)` freezes all user and kernel threads of the target process within 5 to 15 milliseconds while retaining its memory state intact. If `NtSuspendProcess` cannot be resolved or fails, Canary Guard automatically falls back to thread-by-thread suspension via ToolHelp32 (`CreateToolhelp32Snapshot` + `OpenThread` + `SuspendThread`).
 
 ### 3.6 Forensic Memory Image Extraction for Cryptographic Key Recovery
-Because the malicious process remains intact in RAM, Canary Guard immediately executes an automated forensic extraction routine. Dynamically binding `dbghelp.dll`, it invokes `MiniDumpWriteDump` with `MiniDumpWithDataSegs` (`0x00000001`). This writes a raw memory dump of the suspended process to `%LOCALAPPDATA%\SystemRevamp\Dumps\`. Incident responders and automated scripts can inspect this dump using tools like Volatility or custom regex searchers to extract ephemeral symmetric encryption keys (AES-256 round keys, ChaCha20 state matrices) before the malware could zero them—enabling immediate data decryption without paying any ransom.
+Because the malicious process remains intact in RAM, Canary Guard immediately executes an automated forensic extraction routine. Dynamically binding `dbghelp.dll`, it invokes `MiniDumpWriteDump` with `MiniDumpWithDataSegs` (`0x00000001`), writing dumps to `%LOCALAPPDATA%\SystemRevamp\Dumps\` with automatic fallback to `%TEMP%\SystemRevampDumps\`. Failed dumps are cleaned up and logged with exact Win32 error codes. Incident responders can inspect successful dumps to extract ephemeral symmetric encryption keys (AES-256 round keys, ChaCha20 state matrices) before they are zeroed.
 
 ### 3.7 System Process Allowlist Protection
 Before executing process suspension, Canary Guard cross-checks the resolved PID and process image name against an embedded critical system allowlist (`critical_system_processes`: `explorer.exe`, `svchost.exe`, `csrss.exe`, `lsass.exe`, `smss.exe`, `wininit.exe`, `services.exe`, `spoolsv.exe`). If a core Windows system process touches a decoy, Canary Guard refrains from freezing the OS, logs an administrative alert, and flags the event for manual review.
@@ -144,9 +144,9 @@ Not all hardware errors are equal. Disabling an audio speaker is inconvenient, b
 | **System Core** | `{4d36e97d-e325-11ce-bfc1-08002be10318}` | Critical | Any Code | Manual Handling Required (Automated Blocked) | **No (Blocked)** |
 
 ### 4.3 Replay-Protected Command Execution & Post-Action Verification
-* **Replay Protection (Nonce & Expiry):** Every remediation command generated by the server includes a unique random 16-hex nonce and an epoch expiration timestamp (`expires_at`, 10-minute window). The Fleet Agent records every executed nonce in an in-memory set. If an attacker intercepts and replays a signed command, or if an old command arrives after expiry, the agent rejects it immediately.
-* **Native Execution (`pnputil`):** For Code 22 (Disabled), the agent executes `pnputil /enable-device '<DeviceID>'` followed by `pnputil /scan-devices`. For Code 10 (Failed to Start), the agent executes a full bus power-cycle: `pnputil /disable-device` $\to$ 1.0s sleep $\to$ `pnputil /enable-device` $\to$ `pnputil /scan-devices`. All operations utilize drivers already present in the local Windows Driver Store (`%SystemRoot%\System32\DriverStore`), requiring zero external downloads.
-* **Post-Action Verification:** Immediately following execution, the agent re-interrogates CIM for the target DeviceID. If `ConfigManagerErrorCode` remains non-zero, the agent reports a structured remediation failure back to the server (`success=False, remaining_error_code=...`), ensuring administrators have 100% truthful status without false positives.
+* **Replay Protection (Persistent Nonce & Expiry):** Every command generated by the server includes a unique random 16-hex nonce and an epoch expiration timestamp (`expires_at`, 10-minute window). The Fleet Agent enforces envelope validation across **all** commands, fails closed on malformed timestamps or missing `command_signing_key`, and persists executed nonces (bounded LRU of 2,000 entries) to `executed_nonces.json` so replay protection survives restarts.
+* **Native Execution (`pnputil` + PowerShell Fallback):** For Code 22 (Disabled), the agent executes `pnputil /enable-device '<DeviceID>'` (fallback: PowerShell `Enable-PnpDevice`) followed by `pnputil /scan-devices`. For Code 10 (Failed to Start), the agent executes a full bus power-cycle: `pnputil /disable-device` (fallback: `Disable-PnpDevice`) → 1.0s sleep → `pnputil /enable-device` (fallback: `Enable-PnpDevice`) → `pnputil /scan-devices`. All operations use drivers already present in the local Windows Driver Store (`%SystemRoot%\System32\DriverStore`).
+* **Post-Action Verification:** Immediately following execution, the agent re-interrogates CIM for the target DeviceID. If the CIM query returns no status, the agent reports `status="verification_failed"` (`remaining_error_code=None`) instead of assuming success. If `ConfigManagerErrorCode` remains non-zero, it reports `status="remediation_unresolved"` with the remaining error code.
 * **Zero Reboot:** The entire remediation completes without requiring a reboot of the endpoint.
 
 ---
@@ -313,11 +313,36 @@ The following three patent claim sets represent the foundational intellectual pr
 ## 8. Engineering Quality, Verification & Compliance
 
 System Revamp v2.0 adheres to rigorous software craftsmanship and verification standards, validated continuously via automated CI pipelines:
-* **Full Python Test Suite (pytest):** 114 unit and integration tests passing in under 16 seconds across API endpoints, database cascades, RBAC governance, and patent claim logic.
+* **Full Python Test Suite (pytest):** 122 unit and integration tests passing across API endpoints, database cascades, RBAC governance, patent claim logic (`tests/unit/test_patent_claims.py`), and fallback resilience (`tests/unit/test_fallback_fixes.py`).
 * **Native Rust Test Suite (cargo test):** 12 unit and integration tests passing in 0.02s covering Canary Guard IOCP watching, Shannon entropy, Restart Manager querying, and suspension safety guardrails.
 * **Zero-Synthetic-Data Verification:** Automated CI Guard (`scripts/verify_no_mocks.py`) scanning 114 source files with zero violations—guaranteeing zero synthetic CVEs, zero mock data, zero hard UI edges, and zero emoji icons.
-* **Authenticode Binary Code Signing:** Production binaries (`canary_guard.exe`, `agent.exe`) cryptographically signed using Authenticode SHA-256 with timestamping, verified via WinTrust `WinVerifyTrust` APIs.
+* **Authenticode Binary Code Signing:** Production binaries (`canary-guard.exe`, installer scripts) cryptographically signed using Authenticode SHA-256 and verified via WinTrust `WinVerifyTrust` APIs.
 * **Enterprise Regulatory Compliance:** Mapped directly against CIS Controls v8 (Controls 2, 4, 7, 10), ISO/IEC 27001:2022 (A.8.8, A.8.16), and NIST Cybersecurity Framework 2.0 (Govern, Protect, Detect, Respond, Recover).
+
+---
+
+## 9. Fault Tolerance & Resilience Fallbacks Matrix
+
+System Revamp v2.0 implements hardened multi-tier fallbacks across every runtime layer so transient network failures, locked files, missing CLI tools, or infrastructure outages degrade gracefully without silent data loss or false-positive actions.
+
+| Subsystem | Failure Scenario | Primary Path | Hardened Fallback Behavior |
+| :--- | :--- | :--- | :--- |
+| **Canary Deployment** | Primary decoy dir restricted | Documents / Desktop / Pictures | Secondary fallback dirs → `TEMP` emergency perimeter |
+| **Canary Watching** | IOCP init fails / buffer overflow | `ReadDirectoryChangesW` (IOCP) | 5s SHA-256 polling loop; flags `Locked / Unreadable` |
+| **Canary Attribution** | >10 open handles or closed handle | Restart Manager (`rstrtmgr.dll`) | Dynamic `ERROR_MORE_DATA` resize; alert-only heuristic if closed |
+| **Process Suspension** | `NtSuspendProcess` fails | `ntdll!NtSuspendProcess` | ToolHelp32 thread-by-thread `SuspendThread` fallback |
+| **Forensic Dump** | `LOCALAPPDATA` unwritable / error | `%LOCALAPPDATA%\SystemRevamp\Dumps` | `%TEMP%\SystemRevampDumps` fallback; logs Win32 error & cleans partial file |
+| **IPC Named Pipe** | Client disconnect / connect race | Named Pipe live stream | Writes JSONL log first; handles `ERROR_PIPE_CONNECTED`; closes stale handles |
+| **Agent Watchdog** | `canary-guard.exe` stopped | `psutil` process scan | `tasklist` → event-log freshness (`<90s`) → auto-respawn every 60s |
+| **Offline Queue** | Server unreachable / HTTP 5xx | Direct HTTPS POST | SQLite WAL queue (25 retries, 5s–300s backoff) + `replay_dead_letter_queue()` |
+| **Command Security** | Missing key / bad expiry / replay | HMAC-SHA256 + nonce check | Fail-closed across all commands; persistent 2,000-nonce LRU |
+| **Driver Remediation** | `pnputil` fails / CIM timeout | `pnputil` + CIM re-query | PowerShell `Disable`/`Enable-PnpDevice` fallback; returns `verification_failed` if CIM fails |
+| **Software Upgrades** | `winget` fails or missing | `winget upgrade` (4h cache) | Retains stale `_WINGET_CACHE` on error; falls back to `choco` / `scoop` |
+| **Signature Audit** | PowerShell timeout / error | `Get-AuthenticodeSignature` | Returns `"ScanError"` / `"Unknown"` instead of `"Unsigned"` |
+| **Database & Redis** | Replica or Redis outage | Read replica + Redis Streams | Runtime `SELECT 1` failover to primary; in-memory queue/cache + drain thread |
+| **Intel Feeds** | Timeout, HTTP 429, no API key | Live OSV.dev / VT API | 24h TTL refresh, universal NVD fallback, version-filtered DB cache, 3x retry |
+| **Webhooks** | Receiver down / 5xx | Signed HTTP POST | 3-attempt exponential backoff with structured failure logging |
+| **Desktop App** | Dev server & `dist/` missing | Vite `localhost:5173` → `dist/` | Inline recovery HTML page; structured `client.lastError` tracking |
 
 ---
 
@@ -325,6 +350,7 @@ System Revamp v2.0 adheres to rigorous software craftsmanship and verification s
 * Master Word Document: [SYSTEM_REVAMP_COMPLETE_DOCUMENTATION.docx](file:///c:/Users/Daksh%20Gehlot/OneDrive/Desktop/System%20Revamp/SYSTEM_REVAMP_COMPLETE_DOCUMENTATION.docx)
 * Master Markdown Specification: [SYSTEM_REVAMP_MASTER_DOCUMENT.md](file:///c:/Users/Daksh%20Gehlot/OneDrive/Desktop/System%20Revamp/SYSTEM_REVAMP_MASTER_DOCUMENT.md)
 * Patent Test Suite: [tests/unit/test_patent_claims.py](file:///c:/Users/Daksh%20Gehlot/OneDrive/Desktop/System%20Revamp/tests/unit/test_patent_claims.py)
+* Fallback Resilience Test Suite: [tests/unit/test_fallback_fixes.py](file:///c:/Users/Daksh%20Gehlot/OneDrive/Desktop/System%20Revamp/tests/unit/test_fallback_fixes.py)
 * Driver Policy & Remediation Collector: [agent/collectors/drivers.py](file:///c:/Users/Daksh%20Gehlot/OneDrive/Desktop/System%20Revamp/agent/collectors/drivers.py)
 * Replay Protection & Device Remediation Executor: [agent/commands/executor.py](file:///c:/Users/Daksh%20Gehlot/OneDrive/Desktop/System%20Revamp/agent/commands/executor.py)
 * Canary Guard Memory Dump & Containment Core: [canary_guard/src/containment.rs](file:///c:/Users/Daksh%20Gehlot/OneDrive/Desktop/System%20Revamp/canary_guard/src/containment.rs)

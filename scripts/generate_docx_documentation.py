@@ -188,7 +188,7 @@ def create_full_documentation():
         "DOCUMENT CONTROL & INTELLECTUAL PROPERTY NOTICE",
         "Document Identifier: SR-V2-MASTER-SPEC-2026\n"
         "Security Classification: Confidential / Proprietary IP & Patent Application Document\n"
-        "Product State: Production Ready (v2.0.0-RELEASE) | 114 Unit & Integration Tests Passing | Authenticode Signed\n"
+        "Product State: Production Ready (v2.0.0-RELEASE) | 122 Python & 12 Rust Tests Passing | Authenticode Signed\n"
         "Target Jurisdictions: United States Patent and Trademark Office (USPTO), European Patent Office (EPO), Indian Patent Office (IPO), PCT International Phase.\n"
         "Authors: System Revamp Core Engineering & Security Research Architecture Group."
     )
@@ -344,22 +344,25 @@ def create_full_documentation():
     )
     add_bullet(
         "Canary Guard invokes `RmStartSession` to create an ephemeral resource management session, registers the attacked decoy file as a monitored resource via "
-        "`RmRegisterResources`, and calls `RmGetList`. The Windows kernel returns the exact Process ID (PID) and application name holding an active file handle.",
+        "`RmRegisterResources`, and calls `RmGetList`. If more than 10 processes hold handles (`ERROR_MORE_DATA`), the buffer resizes dynamically and retries up to 3 times. "
+        "The Windows kernel returns the exact Process ID (PID) and application name holding an active file handle (`attribution_source = 'restart_manager'`).",
         bold_prefix="Primary Path (Restart Manager): "
     )
     add_bullet(
-        "Sophisticated ransomware variants may open a file, overwrite it, and close the handle within microseconds. If `RmGetList` returns `ERROR_SHARING_VIOLATION` "
-        "or an empty list because the handle was closed, Canary Guard immediately executes a fallback attribution routine: it correlates the file system event "
-        "timestamp against active process I/O counters and recent ETW (Event Tracing for Windows) disk write traces, identifying the offending PID with high certainty.",
-        bold_prefix="Secondary Fallback (Closed-Handle Timestamp Correlation): "
+        "Sophisticated ransomware variants may open a file, overwrite it, and close the handle within microseconds. If `RmGetList` returns no active handle, Canary Guard "
+        "runs a multi-tier process-activity heuristic fallback (disk writers -> high CPU -> most recently started user process) and explicitly tags the incident "
+        "`attribution_source = 'heuristic'`. Because heuristic attribution is lower confidence than an open kernel handle, auto-containment is held in alert-only mode "
+        "unless both an entropy spike AND Restart Manager handle attribution are confirmed—preventing false-positive freezing of innocent applications.",
+        bold_prefix="Secondary Fallback (Closed-Handle Heuristic, Alert-Only): "
     )
 
-    add_heading("3.5 Sub-50ms Kernel Process Suspension (NtSuspendProcess)", level=2)
+    add_heading("3.5 Sub-50ms Kernel Process Suspension (NtSuspendProcess) & Thread Fallback", level=2)
     add_p(
         "Rather than calling `TerminateProcess`—which destroys the process address space, aborts forensic memory analysis, and risks killing a legitimate "
-        "process in case of an allowlist race—Canary Guard dynamically resolves the undocumented native system routine `NtSuspendProcess` from `ntdll.dll`. "
+        "process in case of an allowlist race—Canary Guard dynamically resolves the native system routine `NtSuspendProcess` from `ntdll.dll`. "
         "Invoking `NtSuspendProcess(process_handle)` freezes all user and kernel threads of the target process within 5 to 15 milliseconds of notification. "
-        "The malware's encryption loop is instantly paralyzed while retaining its complete memory state intact.",
+        "If `NtSuspendProcess` cannot be resolved or fails, Canary Guard automatically falls back to thread-by-thread suspension via ToolHelp32 "
+        "(`CreateToolhelp32Snapshot` + `OpenThread` + `SuspendThread`), preserving full process memory state.",
         bold_prefix="Freezing Without Destruction: "
     )
 
@@ -367,10 +370,9 @@ def create_full_documentation():
     add_p(
         "Because the malicious process remains intact in RAM, Canary Guard immediately executes an automated forensic extraction routine. "
         "Dynamically binding `dbghelp.dll`, it invokes `MiniDumpWriteDump` with `MiniDumpWithDataSegs` (0x00000001). "
-        "This writes a raw memory dump of the suspended process to `%LOCALAPPDATA%\\SystemRevamp\\Dumps\\`. "
-        "Incident responders and automated scripts can inspect this dump using tools like Volatility or custom regex searchers to extract ephemeral "
-        "symmetric encryption keys (e.g., AES-256 round keys, ChaCha20 state matrices) before the malware could zero them—enabling immediate data decryption "
-        "without paying any ransom.",
+        "Dumps are written to `%LOCALAPPDATA%\\SystemRevamp\\Dumps\\` with automatic fallback to `%TEMP%\\SystemRevampDumps\\` if the primary path is unwritable. "
+        "Failed dumps are deleted and logged with explicit Win32 error codes. Incident responders can inspect successful dumps to extract ephemeral "
+        "symmetric encryption keys (AES-256 round keys, ChaCha20 state matrices) before they are zeroed.",
         bold_prefix="Cryptographic Key Extraction: "
     )
 
@@ -432,20 +434,21 @@ def create_full_documentation():
         bold_prefix="Command Pipeline Integrity: "
     )
     add_bullet(
-        "Every remediation command generated by the server includes a unique random 16-hex nonce and an epoch expiration timestamp (`expires_at`, 10-minute window). "
-        "The Fleet Agent records every executed nonce in an in-memory set. If an attacker intercepts and replays a signed command, or if an old command arrives after expiry, "
-        "the agent rejects it immediately.",
-        bold_prefix="Replay Protection (Nonce & Expiry): "
+        "Every command generated by the server includes a unique random 16-hex nonce and an epoch expiration timestamp (`expires_at`, 10-minute window). "
+        "The Fleet Agent enforces envelope validation across ALL dispatched commands, fails closed on malformed timestamps or missing signing keys, "
+        "and persists executed nonces (bounded LRU of 2,000 entries) to `executed_nonces.json` so replay protection survives restarts.",
+        bold_prefix="Replay Protection (Persistent Nonce & Expiry): "
     )
     add_bullet(
-        "For Code 22 (Disabled), the agent executes `pnputil /enable-device '<DeviceID>'` followed by `pnputil /scan-devices`. "
-        "For Code 10 (Failed to Start), the agent executes a full bus power-cycle: `pnputil /disable-device` -> 1.0s sleep -> `pnputil /enable-device` -> `pnputil /scan-devices`. "
-        "All operations utilize drivers already present in the local Windows Driver Store (`%SystemRoot%\\System32\\DriverStore`), requiring zero external downloads.",
-        bold_prefix="Execution Routines (pnputil): "
+        "For Code 22 (Disabled), the agent executes `pnputil /enable-device '<DeviceID>'` (falling back to PowerShell `Enable-PnpDevice`) followed by `pnputil /scan-devices`. "
+        "For Code 10 (Failed to Start), the agent executes a full bus power-cycle: `pnputil /disable-device` (fallback: `Disable-PnpDevice`) -> 1.0s sleep -> `pnputil /enable-device` "
+        "(fallback: `Enable-PnpDevice`) -> `pnputil /scan-devices`. All operations utilize drivers already present in the local Windows Driver Store.",
+        bold_prefix="Execution Routines (pnputil + PowerShell Fallback): "
     )
     add_bullet(
-        "Immediately following execution, the agent re-interrogates CIM for the target DeviceID. If `ConfigManagerErrorCode` remains non-zero, the agent reports a structured "
-        "remediation failure back to the server (`success=False, remaining_error_code=...`), ensuring administrators have 100% truthful status without false positives.",
+        "Immediately following execution, the agent re-interrogates CIM for the target DeviceID. If the post-action CIM query returns no status, the agent reports "
+        "`status='verification_failed'` (`remaining_error_code=None`) instead of assuming success. If `ConfigManagerErrorCode` remains non-zero, the agent reports "
+        "`status='remediation_unresolved'` with the exact remaining error code.",
         bold_prefix="Post-Action Verification: "
     )
 
@@ -659,7 +662,7 @@ def create_full_documentation():
         bold_prefix="Verification Rigor: "
     )
     add_bullet(
-        "114 unit and integration tests passing in under 16 seconds across API endpoints, database cascades, RBAC governance, and patent claim logic.",
+        "122 unit and integration tests passing across API endpoints, database cascades, RBAC governance, patent claims (test_patent_claims.py), and fallback resilience (test_fallback_fixes.py).",
         bold_prefix="Full Python Test Suite (pytest): "
     )
     add_bullet(
@@ -671,13 +674,43 @@ def create_full_documentation():
         bold_prefix="Zero-Synthetic-Data Verification: "
     )
     add_bullet(
-        "Production binaries (`canary_guard.exe`, `agent.exe`) cryptographically signed using Authenticode SHA-256 with timestamping, verified via WinTrust `WinVerifyTrust` APIs.",
+        "Production binaries (`canary-guard.exe`, installer scripts) cryptographically signed using Authenticode SHA-256 and verified via WinTrust `WinVerifyTrust` APIs.",
         bold_prefix="Authenticode Binary Code Signing: "
     )
     add_bullet(
         "Mapped directly against CIS Controls v8 (Controls 2, 4, 7, 10), ISO/IEC 27001:2022 (A.8.8, A.8.16), and NIST Cybersecurity Framework 2.0 (Govern, Protect, Detect, Respond, Recover).",
         bold_prefix="Enterprise Regulatory Compliance: "
     )
+
+    # =========================================================================
+    # 9. FAULT TOLERANCE & RESILIENCE FALLBACKS MATRIX
+    # =========================================================================
+    add_heading("9. Fault Tolerance & Resilience Fallbacks Matrix", level=1)
+    add_p(
+        "System Revamp v2.0 implements hardened multi-tier fallbacks across every runtime layer so transient network failures, "
+        "locked files, missing CLI tools, or infrastructure outages degrade gracefully without silent data loss or false-positive actions.",
+        bold_prefix="End-to-End Resilience Architecture: "
+    )
+    fb_headers = ["Subsystem", "Failure Scenario", "Primary Path", "Hardened Fallback Behavior"]
+    fb_rows = [
+        ["Canary Deployment", "Primary decoy dir restricted", "Documents / Desktop / Pictures", "Secondary fallback dirs -> TEMP emergency perimeter"],
+        ["Canary Watching", "IOCP watcher init fails / buffer overflow", "ReadDirectoryChangesW (IOCP)", "5-second SHA-256 polling loop; flags Locked / Unreadable"],
+        ["Canary Attribution", ">10 open handles or closed handle", "Restart Manager (rstrtmgr.dll)", "Dynamic ERROR_MORE_DATA resize; alert-only heuristic if closed"],
+        ["Process Suspension", "NtSuspendProcess unavailable or fails", "ntdll!NtSuspendProcess", "ToolHelp32 thread-by-thread SuspendThread fallback"],
+        ["Forensic Dump", "LOCALAPPDATA unwritable or dump error", "%LOCALAPPDATA%\\SystemRevamp\\Dumps", "%TEMP%\\SystemRevampDumps fallback; logs Win32 error & cleans partial file"],
+        ["IPC Named Pipe", "Client disconnects or race on connect", "Named Pipe live stream", "Writes JSONL log first; ERROR_PIPE_CONNECTED handled; closes stale handles"],
+        ["Agent Daemon Watchdog", "canary-guard.exe stopped/crashed", "psutil process check", "tasklist -> event log freshness (<90s) -> auto-respawn every 60s"],
+        ["Offline Telemetry & Results", "Server unreachable / HTTP 5xx", "Direct HTTPS POST", "SQLite WAL queue (25 retries, 5s-300s backoff) + DLQ replay helper"],
+        ["Command Security", "Missing key / bad expiry / replay", "HMAC-SHA256 + nonce check", "Fail-closed rejection across all commands; persistent 2,000-nonce LRU"],
+        ["Driver Remediation", "pnputil fails or CIM times out", "pnputil + CIM re-query", "PowerShell Disable/Enable-PnpDevice fallback; reports verification_failed if CIM fails"],
+        ["Software Upgrades", "winget fails or missing", "winget upgrade (4h cache)", "Retains stale _WINGET_CACHE on error; falls back to choco / scoop"],
+        ["Binary Signature Audit", "PowerShell timeout or error", "Get-AuthenticodeSignature", "Returns 'ScanError' / 'Unknown' instead of masking as 'Unsigned'"],
+        ["Database & Redis", "Replica or Redis outage", "Read replica + Redis Streams", "Runtime SELECT 1 failover to primary; in-memory queue/cache + drain thread"],
+        ["Intel Feeds (OSV/NVD/VT)", "Timeout, HTTP 429, or missing API key", "Live OSV.dev / VT API", "24h TTL refresh, universal NVD fallback, version-filtered DB cache, 3x retry"],
+        ["Webhooks", "Receiver down / 5xx", "Signed HTTP POST", "3-attempt exponential backoff with structured failure logging"],
+        ["Desktop App", "Dev server & dist bundle missing", "Vite localhost:5173 -> dist/", "Inline recovery HTML page; structured client.lastError tracking"],
+    ]
+    add_table(fb_headers, fb_rows, col_widths=[1.25, 1.55, 1.5, 2.2])
 
     # Save document
     docx_path = os.path.abspath("SYSTEM_REVAMP_COMPLETE_DOCUMENTATION.docx")
