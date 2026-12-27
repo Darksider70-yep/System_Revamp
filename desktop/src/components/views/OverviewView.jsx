@@ -37,42 +37,38 @@ export function OverviewView({ onNavigate }) {
 
   if (loading) {
     return (
-      <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>
-        <RefreshCw size={20} className="animate-spin" style={{ margin: '0 auto 10px' }} />
-        <div>Connecting to fleet database...</div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', padding: '24px 28px', height: '100%' }}>
+        <div className="skeleton" style={{ height: '124px', width: '100%' }} />
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '14px' }}>
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="skeleton" style={{ height: '102px' }} />
+          ))}
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '14px' }}>
+          <div className="skeleton" style={{ height: '210px' }} />
+          <div className="skeleton" style={{ height: '210px' }} />
+        </div>
       </div>
     );
   }
 
   if (error || !data) {
+    const detail = error || desktopApi.lastError?.message || 'Central fleet controller is currently unreachable.';
     return (
-      <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>
-        <AlertTriangle size={24} color="var(--color-amber)" style={{ margin: '0 auto 10px' }} />
-        <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px' }}>
-          Fleet Telemetry Unavailable
+      <div className="view-enter" style={{ padding: '48px 28px', textAlign: 'center', color: 'var(--text-muted)' }}>
+        <div className="tech-panel" style={{ maxWidth: '460px', margin: '0 auto', padding: '28px' }}>
+          <AlertTriangle size={26} color="var(--color-amber)" style={{ margin: '0 auto 12px' }} />
+          <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px' }}>
+            Fleet Telemetry Unavailable
+          </div>
+          <div className="selectable" style={{ fontSize: '12px', color: 'var(--text-dim)', marginBottom: '18px', lineHeight: 1.5 }}>
+            {detail}
+          </div>
+          <button onClick={fetchOverview} className="btn-primary">
+            <RefreshCw size={13} />
+            <span>Retry Connection</span>
+          </button>
         </div>
-        <div style={{ fontSize: '12px', color: 'var(--text-dim)', marginBottom: '16px' }}>
-          {error || 'Central fleet controller is currently unreachable.'}
-        </div>
-        <button
-          onClick={fetchOverview}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '8px 16px',
-            borderRadius: '4px',
-            background: 'var(--color-primary)',
-            color: '#040812',
-            border: 'none',
-            fontSize: '12px',
-            fontWeight: 700,
-            cursor: 'pointer',
-          }}
-        >
-          <RefreshCw size={13} />
-          <span>Retry Connection</span>
-        </button>
       </div>
     );
   }
@@ -81,6 +77,7 @@ export function OverviewView({ onNavigate }) {
 
   return (
     <div
+      className="view-enter"
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -129,20 +126,8 @@ export function OverviewView({ onNavigate }) {
         <button
           onClick={fetchOverview}
           disabled={loading}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '8px 16px',
-            borderRadius: 'var(--radius-xs)',
-            background: 'rgba(7, 14, 28, 0.7)',
-            border: '1px solid rgba(56, 189, 248, 0.3)',
-            color: 'var(--text-primary)',
-            fontSize: '12px',
-            fontWeight: 600,
-            cursor: loading ? 'not-allowed' : 'pointer',
-            boxShadow: 'var(--shadow-sm)',
-          }}
+          className="btn-secondary"
+          style={{ padding: '8px 14px', fontSize: '12px' }}
         >
           <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
           <span>Refresh</span>
@@ -158,7 +143,7 @@ export function OverviewView({ onNavigate }) {
             </span>
             <Activity size={16} color="var(--color-emerald)" />
           </div>
-          <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--color-emerald)', marginBottom: '2px', fontFamily: 'var(--font-mono)' }}>
+          <div className="kpi-value" style={{ fontSize: '28px', fontWeight: 700, color: 'var(--color-emerald)', marginBottom: '2px' }}>
             {healthScore}%
           </div>
           <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
@@ -177,7 +162,7 @@ export function OverviewView({ onNavigate }) {
             </span>
             <Monitor size={16} color="var(--color-primary)" />
           </div>
-          <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '2px', fontFamily: 'var(--font-mono)' }}>
+          <div className="kpi-value" style={{ fontSize: '28px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '2px' }}>
             {data.online_devices} <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 400 }}>/ {data.total_devices}</span>
           </div>
           <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
@@ -196,7 +181,7 @@ export function OverviewView({ onNavigate }) {
             </span>
             <Package size={16} color="var(--color-amber)" />
           </div>
-          <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--color-amber)', marginBottom: '2px', fontFamily: 'var(--font-mono)' }}>
+          <div className="kpi-value" style={{ fontSize: '28px', fontWeight: 700, color: 'var(--color-amber)', marginBottom: '2px' }}>
             {data.critical_vulnerabilities + data.high_vulnerabilities}
           </div>
           <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
@@ -215,8 +200,8 @@ export function OverviewView({ onNavigate }) {
             </span>
             <Cpu size={16} color="var(--color-rose)" />
           </div>
-          <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--color-rose)', marginBottom: '2px', fontFamily: 'var(--font-mono)' }}>
-            {data.driver_issues}
+          <div className="kpi-value" style={{ fontSize: '28px', fontWeight: 700, color: 'var(--color-rose)', marginBottom: '2px' }}>
+            {data.driver_errors_count ?? data.driver_issues ?? 0}
           </div>
           <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
             Code 28 & 10 device failures

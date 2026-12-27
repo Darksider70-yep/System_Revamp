@@ -143,9 +143,10 @@ export function TitleBar({
           }`}
         >
           <div
+            className={!isScanning && realtimeProtected ? 'status-dot-live' : ''}
             style={{
-              width: '6px',
-              height: '6px',
+              width: '7px',
+              height: '7px',
               borderRadius: '50%',
               background: isScanning ? 'var(--color-primary)' : realtimeProtected ? 'var(--color-emerald)' : 'var(--color-rose)',
             }}

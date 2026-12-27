@@ -30,6 +30,7 @@ export function ProtectionCenter({
 
   return (
     <div
+      className="view-enter"
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -120,25 +121,11 @@ export function ProtectionCenter({
           </p>
 
           {/* Action Buttons */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
             <button
               disabled={isScanning}
               onClick={() => onStartScan('quick')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '9px 20px',
-                borderRadius: 'var(--radius-xs)',
-                background: '#00e5ff',
-                border: 'none',
-                color: '#040812',
-                fontSize: '13px',
-                fontWeight: 700,
-                cursor: isScanning ? 'not-allowed' : 'pointer',
-                boxShadow: '0 0 12px rgba(0, 229, 255, 0.35)',
-                transition: 'all 0.15s ease',
-              }}
+              className="btn-primary"
             >
               {isScanning ? (
                 <>
@@ -156,19 +143,7 @@ export function ProtectionCenter({
             <button
               disabled={isScanning}
               onClick={() => onStartScan('full')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '9px 18px',
-                borderRadius: 'var(--radius-xs)',
-                background: 'rgba(7, 14, 28, 0.7)',
-                border: '1px solid rgba(56, 189, 248, 0.25)',
-                color: 'var(--text-primary)',
-                fontSize: '13px',
-                fontWeight: 600,
-                cursor: isScanning ? 'not-allowed' : 'pointer',
-              }}
+              className="btn-secondary"
             >
               <span>Full System Audit</span>
             </button>
@@ -176,19 +151,7 @@ export function ProtectionCenter({
             {hasIssues && (
               <button
                 onClick={() => onNavigate(summary.driverIssues > 0 ? 'drivers' : 'software')}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '9px 18px',
-                  borderRadius: 'var(--radius-xs)',
-                  background: 'var(--color-amber-bg)',
-                  border: '1px solid rgba(245, 158, 11, 0.35)',
-                  color: 'var(--color-amber-text)',
-                  fontSize: '13px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
+                className="btn-amber"
               >
                 <span>Resolve Issues</span>
                 <ArrowRight size={14} />

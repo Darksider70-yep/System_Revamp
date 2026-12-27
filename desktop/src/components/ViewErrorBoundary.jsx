@@ -86,9 +86,10 @@ export class ViewErrorBoundary extends Component {
             </p>
 
             <div
+              className="selectable"
               style={{
                 padding: '12px',
-                borderRadius: '6px',
+                borderRadius: 'var(--radius-sm)',
                 background: 'rgba(0, 0, 0, 0.4)',
                 border: '1px solid rgba(255, 255, 255, 0.08)',
                 fontSize: '11px',
@@ -110,7 +111,7 @@ export class ViewErrorBoundary extends Component {
                   alignItems: 'center',
                   gap: '6px',
                   padding: '8px 16px',
-                  borderRadius: '4px',
+                  borderRadius: 'var(--radius-sm)',
                   background: 'var(--color-primary)',
                   color: '#040812',
                   border: 'none',

@@ -133,6 +133,19 @@ export function Sidebar({
           </div>
         </div>
 
+        <div
+          style={{
+            fontSize: '10px',
+            fontWeight: 700,
+            color: 'var(--text-dim)',
+            letterSpacing: '0.1em',
+            textTransform: 'uppercase',
+            padding: '2px 10px 6px',
+          }}
+        >
+          {activeMode === 'endpoint' ? 'Defense Modules' : 'Fleet Operations'}
+        </div>
+
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = currentTab === item.id;
@@ -140,44 +153,14 @@ export function Sidebar({
             <button
               key={item.id}
               onClick={() => onSelectTab(item.id)}
-              className={isActive ? 'active-cyber-pill' : ''}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '9px 12px',
-                borderRadius: 'var(--radius-sm)',
-                background: isActive ? undefined : 'transparent',
-                border: isActive ? undefined : '1px solid transparent',
-                color: isActive ? '#ffffff' : 'var(--text-muted)',
-                fontSize: '13px',
-                fontWeight: isActive ? 600 : 500,
-                cursor: 'pointer',
-                textAlign: 'left',
-                width: '100%',
-                transition: 'all 0.12s ease',
-              }}
-              onMouseEnter={(e) => {
-                if (!isActive) {
-                  e.currentTarget.style.background = 'rgba(14, 165, 233, 0.08)';
-                  e.currentTarget.style.color = 'var(--text-primary)';
-                  e.currentTarget.style.borderColor = 'rgba(56, 189, 248, 0.15)';
-                }
-              }}
-              onMouseLeave={(e) => {
-                if (!isActive) {
-                  e.currentTarget.style.background = 'transparent';
-                  e.currentTarget.style.color = 'var(--text-muted)';
-                  e.currentTarget.style.borderColor = 'transparent';
-                }
-              }}
+              className={`nav-item ${isActive ? 'nav-item-active' : ''}`}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <Icon
                   size={15}
                   color={isActive ? '#00e5ff' : 'var(--text-dim)'}
                   style={{
-                    filter: isActive ? 'drop-shadow(0 0 6px rgba(0, 229, 255, 0.6))' : 'none',
+                    filter: isActive ? 'drop-shadow(0 0 6px rgba(0, 229, 255, 0.55))' : 'none',
                   }}
                 />
                 <span>{item.label}</span>
@@ -188,11 +171,12 @@ export function Sidebar({
                   style={{
                     fontSize: '9px',
                     fontWeight: 700,
-                    padding: '1px 5px',
+                    padding: '2px 6px',
                     borderRadius: 'var(--radius-xs)',
                     background: isActive ? 'rgba(0, 229, 255, 0.15)' : 'var(--bg-subtle)',
                     border: `1px solid ${isActive ? 'rgba(0, 229, 255, 0.4)' : 'var(--border-subtle)'}`,
                     color: isActive ? '#00e5ff' : 'var(--text-dim)',
+                    letterSpacing: '0.03em',
                   }}
                 >
                   {item.badge}
