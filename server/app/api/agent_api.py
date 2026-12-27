@@ -178,15 +178,18 @@ def ingest_telemetry(
 
     # High-throughput asynchronous streaming bus route when distributed Redis is active
     if settings.TELEMETRY_ASYNC_INGESTION and _redis_bus is not None:
-        publish_telemetry_event(device.id, report.model_dump())
-        return TelemetryIngestResponse(
-            device_id=device.id,
-            status="enqueued",
-            software_count=len(report.software),
-            driver_issues_count=len([d for d in report.drivers if getattr(d, "error_code", 0) != 0]),
-            critical_risks=0,
-            received_at=datetime.datetime.now(datetime.timezone.utc),
-        )
+        try:
+            event_id = publish_telemetry_event(device.id, report.model_dump())
+            return TelemetryIngestResponse(
+                success=True,
+                processed_software=len(report.software),
+                processed_drivers=len(report.drivers),
+                critical_risks=0,
+                message=f"Telemetry enqueued for asynchronous processing (event_id={event_id}).",
+            )
+        except Exception:
+            # Fall through cleanly to synchronous database ingestion
+            pass
 
     device.is_online = True
     device.last_heartbeat = datetime.datetime.now(datetime.timezone.utc)

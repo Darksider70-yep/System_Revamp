@@ -52,6 +52,7 @@ def run_full_scan(force_refresh: bool = False) -> Dict[str, Any]:
             "signer_name": audit["signer_name"],
             "winget_id": sw.get("winget_id"),
             "available_version": sw.get("available_version"),
+            "is_package_managed": bool(sw.get("is_package_managed", False) or sw.get("winget_id")),
         })
 
     # 3. Drivers collection
@@ -111,27 +112,50 @@ def poll_and_execute_commands():
 
             print(f"[AGENT] [CMD] Command received: '{cmd_type}' (ID: {cmd_id}) [Dry-Run: {dry_run}]")
 
-            # Cryptographic HMAC-SHA256 signature verification
-            if agent_config.command_signing_key:
-                if not sig or not verify_command_signature(cmd_id, cmd_type, params, sig, agent_config.command_signing_key):
-                    print(f"[AGENT] [SECURITY ALERT] Command '{cmd_id}' signature verification failed! Potential tampering detected.")
-                    result_payload = {
-                        "command_id": cmd_id,
-                        "device_id": agent_config.device_id or "",
-                        "status": "failed",
-                        "result": {"error": "signature_verification_failed"},
-                        "execution_log": "Cryptographic signature verification failed. Command rejected by endpoint security guard.",
-                    }
-                    try:
-                        requests.post(
-                            f"{agent_config.server_url}/api/v2/agent/commands/result",
-                            json=result_payload,
-                            headers=headers,
-                            timeout=10,
-                        )
-                    except Exception:
-                        pass
-                    continue
+            # Cryptographic HMAC-SHA256 signature verification (fail closed if key missing)
+            if not agent_config.command_signing_key:
+                print(f"[AGENT] [SECURITY ALERT] Missing command_signing_key; refusing unverified command '{cmd_id}'.")
+                result_payload = {
+                    "command_id": cmd_id,
+                    "device_id": agent_config.device_id or "",
+                    "status": "failed",
+                    "result": {"error": "missing_signing_key"},
+                    "execution_log": "Command rejected: endpoint agent has no command signing key configured.",
+                }
+                try:
+                    resp = requests.post(
+                        f"{agent_config.server_url}/api/v2/agent/commands/result",
+                        json=result_payload,
+                        headers=headers,
+                        timeout=10,
+                    )
+                    if resp.status_code != 200:
+                        enqueue_report("commands/result", result_payload)
+                except Exception:
+                    enqueue_report("commands/result", result_payload)
+                continue
+
+            if not sig or not verify_command_signature(cmd_id, cmd_type, params, sig, agent_config.command_signing_key):
+                print(f"[AGENT] [SECURITY ALERT] Command '{cmd_id}' signature verification failed! Potential tampering detected.")
+                result_payload = {
+                    "command_id": cmd_id,
+                    "device_id": agent_config.device_id or "",
+                    "status": "failed",
+                    "result": {"error": "signature_verification_failed"},
+                    "execution_log": "Cryptographic signature verification failed. Command rejected by endpoint security guard.",
+                }
+                try:
+                    resp = requests.post(
+                        f"{agent_config.server_url}/api/v2/agent/commands/result",
+                        json=result_payload,
+                        headers=headers,
+                        timeout=10,
+                    )
+                    if resp.status_code != 200:
+                        enqueue_report("commands/result", result_payload)
+                except Exception:
+                    enqueue_report("commands/result", result_payload)
+                continue
 
             # Envelope replay & expiry attributes (Claim Set 2, Claim 6)
             if "nonce" in cmd and "nonce" not in params:
@@ -157,16 +181,21 @@ def poll_and_execute_commands():
                 "execution_log": log_output,
             }
 
-            res_resp = requests.post(
-                f"{agent_config.server_url}/api/v2/agent/commands/result",
-                json=result_payload,
-                headers=headers,
-                timeout=10,
-            )
-            if res_resp.status_code == 200:
-                print(f"[AGENT] [OK] Result for command '{cmd_type}' submitted to server.")
-            else:
-                print(f"[AGENT] [ERR] Failed to submit command result ({res_resp.status_code}): {res_resp.text}")
+            try:
+                res_resp = requests.post(
+                    f"{agent_config.server_url}/api/v2/agent/commands/result",
+                    json=result_payload,
+                    headers=headers,
+                    timeout=10,
+                )
+                if res_resp.status_code == 200:
+                    print(f"[AGENT] [OK] Result for command '{cmd_type}' submitted to server.")
+                else:
+                    print(f"[AGENT] [ERR] Failed to submit command result ({res_resp.status_code}); queued for offline retry.")
+                    enqueue_report("commands/result", result_payload)
+            except requests.RequestException as submit_err:
+                print(f"[AGENT] [ERR] Command result submission unreachable ({submit_err}); queued for offline retry.")
+                enqueue_report("commands/result", result_payload)
 
         if needs_rescan:
             print("[AGENT] [REMEDIATION] Triggering post-remediation verification telemetry scan...")
@@ -181,12 +210,16 @@ def send_heartbeat():
         return
 
     try:
+        try:
+            ip_addr = socket.gethostbyname(socket.gethostname()) if platform.system() == "Windows" else "127.0.0.1"
+        except OSError:
+            ip_addr = "127.0.0.1"
         headers = {"X-Device-Token": agent_config.device_token}
         requests.post(
             f"{agent_config.server_url}/api/v2/agent/heartbeat",
             json={
                 "device_id": agent_config.device_id,
-                "ip_address": socket.gethostbyname(socket.gethostname()) if platform.system() == "Windows" else "127.0.0.1",
+                "ip_address": ip_addr,
             },
             headers=headers,
             timeout=5,

@@ -140,32 +140,65 @@ pub fn execute_containment(
                 )),
             },
             _ => {
+                let mut suspend_ok = false;
+                let mut suspend_err: Option<String> = None;
+
                 if let Ok(ntdll) = GetModuleHandleA(s!("ntdll.dll")) {
                     if let Some(proc_addr) = GetProcAddress(ntdll, s!("NtSuspendProcess")) {
                         let nt_suspend: NtSuspendProcessFn = std::mem::transmute(proc_addr);
                         let status = nt_suspend(handle);
                         if status >= 0 {
-                            let dump_info = if let Some(dmp_path) = capture_process_memory_dump(handle, pid) {
-                                format!(" | Memory Dump Captured: {}", dmp_path.display())
-                            } else {
-                                String::new()
-                            };
-                            Ok(format!(
-                                "Successfully Suspended Rogue Process (PID: {}){}",
-                                pid, dump_info
-                            ))
+                            suspend_ok = true;
                         } else {
-                            Err(format!(
+                            suspend_err = Some(format!(
                                 "NtSuspendProcess failed for PID {}: {}",
                                 pid,
                                 format_ntstatus_error(status)
-                            ))
+                            ));
                         }
                     } else {
-                        Err("Failed to resolve NtSuspendProcess in ntdll.dll".to_string())
+                        suspend_err = Some("Failed to resolve NtSuspendProcess in ntdll.dll".to_string());
                     }
                 } else {
-                    Err("Failed to get module handle for ntdll.dll".to_string())
+                    suspend_err = Some("Failed to get module handle for ntdll.dll".to_string());
+                }
+
+                // Fallback: thread-by-thread suspension via ToolHelp32 if NtSuspendProcess failed
+                let method_label = if suspend_ok {
+                    "NtSuspendProcess".to_string()
+                } else {
+                    if let Some(ref primary_err) = suspend_err {
+                        eprintln!("[!] {} — attempting thread-by-thread suspension fallback.", primary_err);
+                    }
+                    match suspend_process_threads_fallback(pid) {
+                        Ok(count) => {
+                            suspend_ok = true;
+                            format!("ThreadSuspendFallback ({} threads)", count)
+                        }
+                        Err(fallback_err) => {
+                            return Err(format!(
+                                "{} | Thread suspension fallback failed: {}",
+                                suspend_err.unwrap_or_else(|| "Unknown NtSuspendProcess error".to_string()),
+                                fallback_err
+                            ));
+                        }
+                    }
+                };
+
+                if suspend_ok {
+                    let dump_info = match capture_process_memory_dump_result(handle, pid) {
+                        Ok(dmp_path) => format!(" | Memory Dump Captured: {}", dmp_path.display()),
+                        Err(dmp_err) => {
+                            eprintln!("[!] Memory dump failed for PID {}: {}", pid, dmp_err);
+                            format!(" | Memory Dump Unavailable: {}", dmp_err)
+                        }
+                    };
+                    Ok(format!(
+                        "Successfully Suspended Rogue Process (PID: {}) via {}{}",
+                        pid, method_label, dump_info
+                    ))
+                } else {
+                    Err(suspend_err.unwrap_or_else(|| "Suspension failed".to_string()))
                 }
             }
         };
@@ -175,9 +208,54 @@ pub fn execute_containment(
     }
 }
 
-/// Captures a forensic process memory dump for cryptographic key recovery (AES/ChaCha20 keys)
+/// Fallback suspension routine using ToolHelp32 thread enumeration + SuspendThread
 #[cfg(windows)]
-pub fn capture_process_memory_dump(handle: HANDLE, pid: u32) -> Option<std::path::PathBuf> {
+fn suspend_process_threads_fallback(pid: u32) -> Result<usize, String> {
+    use windows::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, Thread32First, Thread32Next, TH32CS_SNAPTHREAD, THREADENTRY32,
+    };
+    use windows::Win32::System::Threading::{OpenThread, SuspendThread, THREAD_SUSPEND_RESUME};
+
+    unsafe {
+        let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0)
+            .map_err(|e| format!("CreateToolhelp32Snapshot failed: {:?}", e))?;
+
+        let mut entry = THREADENTRY32 {
+            dwSize: std::mem::size_of::<THREADENTRY32>() as u32,
+            ..Default::default()
+        };
+
+        let mut suspended_count = 0usize;
+        if Thread32First(snapshot, &mut entry).is_ok() {
+            loop {
+                if entry.th32OwnerProcessID == pid {
+                    if let Ok(th) = OpenThread(THREAD_SUSPEND_RESUME, false, entry.th32ThreadID) {
+                        let prev = SuspendThread(th);
+                        if prev != u32::MAX {
+                            suspended_count += 1;
+                        }
+                        let _ = CloseHandle(th);
+                    }
+                }
+                entry.dwSize = std::mem::size_of::<THREADENTRY32>() as u32;
+                if Thread32Next(snapshot, &mut entry).is_err() {
+                    break;
+                }
+            }
+        }
+
+        let _ = CloseHandle(snapshot);
+        if suspended_count > 0 {
+            Ok(suspended_count)
+        } else {
+            Err(format!("No threads could be suspended for PID {}", pid))
+        }
+    }
+}
+
+/// Captures a forensic process memory dump with explicit error reporting and temp-dir fallback
+#[cfg(windows)]
+pub fn capture_process_memory_dump_result(handle: HANDLE, pid: u32) -> Result<std::path::PathBuf, String> {
     use std::fs;
     use windows::core::s;
     use windows::Win32::Foundation::GENERIC_WRITE;
@@ -194,59 +272,94 @@ pub fn capture_process_memory_dump(handle: HANDLE, pid: u32) -> Option<std::path
     ) -> i32;
 
     unsafe {
-        let dbghelp = windows::Win32::System::LibraryLoader::LoadLibraryA(s!("dbghelp.dll")).ok()?;
-        let p_dump: MiniDumpWriteDumpFn = std::mem::transmute(
-            windows::Win32::System::LibraryLoader::GetProcAddress(dbghelp, s!("MiniDumpWriteDump"))?,
-        );
+        let dbghelp = windows::Win32::System::LibraryLoader::LoadLibraryA(s!("dbghelp.dll"))
+            .map_err(|e| format!("LoadLibraryA(dbghelp.dll) failed: {:?}", e))?;
+        let proc_addr = windows::Win32::System::LibraryLoader::GetProcAddress(dbghelp, s!("MiniDumpWriteDump"))
+            .ok_or_else(|| "GetProcAddress(MiniDumpWriteDump) returned null".to_string())?;
+        let p_dump: MiniDumpWriteDumpFn = std::mem::transmute(proc_addr);
 
-        let dump_dir = if let Some(local_app) = std::env::var_os("LOCALAPPDATA") {
-            std::path::PathBuf::from(local_app).join("SystemRevamp").join("Dumps")
-        } else {
-            std::env::temp_dir().join("SystemRevampDumps")
-        };
-        let _ = fs::create_dir_all(&dump_dir);
-        let dump_path = dump_dir.join(format!(
+        let filename = format!(
             "ransomware_dump_pid_{}_{}.dmp",
             pid,
             chrono::Utc::now().timestamp()
-        ));
-        let c_path = std::ffi::CString::new(dump_path.to_string_lossy().as_bytes()).ok()?;
-
-        let file_handle = CreateFileA(
-            windows::core::PCSTR(c_path.as_ptr() as *const u8),
-            GENERIC_WRITE.0,
-            FILE_SHARE_READ,
-            None,
-            CREATE_ALWAYS,
-            FILE_ATTRIBUTE_NORMAL,
-            HANDLE(std::ptr::null_mut()),
-        )
-        .ok()?;
-
-        // MiniDumpWithDataSegs (0x00000001) captures memory data segments containing crypto keys
-        let success = p_dump(
-            handle,
-            pid,
-            file_handle,
-            0x00000001,
-            std::ptr::null(),
-            std::ptr::null(),
-            std::ptr::null(),
         );
 
-        let _ = CloseHandle(file_handle);
-
-        if success != 0 {
-            Some(dump_path)
-        } else {
-            None
+        let mut candidate_dirs = Vec::new();
+        if let Some(local_app) = std::env::var_os("LOCALAPPDATA") {
+            candidate_dirs.push(std::path::PathBuf::from(local_app).join("SystemRevamp").join("Dumps"));
         }
+        candidate_dirs.push(std::env::temp_dir().join("SystemRevampDumps"));
+
+        let mut last_err = "No writable dump directory".to_string();
+        for dump_dir in candidate_dirs {
+            if let Err(e) = fs::create_dir_all(&dump_dir) {
+                last_err = format!("create_dir_all({:?}) failed: {}", dump_dir, e);
+                continue;
+            }
+            let dump_path = dump_dir.join(&filename);
+            let c_path = match std::ffi::CString::new(dump_path.to_string_lossy().as_bytes()) {
+                Ok(c) => c,
+                Err(e) => {
+                    last_err = format!("Invalid dump path: {}", e);
+                    continue;
+                }
+            };
+
+            let file_handle = match CreateFileA(
+                windows::core::PCSTR(c_path.as_ptr() as *const u8),
+                GENERIC_WRITE.0,
+                FILE_SHARE_READ,
+                None,
+                CREATE_ALWAYS,
+                FILE_ATTRIBUTE_NORMAL,
+                HANDLE(std::ptr::null_mut()),
+            ) {
+                Ok(h) => h,
+                Err(e) => {
+                    last_err = format!("CreateFileA({:?}) failed: {:?}", dump_path, e);
+                    continue;
+                }
+            };
+
+            // MiniDumpWithDataSegs (0x00000001) captures memory data segments containing crypto keys
+            let success = p_dump(
+                handle,
+                pid,
+                file_handle,
+                0x00000001,
+                std::ptr::null(),
+                std::ptr::null(),
+                std::ptr::null(),
+            );
+            let dump_err_code = GetLastError();
+            let _ = CloseHandle(file_handle);
+
+            if success != 0 {
+                return Ok(dump_path);
+            } else {
+                let _ = fs::remove_file(&dump_path);
+                last_err = format!("MiniDumpWriteDump failed (Win32 error {:#x})", dump_err_code.0);
+            }
+        }
+
+        Err(last_err)
     }
 }
 
 #[cfg(not(windows))]
-pub fn capture_process_memory_dump(_handle: HANDLE, _pid: u32) -> Option<std::path::PathBuf> {
-    None
+pub fn capture_process_memory_dump_result(_handle: HANDLE, _pid: u32) -> Result<std::path::PathBuf, String> {
+    Err("Memory dumps are only supported on Windows".to_string())
+}
+
+/// Captures a forensic process memory dump for cryptographic key recovery (AES/ChaCha20 keys)
+pub fn capture_process_memory_dump(handle: HANDLE, pid: u32) -> Option<std::path::PathBuf> {
+    match capture_process_memory_dump_result(handle, pid) {
+        Ok(p) => Some(p),
+        Err(e) => {
+            eprintln!("[!] Memory dump capture failed for PID {}: {}", pid, e);
+            None
+        }
+    }
 }
 
 

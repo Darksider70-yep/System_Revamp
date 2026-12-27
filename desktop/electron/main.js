@@ -188,7 +188,21 @@ function createWindow() {
     }
     if (fs.existsSync(distPath)) {
       await mainWindow.loadFile(distPath);
+      return;
     }
+    // Emergency fallback page when neither dev server nor built dist bundle is available
+    const fallbackHtml = `
+      <!doctype html>
+      <html>
+        <head><meta charset="utf-8"><title>System Revamp - UI Bundle Missing</title></head>
+        <body style="background:#080c14;color:#e2e8f0;font-family:Segoe UI,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;">
+          <div style="max-width:480px;padding:32px;border:1px solid #1e293b;border-radius:12px;background:#0f172a;">
+            <h2 style="margin:0 0 12px;color:#38bdf8;">System Revamp UI Unavailable</h2>
+            <p style="margin:0;color:#94a3b8;line-height:1.5;">Neither the local development server nor the built desktop bundle was found. Run <code>npm run build</code> inside <code>desktop/</code> and relaunch.</p>
+          </div>
+        </body>
+      </html>`;
+    await mainWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(fallbackHtml)}`);
   };
 
   loadApp();

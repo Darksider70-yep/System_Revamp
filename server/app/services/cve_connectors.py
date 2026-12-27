@@ -102,32 +102,35 @@ def query_osv_vulnerabilities(
                     if len(summary) > 300:
                         summary = summary[:297] + "..."
 
-                    # Determine severity / score
-                    cvss_score = 7.5  # standard fallback for unrated
-                    severity = "HIGH"
+                    # Determine severity / score honestly (None when unrated instead of fabricated score)
+                    cvss_score = None
+                    severity = "UNKNOWN"
                     severity_list = v.get("severity", [])
                     if severity_list and isinstance(severity_list, list):
                         for s_item in severity_list:
-                            score_str = s_item.get("score")
-                            if score_str and "CVSS" in score_str:
-                                # Parse CVSS vector base score if possible
-                                m = re.search(r"CVSS:[^/]+/.*", score_str)
-                                if m:
-                                    cvss_score = 8.0
+                            score_val = s_item.get("score")
+                            if isinstance(score_val, (int, float)):
+                                cvss_score = float(score_val)
                     if v.get("database_specific", {}).get("severity"):
                         db_sev = str(v["database_specific"]["severity"]).upper()
                         if "CRIT" in db_sev:
                             severity = "CRITICAL"
-                            cvss_score = 9.5
+                            if cvss_score is None:
+                                cvss_score = 9.0
                         elif "HIGH" in db_sev:
                             severity = "HIGH"
-                            cvss_score = 8.0
-                        elif "MED" in db_sev:
+                            if cvss_score is None:
+                                cvss_score = 7.5
+                        elif "MED" in db_sev or "MOD" in db_sev:
                             severity = "MEDIUM"
-                            cvss_score = 5.5
+                            if cvss_score is None:
+                                cvss_score = 5.5
                         elif "LOW" in db_sev:
                             severity = "LOW"
-                            cvss_score = 3.0
+                            if cvss_score is None:
+                                cvss_score = 3.0
+                    if cvss_score is None:
+                        cvss_score = 0.0
 
                     # Find fixed in version
                     fixed_version = ""
@@ -245,11 +248,27 @@ def sync_and_check_app_vulnerabilities(
         .all()
     )
 
-    # If no records exist in DB and live queries enabled, fetch from live OSV API
-    if not existing and enable_live_query:
+    # Determine whether cached records are stale (> 24 hours old)
+    ttl_cutoff = now - datetime.timedelta(hours=24)
+    is_cache_stale = bool(existing) and all(
+        (
+            e.cve_fetched_at.replace(tzinfo=datetime.timezone.utc)
+            if e.cve_fetched_at and e.cve_fetched_at.tzinfo is None
+            else e.cve_fetched_at
+        ) is None
+        or (
+            e.cve_fetched_at.replace(tzinfo=datetime.timezone.utc)
+            if e.cve_fetched_at and e.cve_fetched_at.tzinfo is None
+            else e.cve_fetched_at
+        ) < ttl_cutoff
+        for e in existing
+    )
+
+    # If no records exist in DB (or cache TTL expired) and live queries enabled, query OSV then NVD fallback
+    if (not existing or is_cache_stale) and enable_live_query:
         live_cves = query_osv_vulnerabilities(app_name, installed_version)
-        if not live_cves and any(token in norm_name for token in ["chrome", "edge", "firefox", "acrobat", "office", "teams"]):
-            # For major desktop apps, query NVD if OSV returned nothing
+        if not live_cves:
+            # Universal fallback to NIST NVD 2.0 when OSV returns no advisories
             live_cves = query_nvd_vulnerabilities(app_name)
 
         seen_ids = set()

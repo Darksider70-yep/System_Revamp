@@ -7,6 +7,7 @@ class DesktopApiClient {
     // Session token: stored in sessionStorage so closing the application window terminates the fleet session
     this.accessToken = sessionStorage.getItem("sr_access_token") || null;
     this.isServerOnline = false;
+    this.lastError = null;
   }
 
   setServerUrl(url) {
@@ -150,15 +151,25 @@ class DesktopApiClient {
     try {
       const response = await fetch(url, { ...options, headers, signal: AbortSignal.timeout(3000) });
       if (response.status === 401) {
+        this.lastError = { status: 401, message: 'Unauthorized', offline: false };
         this.logout();
         return null;
       }
       if (response.ok) {
         this.isServerOnline = true;
+        this.lastError = null;
         return await response.json();
       }
-    } catch {
+      let errMsg = `HTTP ${response.status}`;
+      try {
+        const errBody = await response.json();
+        if (errBody?.detail) errMsg = errBody.detail;
+      } catch {}
+      this.lastError = { status: response.status, message: errMsg, offline: false };
+      this.isServerOnline = true;
+    } catch (err) {
       this.isServerOnline = false;
+      this.lastError = { status: 0, message: err?.message || 'Server unreachable', offline: true };
     }
     return null;
   }

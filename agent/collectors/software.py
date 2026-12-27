@@ -91,9 +91,11 @@ def get_winget_upgrade_candidates(force_refresh: bool = False, ttl_seconds: floa
                             upgrades[pkg_id.lower()] = entry
             _WINGET_CACHE = upgrades
             _LAST_WINGET_SCAN_TIME = now
+            return upgrades
     except Exception:
         pass
-    return upgrades
+    # Fallback: preserve stale _WINGET_CACHE instead of returning empty dict on transient failure
+    return _WINGET_CACHE if _WINGET_CACHE else upgrades
 
 
 def scan_windows_registry(force_refresh: bool = False) -> List[Dict[str, Any]]:

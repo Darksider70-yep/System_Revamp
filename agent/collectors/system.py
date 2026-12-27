@@ -2,12 +2,12 @@ import os
 import platform
 import shutil
 import time
-import psutil
 
 try:
     import psutil
     PSUTIL_AVAILABLE = True
 except ImportError:
+    psutil = None
     PSUTIL_AVAILABLE = False
 
 

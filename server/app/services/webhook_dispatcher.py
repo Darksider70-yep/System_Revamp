@@ -55,17 +55,27 @@ def dispatch_event_to_webhooks(
             "X-SystemRevamp-Event": event_name,
         }
 
-        try:
-            resp = requests.post(
-                sub.target_url,
-                data=payload_str,
-                headers=headers,
-                timeout=timeout_seconds,
-            )
-            dispatched_count += 1
-            logger.info("Webhook %s dispatched to %s (Status: %d)", sub.name, sub.target_url, resp.status_code)
-        except Exception as e:
-            logger.warning("Failed to dispatch webhook %s to %s: %s", sub.name, sub.target_url, e)
+        delivered = False
+        for attempt in range(3):
+            try:
+                resp = requests.post(
+                    sub.target_url,
+                    data=payload_str,
+                    headers=headers,
+                    timeout=timeout_seconds,
+                )
+                if resp.status_code < 500:
+                    dispatched_count += 1
+                    delivered = True
+                    logger.info("Webhook %s dispatched to %s (Status: %d)", sub.name, sub.target_url, resp.status_code)
+                    break
+                logger.warning("Webhook %s attempt %d/3 got HTTP %d", sub.name, attempt + 1, resp.status_code)
+            except Exception as e:
+                logger.warning("Failed to dispatch webhook %s to %s (attempt %d/3): %s", sub.name, sub.target_url, attempt + 1, e)
+            if attempt < 2:
+                time.sleep(min(0.5 * (2 ** attempt), 2.0))
+        if not delivered:
+            logger.error("Webhook %s permanently failed delivery to %s after 3 attempts.", sub.name, sub.target_url)
 
     return dispatched_count
 

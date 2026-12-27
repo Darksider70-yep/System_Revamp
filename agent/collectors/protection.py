@@ -87,18 +87,22 @@ def check_authenticode_signature(exe_path: str) -> Tuple[str, str]:
 
             if raw_status == "Valid":
                 return "Valid", signer_name
-            elif raw_status in ("NotSigned", "UnknownError"):
+            elif raw_status in ("NotSigned",):
                 return "Unsigned", ""
             elif raw_status == "HashMismatch":
                 return "HashMismatch", signer_name
             elif raw_status in ("NotTrusted", "NotValid"):
                 return "NotTrusted", signer_name
+            elif raw_status == "UnknownError":
+                return "Unknown", signer_name
             else:
-                return "Unsigned", ""
+                return "Unknown", signer_name
+    except subprocess.TimeoutExpired:
+        return "ScanError", ""
     except Exception:
-        pass
+        return "ScanError", ""
 
-    return "Unsigned", ""
+    return "Unknown", ""
 
 
 def audit_software_binary(install_path: str) -> Dict[str, Any]:

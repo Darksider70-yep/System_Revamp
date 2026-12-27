@@ -189,8 +189,25 @@ def process_telemetry_event(device_id: str, report_data: Dict[str, Any], db: Ses
 
 
 def drain_telemetry_queue(db: Session, max_events: int = 20) -> int:
-    """Worker task: drains enqueued events and commits them to the database."""
+    """Worker task: drains enqueued events from Redis Streams (when active) and local memory queue."""
     drained = 0
+
+    if _redis_bus:
+        try:
+            entries = _redis_bus.xread({"sr:stream:telemetry": "0-0"}, count=max_events, block=0)
+            for _stream_name, messages in entries or []:
+                for msg_id, fields in messages:
+                    try:
+                        envelope = json.loads(fields.get("data", "{}"))
+                        if envelope.get("device_id") and envelope.get("payload"):
+                            process_telemetry_event(envelope["device_id"], envelope["payload"], db)
+                        _redis_bus.xdel("sr:stream:telemetry", msg_id)
+                        drained += 1
+                    except Exception as e:
+                        logger.error("Error processing Redis telemetry event %s: %s", msg_id, e)
+        except Exception as e:
+            logger.error("Redis stream drain error (falling back to memory queue): %s", e)
+
     while drained < max_events and not _MEMORY_STREAM.empty():
         try:
             envelope = _MEMORY_STREAM.get_nowait()

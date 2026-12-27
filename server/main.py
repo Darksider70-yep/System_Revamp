@@ -26,12 +26,34 @@ from server.app.core.security_headers import SecurityHeadersMiddleware
 from server.app.core.error_handlers import register_error_handlers
 
 from contextlib import asynccontextmanager
+import threading
+import time as _time
+
+def _telemetry_drain_loop(stop_event: threading.Event):
+    from server.app.services.telemetry_bus import drain_telemetry_queue
+    while not stop_event.is_set():
+        db = SessionLocal()
+        try:
+            drain_telemetry_queue(db, max_events=25)
+        except Exception as exc:
+            print(f"[SERVER] Telemetry drain notice: {exc}")
+        finally:
+            db.close()
+        stop_event.wait(2.0)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
     seed_initial_admin()
+    stop_event = threading.Event()
+    worker = None
+    from server.app.services.telemetry_bus import _redis_bus
+    if settings.TELEMETRY_ASYNC_INGESTION and _redis_bus is not None:
+        worker = threading.Thread(target=_telemetry_drain_loop, args=(stop_event,), daemon=True)
+        worker.start()
     yield
+    if worker is not None:
+        stop_event.set()
 
 # Initialize structured logging
 setup_logging()

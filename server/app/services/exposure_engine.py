@@ -84,13 +84,22 @@ def check_app_vulnerabilities(app_name: str, app_version: str, db: Session) -> L
         return sync_and_check_app_vulnerabilities(app_name, app_version, db)
     except Exception as e:
         print(f"[EXPOSURE ENGINE] Error during CVE check: {e}")
-        # Fallback to local DB queries if live lookup fails
+        # Fallback to local DB queries with proper version-range filtering
         norm_name = app_name.strip().lower()
         cves = db.query(VulnerabilityCatalog).filter(
             VulnerabilityCatalog.app_name.ilike(f"%{norm_name}%")
         ).all()
         matches = []
         for cve in cves:
+            is_affected = True
+            if cve.fixed_in_version and app_version not in ("Unknown", "N/A", ""):
+                try:
+                    if version.parse(app_version) >= version.parse(cve.fixed_in_version):
+                        is_affected = False
+                except Exception:
+                    pass
+            if not is_affected:
+                continue
             matches.append({
                 "cve_id": cve.cve_id,
                 "app_name": app_name,
@@ -99,6 +108,6 @@ def check_app_vulnerabilities(app_name: str, app_version: str, db: Session) -> L
                 "severity": cve.severity,
                 "fixed_in_version": cve.fixed_in_version or "Patched Release",
                 "summary": cve.summary,
-                "source": getattr(cve, "cve_source", "osv.dev") or "osv.dev",
+                "source": getattr(cve, "cve_source", "offline_cache") or "offline_cache",
             })
         return matches

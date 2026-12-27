@@ -2,37 +2,73 @@ import json
 import logging
 import os
 import platform
+import shutil
 import subprocess
 import time
-from typing import Dict, Any, Tuple, Optional, Set
+from collections import OrderedDict
+from typing import Dict, Any, Tuple, Optional
+from agent.config import AGENT_DATA_DIR
 from agent.collectors.drivers import collect_drivers, evaluate_driver_remediation_policy
 from agent.collectors.protection import audit_software_binary
 from agent.collectors.software import collect_installed_software
 
 logger = logging.getLogger("systemrevamp.agent.executor")
 
-_EXECUTED_NONCES: Set[str] = set()
+_MAX_TRACKED_NONCES = 2000
+_NONCE_STORE_PATH = AGENT_DATA_DIR / "executed_nonces.json"
+
+
+def _load_executed_nonces() -> "OrderedDict[str, float]":
+    store: "OrderedDict[str, float]" = OrderedDict()
+    try:
+        if _NONCE_STORE_PATH.exists():
+            raw = json.loads(_NONCE_STORE_PATH.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                items = sorted(raw.items(), key=lambda kv: float(kv[1]))
+                for k, v in items[-_MAX_TRACKED_NONCES:]:
+                    store[str(k)] = float(v)
+    except Exception as exc:
+        logger.debug("Nonce store load notice: %s", exc)
+    return store
+
+
+def _persist_executed_nonces(store: "OrderedDict[str, float]") -> None:
+    try:
+        _NONCE_STORE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path = _NONCE_STORE_PATH.with_suffix(".tmp")
+        tmp_path.write_text(json.dumps(dict(store)), encoding="utf-8")
+        tmp_path.replace(_NONCE_STORE_PATH)
+    except Exception as exc:
+        logger.debug("Nonce store persist notice: %s", exc)
+
+
+_EXECUTED_NONCES: "OrderedDict[str, float]" = _load_executed_nonces()
 
 
 def validate_command_envelope(params: dict) -> Tuple[bool, Optional[str]]:
     """
     Validates command expiry and replay protection (Patent Claim Set 2, Claim 6).
-    Rejects commands that are expired or previously used.
+    Rejects commands that are expired, have malformed expiry timestamps, or reuse nonces.
     """
     now = time.time()
     expires_at = params.get("expires_at") if "expires_at" in params else params.get("_cmd_expires_at")
     if expires_at is not None:
         try:
-            if float(expires_at) < now:
-                return False, f"Command rejected: Expired at timestamp {expires_at} (current: {now})"
+            exp_val = float(expires_at)
         except (ValueError, TypeError):
-            pass
+            return False, f"Command rejected: Malformed expires_at timestamp '{expires_at}'."
+        if exp_val < now:
+            return False, f"Command rejected: Expired at timestamp {expires_at} (current: {now})"
 
     nonce = params.get("nonce") or params.get("_cmd_nonce")
     if nonce:
-        if str(nonce) in _EXECUTED_NONCES:
-            return False, f"Command rejected: Duplicate nonce '{nonce}' detected (replay attack protection)."
-        _EXECUTED_NONCES.add(str(nonce))
+        nonce_str = str(nonce)
+        if nonce_str in _EXECUTED_NONCES:
+            return False, f"Command rejected: Duplicate nonce '{nonce_str}' detected (replay attack protection)."
+        _EXECUTED_NONCES[nonce_str] = now
+        while len(_EXECUTED_NONCES) > _MAX_TRACKED_NONCES:
+            _EXECUTED_NONCES.popitem(last=False)
+        _persist_executed_nonces(_EXECUTED_NONCES)
 
     return True, None
 
@@ -101,9 +137,10 @@ def execute_scan_drivers(params: dict, dry_run: bool) -> Tuple[bool, Dict[str, A
 
 def execute_enable_device(params: dict, dry_run: bool) -> Tuple[bool, Dict[str, Any], str]:
     # 1. Envelope validation: Nonce replay & Expiry check (Claim Set 2, Claim 6)
-    valid, err_msg = validate_command_envelope(params)
-    if not valid:
-        return False, {"error": "envelope_rejected"}, err_msg
+    if not params.get("_envelope_validated"):
+        valid, err_msg = validate_command_envelope(params)
+        if not valid:
+            return False, {"error": "envelope_rejected"}, err_msg
 
     device_id = (
         params.get("device_id")
@@ -166,13 +203,28 @@ def execute_enable_device(params: dict, dry_run: bool) -> Tuple[bool, Dict[str, 
 
     try:
         # 4. Action Execution based on Policy Table (Claim 4)
+        clean_ps_id = device_id.replace("'", "''")
         if policy_action == "disable_enable_cycle":
             # "device failed to start" (Code 10) -> disable-then-enable cycle + re-enumeration
             log_messages.append("Executing disable-then-enable recovery cycle (Claim 4)...")
-            subprocess.run(["pnputil", "/disable-device", device_id], capture_output=True, timeout=20, check=False)
+            dis_res = subprocess.run(["pnputil", "/disable-device", device_id], capture_output=True, text=True, timeout=20, check=False)
+            if dis_res.returncode != 0:
+                ps_dis = f"Disable-PnpDevice -InstanceId '{clean_ps_id}' -Confirm:$false -ErrorAction SilentlyContinue"
+                subprocess.run(
+                    ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", ps_dis],
+                    capture_output=True, text=True, timeout=20, check=False,
+                )
             time.sleep(1.0)
             res = subprocess.run(["pnputil", "/enable-device", device_id], capture_output=True, text=True, timeout=25, check=False)
-            log_messages.append(res.stdout or "")
+            en_log = (res.stdout or "") + ("\n" + res.stderr if res.stderr else "")
+            log_messages.append(en_log)
+            if res.returncode != 0 and "enabled successfully" not in en_log.lower():
+                ps_en = f"Enable-PnpDevice -InstanceId '{clean_ps_id}' -Confirm:$false -ErrorAction SilentlyContinue"
+                res_ps = subprocess.run(
+                    ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", ps_en],
+                    capture_output=True, text=True, timeout=20, check=False,
+                )
+                log_messages.append(res_ps.stdout or "")
             subprocess.run(["pnputil", "/scan-devices"], capture_output=True, timeout=15, check=False)
         else:
             # "disabled" error code (Code 22) -> enable action
@@ -183,11 +235,11 @@ def execute_enable_device(params: dict, dry_run: bool) -> Tuple[bool, Dict[str, 
                 timeout=25,
                 check=False,
             )
-            log = res.stdout + ("\n" + res.stderr if res.stderr else "")
+            log = (res.stdout or "") + ("\n" + res.stderr if res.stderr else "")
             log_messages.append(log)
             if res.returncode != 0 and "enabled successfully" not in log.lower():
                 # Fallback to PowerShell
-                ps_cmd = f"Enable-PnpDevice -InstanceId '{device_id}' -Confirm:$false -ErrorAction SilentlyContinue"
+                ps_cmd = f"Enable-PnpDevice -InstanceId '{clean_ps_id}' -Confirm:$false -ErrorAction SilentlyContinue"
                 res_ps = subprocess.run(
                     ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", ps_cmd],
                     capture_output=True,
@@ -200,9 +252,18 @@ def execute_enable_device(params: dict, dry_run: bool) -> Tuple[bool, Dict[str, 
 
         # 5. Post-Action Verification: Re-query error code (Claim Set 2, Claim 7)
         post_info = _query_pnp_device_info(device_id)
-        post_code = post_info.get("ConfigManagerErrorCode", 0)
         full_log = "\n".join([m.strip() for m in log_messages if m.strip()])
 
+        if not post_info or "ConfigManagerErrorCode" not in post_info or post_info.get("ConfigManagerErrorCode") is None:
+            return False, {
+                "returncode": 2,
+                "device_id": device_id,
+                "remaining_error_code": None,
+                "status": "verification_failed",
+                "policy_applied": policy_action,
+            }, f"{full_log}\nVerification Unavailable: Post-remediation CIM query returned no status for device '{device_id}'."
+
+        post_code = post_info["ConfigManagerErrorCode"]
         if post_code != 0:
             return False, {
                 "returncode": 1,
@@ -323,7 +384,33 @@ def execute_upgrade_package(params: dict, dry_run: bool) -> Tuple[bool, Dict[str
     except subprocess.TimeoutExpired as e:
         return False, {"error": "timeout", "timeout_seconds": e.timeout}, f"Package upgrade timed out after {e.timeout}s"
     except FileNotFoundError:
-        return False, {"error": "executable_not_found"}, "Windows Package Manager ('winget') not found on system PATH."
+        # Fallback to Chocolatey or Scoop when winget is unavailable
+        target_name = app_name or package_id
+        if shutil.which("choco"):
+            try:
+                choco_res = subprocess.run(
+                    ["choco", "upgrade", target_name, "-y", "--no-progress"],
+                    capture_output=True, text=True, timeout=300, check=False,
+                )
+                choco_log = (choco_res.stdout or "") + ("\n" + choco_res.stderr if choco_res.stderr else "")
+                if choco_res.returncode == 0:
+                    return True, {"returncode": 0, "package_id": target_name, "provider": "choco"}, choco_log
+                return False, {"returncode": choco_res.returncode, "package_id": target_name, "provider": "choco"}, choco_log
+            except Exception as choco_err:
+                logger.debug("Chocolatey fallback failed: %s", choco_err)
+        if shutil.which("scoop"):
+            try:
+                scoop_res = subprocess.run(
+                    ["scoop", "update", target_name],
+                    capture_output=True, text=True, timeout=300, check=False,
+                )
+                scoop_log = (scoop_res.stdout or "") + ("\n" + scoop_res.stderr if scoop_res.stderr else "")
+                if scoop_res.returncode == 0:
+                    return True, {"returncode": 0, "package_id": target_name, "provider": "scoop"}, scoop_log
+                return False, {"returncode": scoop_res.returncode, "package_id": target_name, "provider": "scoop"}, scoop_log
+            except Exception as scoop_err:
+                logger.debug("Scoop fallback failed: %s", scoop_err)
+        return False, {"error": "executable_not_found"}, "Windows Package Manager ('winget') not found on system PATH (and no choco/scoop fallback available)."
     except PermissionError as e:
         return False, {"error": "permission_denied"}, f"Insufficient permissions to execute package upgrade: {e}"
     except Exception as e:
@@ -342,7 +429,13 @@ def dispatch_command(command_type: str, params: dict, dry_run: bool = False) -> 
     handler = COMMAND_DISPATCHER.get(command_type)
     if not handler:
         return False, {"error": f"Unknown command type: {command_type}"}, f"Command {command_type} not supported."
-    return handler(params, dry_run)
+    # Enforce replay/expiry envelope validation across all commands
+    valid, err_msg = validate_command_envelope(params)
+    if not valid:
+        return False, {"error": "envelope_rejected"}, err_msg
+    checked_params = dict(params)
+    checked_params["_envelope_validated"] = True
+    return handler(checked_params, dry_run)
 
 
 def verify_command_signature(command_id: str, command_type: str, params: dict, received_sig: str, signing_key: str) -> bool:

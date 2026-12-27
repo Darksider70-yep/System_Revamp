@@ -105,28 +105,39 @@ impl CanaryWatcher {
                 println!("    Entropy:     {:.2} (Spike: {})", incident.shannon_entropy, incident.is_entropy_spike);
 
                 if let Some(pid) = incident.culprit_pid {
-                    println!("    Culprit PID: {} ({:?})", pid, incident.culprit_process_name);
+                    println!(
+                        "    Culprit PID: {} ({:?}) [Source: {}]",
+                        pid, incident.culprit_process_name, incident.attribution_source
+                    );
 
-                    // Auto-containment execution
+                    // Auto-containment guardrail: require entropy spike AND high-confidence Restart Manager handle attribution
                     if cfg.auto_contain {
-                        println!("    [+] Auto-Containment active: Executing '{}' on PID {}...", cfg.containment_action, pid);
-                        match execute_containment(
-                            pid,
-                            incident.culprit_process_name.as_deref(),
-                            &cfg.containment_action,
-                            &cfg,
-                        ) {
-                            Ok(msg) => {
-                                println!("    [SUCCESS] {}", msg);
-                                incident.containment_status = msg.clone();
-                                broadcaster.broadcast(&IpcMessage::ContainmentExecuted {
-                                    pid,
-                                    result: msg,
-                                });
-                            }
-                            Err(err) => {
-                                println!("    [ERROR] Containment failed: {}", err);
-                                incident.containment_status = format!("Failed: {}", err);
+                        if !incident.is_entropy_spike {
+                            println!("    [GUARD] Auto-Containment held: entropy ({:.2}) below threshold ({:.2}). Alert only.", incident.shannon_entropy, cfg.entropy_threshold);
+                            incident.containment_status = "Alert Only (Entropy Below Threshold)".to_string();
+                        } else if incident.attribution_source != "restart_manager" {
+                            println!("    [GUARD] Auto-Containment held: low-confidence attribution ('{}'). Alert only.", incident.attribution_source);
+                            incident.containment_status = format!("Alert Only (Low-Confidence Attribution: {})", incident.attribution_source);
+                        } else {
+                            println!("    [+] Auto-Containment active: Executing '{}' on PID {}...", cfg.containment_action, pid);
+                            match execute_containment(
+                                pid,
+                                incident.culprit_process_name.as_deref(),
+                                &cfg.containment_action,
+                                &cfg,
+                            ) {
+                                Ok(msg) => {
+                                    println!("    [SUCCESS] {}", msg);
+                                    incident.containment_status = msg.clone();
+                                    broadcaster.broadcast(&IpcMessage::ContainmentExecuted {
+                                        pid,
+                                        result: msg,
+                                    });
+                                }
+                                Err(err) => {
+                                    println!("    [ERROR] Containment failed: {}", err);
+                                    incident.containment_status = format!("Failed: {}", err);
+                                }
                             }
                         }
                     }
@@ -182,9 +193,17 @@ impl CanaryWatcher {
                 for trap in traps_polling.iter() {
                     if !trap.path.exists() {
                         handle_breach_polling(trap, "Deleted");
-                    } else if let Some(current_hash) = calculate_sha256(&trap.path) {
-                        if current_hash != trap.expected_sha256 {
-                            handle_breach_polling(trap, "Modified");
+                    } else {
+                        match calculate_sha256(&trap.path) {
+                            Some(current_hash) => {
+                                if current_hash != trap.expected_sha256 {
+                                    handle_breach_polling(trap, "Modified");
+                                }
+                            }
+                            None => {
+                                // File exists but could not be read after 3 shared-mode retries (likely exclusively locked)
+                                handle_breach_polling(trap, "Locked / Unreadable");
+                            }
                         }
                     }
                 }

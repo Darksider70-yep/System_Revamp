@@ -23,7 +23,13 @@ pub struct CanaryIncident {
     pub culprit_process_name: Option<String>,
     pub culprit_executable_path: Option<String>,
     pub culprit_cmdline: Option<String>,
+    #[serde(default = "default_attribution_source")]
+    pub attribution_source: String,
     pub containment_status: String,
+}
+
+fn default_attribution_source() -> String {
+    "unknown".to_string()
 }
 
 /// Computes the Shannon entropy of a byte slice: H(X) = -sum( P(x) * log2(P(x)) )
@@ -188,16 +194,34 @@ pub fn find_culprit_via_restart_manager(
 
         let mut n_proc_needed: u32 = 0;
         let mut n_proc: u32 = 10;
-        let mut proc_info: Vec<RmProcessInfo> = vec![std::mem::zeroed(); 10];
+        let mut proc_info: Vec<RmProcessInfo> = vec![std::mem::zeroed(); n_proc as usize];
         let mut reboot_reasons: u32 = 0;
+        const ERROR_MORE_DATA: u32 = 234;
 
-        let res = p_get(
+        let mut res = p_get(
             session_handle,
             &mut n_proc_needed,
             &mut n_proc,
             proc_info.as_mut_ptr(),
             &mut reboot_reasons,
         );
+
+        // Resize buffer and retry when more than 10 processes hold handles
+        for _ in 0..3 {
+            if res != ERROR_MORE_DATA || n_proc_needed == 0 {
+                break;
+            }
+            let target_len = (n_proc_needed as usize).saturating_add(4);
+            proc_info = vec![std::mem::zeroed(); target_len];
+            n_proc = target_len as u32;
+            res = p_get(
+                session_handle,
+                &mut n_proc_needed,
+                &mut n_proc,
+                proc_info.as_mut_ptr(),
+                &mut reboot_reasons,
+            );
+        }
 
         let _ = p_end(session_handle);
 
@@ -255,22 +279,35 @@ pub fn find_culprit_via_restart_manager(
     None
 }
 
+/// Identifies the culprit process and reports which attribution source matched:
+/// "restart_manager" (high-confidence open handle), "heuristic" (low-confidence fallback), or "none".
+pub fn identify_culprit_with_source(
+    file_path: &Path,
+    config: &CanaryConfig,
+) -> (Option<(u32, String, String, String)>, &'static str) {
+    // 1. Authoritative: Inspect exact file handle via Restart Manager API
+    #[cfg(windows)]
+    {
+        if let Some(culprit) = find_culprit_via_restart_manager(file_path, config) {
+            return (Some(culprit), "restart_manager");
+        }
+    }
+
+    // 2. Fallback heuristic (alert-only; never auto-suspend on low-confidence attribution)
+    if let Some(culprit) = identify_culprit_process_heuristic(config) {
+        return (Some(culprit), "heuristic");
+    }
+
+    (None, "none")
+}
+
 /// Identifies the culprit process by combining Windows Restart Manager handle
 /// inspection with the multi-tier activity heuristic fallback.
 pub fn identify_culprit_process_for_file(
     file_path: &Path,
     config: &CanaryConfig,
 ) -> Option<(u32, String, String, String)> {
-    // 1. Authoritative: Inspect exact file handle via Restart Manager API
-    #[cfg(windows)]
-    {
-        if let Some(culprit) = find_culprit_via_restart_manager(file_path, config) {
-            return Some(culprit);
-        }
-    }
-
-    // 2. Fallback heuristic
-    identify_culprit_process_heuristic(config)
+    identify_culprit_with_source(file_path, config).0
 }
 
 /// Backward-compatible alias
@@ -384,7 +421,7 @@ pub fn build_incident(
         resolved_event = "Encrypted (High Entropy)".to_string();
     }
 
-    let culprit = identify_culprit_process_for_file(&trap.path, config);
+    let (culprit, attribution_source) = identify_culprit_with_source(&trap.path, config);
 
     let (culprit_pid, culprit_process_name, culprit_executable_path, culprit_cmdline) = match culprit {
         Some((pid, name, exe, cmd)) => (Some(pid), Some(name), Some(exe), Some(cmd)),
@@ -408,6 +445,7 @@ pub fn build_incident(
         culprit_process_name,
         culprit_executable_path,
         culprit_cmdline,
+        attribution_source: attribution_source.to_string(),
         containment_status: "Uncontained".to_string(),
     }
 }

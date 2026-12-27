@@ -24,43 +24,56 @@ def query_virustotal_hash(sha256: str) -> Optional[Dict[str, Any]]:
     url = f"https://www.virustotal.com/api/v3/files/{sha256}"
     headers = {"x-apikey": settings.VIRUSTOTAL_API_KEY}
 
-    try:
-        resp = requests.get(url, headers=headers, timeout=10)
-        _LAST_VT_CALL_TIME = time.time()
-        if resp.status_code == 200:
-            data = resp.json()
-            stats = data.get("data", {}).get("attributes", {}).get("last_analysis_stats", {})
-            malicious = stats.get("malicious", 0)
-            suspicious = stats.get("suspicious", 0)
-            harmless = stats.get("harmless", 0)
-            undetected = stats.get("undetected", 0)
-            total = malicious + suspicious + harmless + undetected
+    for attempt in range(3):
+        try:
+            resp = requests.get(url, headers=headers, timeout=10)
+            _LAST_VT_CALL_TIME = time.time()
+            if resp.status_code == 200:
+                data = resp.json()
+                stats = data.get("data", {}).get("attributes", {}).get("last_analysis_stats", {})
+                malicious = stats.get("malicious", 0)
+                suspicious = stats.get("suspicious", 0)
+                harmless = stats.get("harmless", 0)
+                undetected = stats.get("undetected", 0)
+                total = malicious + suspicious + harmless + undetected
 
-            status = "Clean"
-            if malicious > 0:
-                status = "Malicious"
-            elif suspicious > 0:
-                status = "Suspicious"
+                status = "Clean"
+                if malicious > 0:
+                    status = "Malicious"
+                elif suspicious > 0:
+                    status = "Suspicious"
 
-            return {
-                "sha256": sha256,
-                "status": status,
-                "score": int((malicious / total) * 100) if total > 0 else 0,
-                "positives": malicious,
-                "total": total,
-                "raw": data,
-            }
-        elif resp.status_code == 404:
-            return {
-                "sha256": sha256,
-                "status": "Unknown",
-                "score": 0,
-                "positives": 0,
-                "total": 0,
-                "raw": {},
-            }
-    except Exception as e:
-        print(f"[VT] Exception querying VirusTotal for {sha256}: {e}")
+                return {
+                    "sha256": sha256,
+                    "status": status,
+                    "score": int((malicious / total) * 100) if total > 0 else 0,
+                    "positives": malicious,
+                    "total": total,
+                    "raw": data,
+                }
+            elif resp.status_code == 404:
+                return {
+                    "sha256": sha256,
+                    "status": "Unknown",
+                    "score": 0,
+                    "positives": 0,
+                    "total": 0,
+                    "raw": {},
+                }
+            elif resp.status_code == 429 and attempt < 2:
+                retry_after = 15.0 * (attempt + 1)
+                time.sleep(retry_after)
+                continue
+            else:
+                return None
+        except requests.RequestException as e:
+            print(f"[VT] Network error querying VirusTotal for {sha256} (attempt {attempt + 1}/3): {e}")
+            if attempt < 2:
+                time.sleep(2 ** attempt)
+                continue
+        except Exception as e:
+            print(f"[VT] Exception querying VirusTotal for {sha256}: {e}")
+            return None
 
     return None
 

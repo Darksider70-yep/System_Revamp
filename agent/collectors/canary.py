@@ -76,6 +76,17 @@ def is_canary_daemon_running() -> bool:
     except Exception:
         pass
 
+    # 3. Fallback event log freshness heuristic (heartbeat every 15s; fresh if < 90s old)
+    try:
+        import time as _time
+        log_path = get_fallback_log_path()
+        if log_path.exists():
+            age_seconds = _time.time() - log_path.stat().st_mtime
+            if age_seconds < 90:
+                return True
+    except Exception:
+        pass
+
     return False
 
 
@@ -296,6 +307,9 @@ def collect_canary_status(auto_heal: bool = False) -> Dict[str, Any]:
             if current_hash and expected_hash and current_hash == expected_hash:
                 status = "intact"
                 intact_count += 1
+            elif current_hash is None:
+                status = "locked_unreadable"
+                compromised_count += 1
             else:
                 status = "modified"
                 compromised_count += 1

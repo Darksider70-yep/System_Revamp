@@ -121,13 +121,20 @@ impl IpcBroadcaster {
             let mut clients = self.clients.lock().unwrap_or_else(|e| e.into_inner());
             clients.retain(|&handle| unsafe {
                 let mut bytes_written = 0u32;
+                let raw = handle.to_handle();
                 let success = WriteFile(
-                    handle.to_handle(),
+                    raw,
                     Some(bytes),
                     Some(&mut bytes_written),
                     None,
                 );
-                success.is_ok()
+                if success.is_err() {
+                    let _ = DisconnectNamedPipe(raw);
+                    let _ = CloseHandle(raw);
+                    false
+                } else {
+                    true
+                }
             });
         }
     }
@@ -170,9 +177,13 @@ impl IpcBroadcaster {
                         continue;
                     }
 
-                    // Wait for local client to connect
+                    // Wait for local client to connect (treat ERROR_PIPE_CONNECTED as already connected)
                     let connected = ConnectNamedPipe(pipe_handle, None);
-                    if connected.is_ok() {
+                    let is_connected = match connected {
+                        Ok(_) => true,
+                        Err(e) => e.code() == windows::Win32::Foundation::ERROR_PIPE_CONNECTED.to_hresult(),
+                    };
+                    if is_connected {
                         let send_handle = SendHandle::from_handle(pipe_handle);
                         {
                             let mut clients = clients_ref.lock().unwrap_or_else(|e| e.into_inner());

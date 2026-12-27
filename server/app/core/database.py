@@ -53,8 +53,14 @@ def get_db():
 
 
 def get_read_db():
-    """High-throughput read-replica database session for analytical and query workloads."""
+    """High-throughput read-replica database session with automatic fallback to primary if replica fails."""
     db = ReadSessionLocal()
+    try:
+        if read_engine is not engine:
+            db.execute(text("SELECT 1"))
+    except Exception:
+        db.close()
+        db = SessionLocal()
     try:
         yield db
     finally:
@@ -71,6 +77,7 @@ def _sync_database_columns():
         is_postgres = not settings.DATABASE_URL.startswith("sqlite")
         target_columns = {
             "device_software": [
+                ("is_package_managed", "BOOLEAN DEFAULT FALSE" if is_postgres else "BOOLEAN DEFAULT 0"),
                 ("version_source", "VARCHAR(64) DEFAULT 'unknown'"),
                 ("version_fetched_at", "TIMESTAMP" if is_postgres else "DATETIME"),
                 ("is_stale", "BOOLEAN DEFAULT FALSE" if is_postgres else "BOOLEAN DEFAULT 0"),

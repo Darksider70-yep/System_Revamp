@@ -84,8 +84,16 @@ unsafe extern "system" fn service_main_entry(_argc: u32, _argv: *mut PWSTR) {
 
     update_service_state(SERVICE_START_PENDING, 0, 0);
 
+    let env_auto_contain = env::var("SR_CANARY_AUTO_CONTAIN")
+        .map(|v| !matches!(v.to_lowercase().as_str(), "false" | "0" | "no"))
+        .unwrap_or(true);
+    let env_auth_token = env::var("SR_CANARY_AUTH_TOKEN")
+        .ok()
+        .filter(|s| !s.trim().is_empty());
+
     let config = CanaryConfig {
-        auto_contain: true, // High-security default for autonomous service
+        auto_contain: env_auto_contain, // High-security default for autonomous service
+        auth_token: env_auth_token,
         ..Default::default()
     };
 

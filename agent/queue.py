@@ -9,7 +9,7 @@ import requests
 from agent.config import QUEUE_DB_PATH, agent_config
 
 logger = logging.getLogger("systemrevamp.agent.queue")
-MAX_QUEUE_ATTEMPTS = 10
+MAX_QUEUE_ATTEMPTS = 25
 
 
 def _get_connection() -> sqlite3.Connection:
@@ -167,6 +167,31 @@ def get_pending_count() -> int:
             return cursor.fetchone()[0]
     except Exception:
         return 0
+
+
+def replay_dead_letter_queue(limit: int = 50) -> int:
+    """Moves exhausted dead-letter reports back into pending_reports for retry after recovery."""
+    replayed = 0
+    try:
+        with _get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT id, report_type, payload_json FROM dead_letter_reports ORDER BY id ASC LIMIT ?",
+                (limit,),
+            )
+            rows = cursor.fetchall()
+            now = time.time()
+            for row_id, report_type, payload_json in rows:
+                cursor.execute(
+                    "INSERT INTO pending_reports (report_type, payload_json, attempts, last_attempt, created_at) VALUES (?, ?, 0, 0, ?)",
+                    (report_type, payload_json, now),
+                )
+                cursor.execute("DELETE FROM dead_letter_reports WHERE id = ?", (row_id,))
+                replayed += 1
+            conn.commit()
+    except sqlite3.Error as e:
+        logger.error(f"Error replaying dead-letter queue: {e}")
+    return replayed
 
 
 def get_dead_letter_count() -> int:
