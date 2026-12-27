@@ -188,7 +188,7 @@ def create_full_documentation():
         "DOCUMENT CONTROL & INTELLECTUAL PROPERTY NOTICE",
         "Document Identifier: SR-V2-MASTER-SPEC-2026\n"
         "Security Classification: Confidential / Proprietary IP & Patent Application Document\n"
-        "Product State: Production Ready (v2.0.0-RELEASE) | 122 Python & 12 Rust Tests Passing | Authenticode Signed\n"
+        "Product State: Production Ready (v2.0.0-RELEASE) | 128 Python & 12 Rust Tests Passing | Authenticode Signed\n"
         "Target Jurisdictions: United States Patent and Trademark Office (USPTO), European Patent Office (EPO), Indian Patent Office (IPO), PCT International Phase.\n"
         "Authors: System Revamp Core Engineering & Security Research Architecture Group."
     )
@@ -662,7 +662,7 @@ def create_full_documentation():
         bold_prefix="Verification Rigor: "
     )
     add_bullet(
-        "122 unit and integration tests passing across API endpoints, database cascades, RBAC governance, patent claims (test_patent_claims.py), and fallback resilience (test_fallback_fixes.py).",
+        "128 unit and integration tests passing across API endpoints, database cascades, RBAC governance, patent claims (test_patent_claims.py), fallback resilience (test_fallback_fixes.py), and log collection/deployment (test_log_collection_and_deployment.py).",
         bold_prefix="Full Python Test Suite (pytest): "
     )
     add_bullet(
@@ -670,7 +670,7 @@ def create_full_documentation():
         bold_prefix="Native Rust Test Suite (cargo test): "
     )
     add_bullet(
-        "Automated CI Guard (`scripts/verify_no_mocks.py`) scanning 114 source files with zero violations—guaranteeing zero synthetic CVEs, zero mock data, zero hard UI edges, and zero emoji icons.",
+        "Automated CI Guard (`scripts/verify_no_mocks.py`) scanning 117 source files with zero violations—guaranteeing zero synthetic CVEs, zero mock data, zero hard UI edges, and zero emoji icons.",
         bold_prefix="Zero-Synthetic-Data Verification: "
     )
     add_bullet(
@@ -711,6 +711,36 @@ def create_full_documentation():
         ["Desktop App", "Dev server & dist bundle missing", "Vite localhost:5173 -> dist/", "Inline recovery HTML page; structured client.lastError tracking"],
     ]
     add_table(fb_headers, fb_rows, col_widths=[1.25, 1.55, 1.5, 2.2])
+
+    # =========================================================================
+    # 10. DEPLOYMENT READINESS, OBSERVABILITY & CENTRALIZED LOG COLLECTION
+    # =========================================================================
+    add_heading("10. Deployment Readiness, Observability & Centralized Log Collection", level=1)
+    add_bullet(
+        "Rotating agent log file (5 MB x 3), rotation-safe incremental cursor tailing across agent.log and Canary Guard's canary_events.jsonl, "
+        "Windows Event Log (System/Application Warning/Error/Critical) or Linux journald/syslog, automatic secret redaction, offline queue fallback, "
+        "CLI commands (collect-logs, support-bundle), and remote on-demand collect-logs command.",
+        bold_prefix="Endpoint Log Collection: "
+    )
+    add_bullet(
+        "POST /api/v2/agent/logs (device-token authenticated, batch-capped), GET /api/v2/admin/logs (RBAC org-scoped filtering/pagination), "
+        "GET /api/v2/admin/logs/summary, GET /api/v2/admin/logs/export (JSONL/CSV), and DELETE /api/v2/admin/logs/purge?retention_days=N.",
+        bold_prefix="Centralized Server Log API & Retention: "
+    )
+    add_bullet(
+        "Supports LOG_LEVEL, LOG_FORMAT=json (Docker/ELK/Loki/SIEM), and rotating LOG_FILE (10 MB x 5 backups).",
+        bold_prefix="Structured Server Logging: "
+    )
+    add_bullet(
+        "Dedicated /healthz (liveness) and /readyz (database + Redis connectivity), plus live Prometheus metrics for queue depth, "
+        "device logs, security incidents, and failed commands.",
+        bold_prefix="Health Probes & Prometheus Metrics: "
+    )
+    add_bullet(
+        "Added nginx.ha.conf (least_conn load balancing, JSON access logs, SSE proxy buffering off), updated Dockerfile (bundles installer/ and checks /readyz), "
+        "updated docker-compose.ha.yml (JSON logging & log volume), updated .env.example, and added scripts/preflight_check.py.",
+        bold_prefix="High-Availability Deployment Assets: "
+    )
 
     # Save document
     docx_path = os.path.abspath("SYSTEM_REVAMP_COMPLETE_DOCUMENTATION.docx")

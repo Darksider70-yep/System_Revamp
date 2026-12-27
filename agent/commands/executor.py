@@ -417,11 +417,46 @@ def execute_upgrade_package(params: dict, dry_run: bool) -> Tuple[bool, Dict[str
         return False, {"error": str(e)}, str(e)
 
 
+def execute_collect_logs(params: dict, dry_run: bool) -> Tuple[bool, Dict[str, Any], str]:
+    """Collects redacted endpoint logs (agent, Canary Guard, OS events) on demand."""
+    from agent.collectors.logs import collect_endpoint_logs
+
+    include_os = bool(params.get("include_os_events", True))
+    max_per_source = int(params.get("max_per_source", 100))
+    if dry_run:
+        return True, {"action": "collect-logs", "include_os_events": include_os}, "Dry run: endpoint log collection simulated."
+
+    try:
+        bundle = collect_endpoint_logs(
+            include_os_events=include_os,
+            max_per_source=min(max_per_source, 250),
+            reset_cursors=bool(params.get("full_snapshot", False)),
+        )
+        # Ship logs right away or queue offline if unreachable
+        try:
+            from agent.main import upload_logs_payload
+            uploaded = upload_logs_payload(bundle)
+        except Exception:
+            uploaded = False
+
+        summary = {
+            "action": "collect-logs",
+            "entries_collected": len(bundle.get("entries", [])),
+            "queue_pending": bundle.get("queue_pending", 0),
+            "queue_dead_letter": bundle.get("queue_dead_letter", 0),
+            "uploaded": uploaded,
+        }
+        return True, summary, f"Collected {summary['entries_collected']} log entries (uploaded={uploaded})."
+    except Exception as e:
+        return False, {"error": str(e)}, f"Log collection failed: {e}"
+
+
 COMMAND_DISPATCHER = {
     "rescan": execute_rescan,
     "scan-drivers": execute_scan_drivers,
     "enable-device": execute_enable_device,
     "upgrade-package": execute_upgrade_package,
+    "collect-logs": execute_collect_logs,
 }
 
 

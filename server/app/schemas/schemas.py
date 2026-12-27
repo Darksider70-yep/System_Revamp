@@ -228,6 +228,28 @@ class TelemetryIngestResponse(BaseModel):
     message: str
 
 
+class DeviceLogEntry(BaseModel):
+    source: str = "agent"
+    level: str = "INFO"
+    message: str
+    timestamp: Optional[str] = None
+    metadata: Dict[str, Any] = {}
+
+
+class DeviceLogBatchRequest(BaseModel):
+    device_id: str
+    collected_at: Optional[str] = None
+    queue_pending: Optional[int] = 0
+    queue_dead_letter: Optional[int] = 0
+    entries: List[DeviceLogEntry] = []
+
+
+class DeviceLogIngestResponse(BaseModel):
+    success: bool
+    ingested_count: int
+    message: str
+
+
 # --- Commands & Remediation Schemas ---
 
 class CommandQueueRequest(BaseModel):

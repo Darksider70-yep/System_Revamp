@@ -13,6 +13,7 @@ from server.app.models.models import (
     ScanSnapshot,
     DeviceSoftware,
     DeviceDriver,
+    DeviceLog,
     Command,
     ThreatReputation,
     AuditLog,
@@ -23,6 +24,8 @@ from server.app.schemas.schemas import (
     AgentHeartbeatRequest,
     TelemetryReport,
     TelemetryIngestResponse,
+    DeviceLogBatchRequest,
+    DeviceLogIngestResponse,
     CommandPollItem,
     CommandResultSubmit,
 )
@@ -392,3 +395,60 @@ def submit_command_result(
     db.commit()
 
     return {"message": "Command result recorded"}
+
+
+@router.post("/logs", response_model=DeviceLogIngestResponse)
+def ingest_device_logs(
+    batch: DeviceLogBatchRequest,
+    device: Device = Depends(verify_device_token),
+    db: Session = Depends(get_db),
+):
+    """Ingests secret-redacted endpoint logs (agent, Canary Guard, OS events)."""
+    if batch.device_id and device.id != batch.device_id:
+        raise HTTPException(status_code=403, detail="Device ID mismatch with token")
+
+    org_id = device.lab.site.org_id if (device.lab and device.lab.site) else None
+    now = datetime.datetime.now(datetime.timezone.utc)
+    max_batch = max(1, settings.MAX_LOG_BATCH_SIZE)
+    allowed_levels = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
+    rows = []
+
+    for entry in batch.entries[:max_batch]:
+        level = (entry.level or "INFO").upper()
+        if level not in allowed_levels:
+            level = "INFO"
+
+        log_ts = now
+        if entry.timestamp:
+            try:
+                parsed = datetime.datetime.fromisoformat(entry.timestamp.replace("Z", "+00:00"))
+                log_ts = parsed if parsed.tzinfo else parsed.replace(tzinfo=datetime.timezone.utc)
+            except (ValueError, TypeError):
+                log_ts = now
+
+        msg = (entry.message or "").strip()[:2000]
+        if not msg:
+            continue
+
+        rows.append(
+            DeviceLog(
+                org_id=org_id,
+                device_id=device.id,
+                source=(entry.source or "agent")[:64],
+                level=level,
+                message=msg,
+                metadata_json=json.dumps(entry.metadata or {}),
+                log_timestamp=log_ts,
+                ingested_at=now,
+            )
+        )
+
+    if rows:
+        db.add_all(rows)
+        db.commit()
+
+    return DeviceLogIngestResponse(
+        success=True,
+        ingested_count=len(rows),
+        message=f"Ingested {len(rows)} log entries.",
+    )

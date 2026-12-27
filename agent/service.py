@@ -19,7 +19,7 @@ except ImportError:
 
 from agent.config import agent_config
 from agent.collectors.canary import ensure_canary_daemon_active
-from agent.main import scan_and_report, poll_and_execute_commands, send_heartbeat
+from agent.main import scan_and_report, poll_and_execute_commands, send_heartbeat, collect_and_upload_logs
 from agent.queue import flush_queue
 from agent.security.hardening import apply_installation_acls, protect_sensitive_file
 
@@ -98,6 +98,7 @@ def run_service_daemon(demo_fast: bool = False, stop_checker: Optional[Callable[
     last_heartbeat_time = 0
     last_command_poll_time = 0
     last_canary_check_time = 0
+    last_log_upload_time = 0
 
     print(f"[✓] {SERVICE_DISPLAY_NAME} is active and monitoring.")
 
@@ -122,6 +123,14 @@ def run_service_daemon(demo_fast: bool = False, stop_checker: Optional[Callable[
         if now - last_scan_time >= agent_config.poll_interval_seconds:
             scan_and_report()
             last_scan_time = now
+
+        # Periodic Log Collection & Upload
+        if now - last_log_upload_time >= agent_config.poll_interval_seconds:
+            try:
+                collect_and_upload_logs(include_os_events=True)
+            except Exception as e:
+                logger.warning("Log collection upload notice: %s", e)
+            last_log_upload_time = now
 
         # Canary Guard Watchdog (every 60s)
         if now - last_canary_check_time >= 60:

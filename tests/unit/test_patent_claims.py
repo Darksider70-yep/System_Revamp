@@ -106,11 +106,13 @@ def test_claim_set_2_command_replay_and_expiry_protection():
     agent rejects commands that are expired or previously used.
     """
     import time
+    import uuid
     now = time.time()
-    
+
     # Valid command envelope
+    valid_nonce = f"test_nonce_{uuid.uuid4().hex[:12]}"
     params_valid = {
-        "_cmd_nonce": "test_nonce_abc123",
+        "_cmd_nonce": valid_nonce,
         "_cmd_expires_at": now + 300.0,
         "device_id": "PCI\\VEN_10EC&DEV_8168",
     }
@@ -125,7 +127,7 @@ def test_claim_set_2_command_replay_and_expiry_protection():
 
     # Expired command must be rejected
     params_expired = {
-        "_cmd_nonce": "test_nonce_expired_999",
+        "_cmd_nonce": f"test_expired_{uuid.uuid4().hex[:12]}",
         "_cmd_expires_at": now - 10.0,  # Expired 10s ago
         "device_id": "PCI\\VEN_10EC&DEV_8168",
     }

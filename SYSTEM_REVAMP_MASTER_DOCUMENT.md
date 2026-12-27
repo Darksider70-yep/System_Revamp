@@ -3,7 +3,7 @@
 
 **Document ID:** `SR-V2-MASTER-SPEC-2026`  
 **Classification:** Confidential / Proprietary IP & Formal Patent Documentation  
-**Product State:** Production Ready (`v2.0.0-RELEASE`) | 122 Pytest Passing | 12 Rust Tests Passing | Authenticode Signed  
+**Product State:** Production Ready (`v2.0.0-RELEASE`) | 128 Pytest Passing | 12 Rust Tests Passing | Authenticode Signed  
 **Target Jurisdictions:** United States Patent and Trademark Office (USPTO), European Patent Office (EPO), Indian Patent Office (IPO), PCT International Phase.
 
 ---
@@ -313,9 +313,9 @@ The following three patent claim sets represent the foundational intellectual pr
 ## 8. Engineering Quality, Verification & Compliance
 
 System Revamp v2.0 adheres to rigorous software craftsmanship and verification standards, validated continuously via automated CI pipelines:
-* **Full Python Test Suite (pytest):** 122 unit and integration tests passing across API endpoints, database cascades, RBAC governance, patent claim logic (`tests/unit/test_patent_claims.py`), and fallback resilience (`tests/unit/test_fallback_fixes.py`).
+* **Full Python Test Suite (pytest):** 128 unit and integration tests passing across API endpoints, database cascades, RBAC governance, patent claim logic (`tests/unit/test_patent_claims.py`), fallback resilience (`tests/unit/test_fallback_fixes.py`), and log collection/deployment (`tests/unit/test_log_collection_and_deployment.py`).
 * **Native Rust Test Suite (cargo test):** 12 unit and integration tests passing in 0.02s covering Canary Guard IOCP watching, Shannon entropy, Restart Manager querying, and suspension safety guardrails.
-* **Zero-Synthetic-Data Verification:** Automated CI Guard (`scripts/verify_no_mocks.py`) scanning 114 source files with zero violations—guaranteeing zero synthetic CVEs, zero mock data, zero hard UI edges, and zero emoji icons.
+* **Zero-Synthetic-Data Verification:** Automated CI Guard (`scripts/verify_no_mocks.py`) scanning 117 source files with zero violations—guaranteeing zero synthetic CVEs, zero mock data, zero hard UI edges, and zero emoji icons.
 * **Authenticode Binary Code Signing:** Production binaries (`canary-guard.exe`, installer scripts) cryptographically signed using Authenticode SHA-256 and verified via WinTrust `WinVerifyTrust` APIs.
 * **Enterprise Regulatory Compliance:** Mapped directly against CIS Controls v8 (Controls 2, 4, 7, 10), ISO/IEC 27001:2022 (A.8.8, A.8.16), and NIST Cybersecurity Framework 2.0 (Govern, Protect, Detect, Respond, Recover).
 
@@ -343,6 +343,16 @@ System Revamp v2.0 implements hardened multi-tier fallbacks across every runtime
 | **Intel Feeds** | Timeout, HTTP 429, no API key | Live OSV.dev / VT API | 24h TTL refresh, universal NVD fallback, version-filtered DB cache, 3x retry |
 | **Webhooks** | Receiver down / 5xx | Signed HTTP POST | 3-attempt exponential backoff with structured failure logging |
 | **Desktop App** | Dev server & `dist/` missing | Vite `localhost:5173` → `dist/` | Inline recovery HTML page; structured `client.lastError` tracking |
+
+---
+
+## 10. Deployment Readiness, Observability & Centralized Log Collection
+
+* **Endpoint Log Collection (`agent/collectors/logs.py`, `agent/logging_config.py`):** Rotating agent log file (`5 MB × 3`), incremental cursor tailing (rotation-safe) across `agent.log` and Canary Guard's `canary_events.jsonl`, Windows Event Log (`System`/`Application` Warning/Error/Critical) or Linux `journald`/`syslog`, automatic secret redaction, offline queue fallback, CLI commands (`collect-logs`, `support-bundle`), and remote on-demand `collect-logs` command.
+* **Server Log API & Retention (`server/app/api/logs_api.py`, `server/app/api/agent_api.py`):** `POST /api/v2/agent/logs` (device-token authenticated, batch-capped), `GET /api/v2/admin/logs` (org-scoped filtering/pagination), `/summary`, `/export` (`jsonl`/`csv`), and `DELETE /purge?retention_days=...`.
+* **Structured Server Logging (`server/app/core/logging_config.py`):** Supports `LOG_LEVEL`, `LOG_FORMAT=json` (Docker/ELK/Loki/SIEM), and rotating `LOG_FILE` (`10 MB × 5`).
+* **Probes & Prometheus Metrics (`server/app/api/metrics_api.py`):** Dedicated `/healthz` (liveness), `/readyz` (DB + Redis check), and live metrics for queue depth, total logs, security incidents, and failed commands.
+* **HA Deployment Assets:** Added `nginx.ha.conf` (load balancing, JSON access logs, SSE proxy buffering off, `/healthz`/`/readyz`), updated `Dockerfile` (copies `installer/`, healthchecks `/readyz`), updated `docker-compose.ha.yml` (JSON logging + log volume), updated `.env.example`, and added `scripts/preflight_check.py`.
 
 ---
 

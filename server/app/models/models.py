@@ -353,3 +353,17 @@ class WebhookSubscription(Base):
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=utc_now)
 
+
+class DeviceLog(Base):
+    __tablename__ = "device_logs"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    org_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=True, index=True)
+    device_id = Column(String(36), ForeignKey("devices.id", ondelete="CASCADE"), nullable=False, index=True)
+    source = Column(String(64), default="agent", index=True)  # agent, canary_guard, windows_event_system, linux_journald
+    level = Column(String(16), default="INFO", index=True)  # DEBUG, INFO, WARNING, ERROR, CRITICAL
+    message = Column(Text, nullable=False)
+    metadata_json = Column(Text, default="{}")
+    log_timestamp = Column(DateTime, default=utc_now, index=True)
+    ingested_at = Column(DateTime, default=utc_now)
+

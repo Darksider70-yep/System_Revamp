@@ -1,5 +1,6 @@
 import subprocess
 import time
+import uuid
 from unittest.mock import MagicMock, patch
 
 from agent.collectors import protection, software, system
@@ -16,7 +17,7 @@ from server.app.services import exposure_engine
 
 def test_malformed_expires_at_rejected():
     valid, err = executor.validate_command_envelope(
-        {"nonce": "nonce_malformed_exp_1", "expires_at": "not-a-number"}
+        {"nonce": f"malformed_{uuid.uuid4().hex[:12]}", "expires_at": "not-a-number"}
     )
     assert valid is False
     assert "Malformed expires_at" in (err or "")
@@ -25,7 +26,7 @@ def test_malformed_expires_at_rejected():
 def test_dispatch_command_enforces_envelope_on_non_driver_commands():
     ok, data, log = executor.dispatch_command(
         "rescan",
-        {"nonce": "rescan_exp_nonce_1", "expires_at": time.time() - 60},
+        {"nonce": f"rescan_exp_{uuid.uuid4().hex[:12]}", "expires_at": time.time() - 60},
     )
     assert ok is False
     assert data.get("error") == "envelope_rejected"
@@ -47,7 +48,7 @@ def test_enable_device_cim_failure_does_not_claim_healed():
         ok, data, log = executor.execute_enable_device(
             {
                 "device_id": "USB\\VID_1234&PID_5678",
-                "nonce": "cim_fail_nonce_1",
+                "nonce": f"cim_fail_{uuid.uuid4().hex[:12]}",
                 "expires_at": time.time() + 120,
             },
             dry_run=False,

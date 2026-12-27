@@ -20,6 +20,7 @@ from server.app.api.offline_api import router as offline_router
 from server.app.api.metrics_api import router as metrics_router
 from server.app.api.scim_api import router as scim_router
 from server.app.api.siem_api import router as siem_router
+from server.app.api.logs_api import router as logs_router
 from server.app.core.logging_config import setup_logging
 from server.app.core.middleware import CorrelationIdMiddleware
 from server.app.core.security_headers import SecurityHeadersMiddleware
@@ -55,8 +56,12 @@ async def lifespan(app: FastAPI):
     if worker is not None:
         stop_event.set()
 
-# Initialize structured logging
-setup_logging()
+# Initialize structured logging (supports JSON format and rotating file output)
+setup_logging(
+    level_name=settings.LOG_LEVEL,
+    log_format=settings.LOG_FORMAT,
+    log_file=settings.LOG_FILE,
+)
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -93,6 +98,7 @@ app.include_router(offline_router)
 app.include_router(metrics_router)
 app.include_router(scim_router)
 app.include_router(siem_router)
+app.include_router(logs_router)
 
 
 def seed_initial_admin(admin_email=None, admin_password=None):

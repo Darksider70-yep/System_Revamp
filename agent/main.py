@@ -10,13 +10,17 @@ from typing import Dict, Any
 import requests
 
 from agent.config import agent_config
+from agent.logging_config import setup_agent_logging
 from agent.enrollment import enroll
 from agent.queue import enqueue_report, flush_queue
 from agent.collectors.system import collect_system_metrics
 from agent.collectors.software import collect_installed_software
 from agent.collectors.drivers import collect_drivers
 from agent.collectors.protection import audit_software_binary
+from agent.collectors.logs import collect_endpoint_logs, build_support_bundle
 from agent.commands.executor import dispatch_command, verify_command_signature
+
+agent_logger = setup_agent_logging()
 
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -205,6 +209,39 @@ def poll_and_execute_commands():
         print(f"[AGENT] [ERR] Command poller exception: {e}")
 
 
+def upload_logs_payload(payload: Dict[str, Any]) -> bool:
+    """Uploads redacted endpoint logs to POST /api/v2/agent/logs, queueing offline on failure."""
+    if not agent_config.is_enrolled():
+        return False
+    if not payload.get("entries"):
+        return True
+
+    url = f"{agent_config.server_url}/api/v2/agent/logs"
+    headers = {
+        "X-Device-Token": agent_config.device_token,
+        "Content-Type": "application/json",
+    }
+    try:
+        resp = requests.post(url, json=payload, headers=headers, timeout=10)
+        if resp.status_code == 200:
+            agent_logger.info("Uploaded %d endpoint log entries.", len(payload["entries"]))
+            return True
+        enqueue_report("logs", payload)
+        agent_logger.warning("Log upload HTTP %d; queued %d entries offline.", resp.status_code, len(payload["entries"]))
+        return False
+    except requests.RequestException as exc:
+        enqueue_report("logs", payload)
+        agent_logger.warning("Log upload unreachable (%s); queued %d entries offline.", exc, len(payload["entries"]))
+        return False
+
+
+def collect_and_upload_logs(include_os_events: bool = True) -> bool:
+    if not agent_config.is_enrolled():
+        return False
+    payload = collect_endpoint_logs(include_os_events=include_os_events)
+    return upload_logs_payload(payload)
+
+
 def send_heartbeat():
     if not agent_config.is_enrolled():
         return
@@ -251,6 +288,7 @@ def run_daemon(demo_fast: bool = False):
     last_scan_time = time.time()
     last_heartbeat_time = 0
     last_command_poll_time = 0
+    last_log_upload_time = 0
 
     while True:
         now = time.time()
@@ -269,6 +307,11 @@ def run_daemon(demo_fast: bool = False):
         if now - last_scan_time >= agent_config.poll_interval_seconds:
             scan_and_report()
             last_scan_time = now
+
+        # Periodic Log Collection & Upload
+        if now - last_log_upload_time >= agent_config.poll_interval_seconds:
+            collect_and_upload_logs(include_os_events=True)
+            last_log_upload_time = now
 
         # Offline queue retry
         flush_queue()
@@ -293,6 +336,11 @@ def main():
     daemon_parser = subparsers.add_parser("run-daemon", help="Run agent continuously in background")
     daemon_parser.add_argument("--demo-fast", action="store_true", help="Enable fast demo polling intervals")
 
+    # Log collection / support bundle commands
+    subparsers.add_parser("collect-logs", help="Collect and upload endpoint logs to central server")
+    bundle_parser = subparsers.add_parser("support-bundle", help="Export sanitized JSON diagnostic bundle")
+    bundle_parser.add_argument("--output", default="support_bundle.json", help="Output file path")
+
     args = parser.parse_args()
 
     if args.command == "enroll":
@@ -308,6 +356,14 @@ def main():
         sys.exit(0 if success else 1)
     elif args.command == "scan":
         scan_and_report()
+    elif args.command == "collect-logs":
+        ok = collect_and_upload_logs(include_os_events=True)
+        sys.exit(0 if ok else 1)
+    elif args.command == "support-bundle":
+        bundle = build_support_bundle()
+        with open(args.output, "w", encoding="utf-8") as f:
+            json.dump(bundle, f, indent=2)
+        print(f"[AGENT] [OK] Support bundle written to {args.output} ({bundle['logs_count']} log entries).")
     elif args.command == "run-daemon":
         run_daemon(demo_fast=args.demo_fast)
     else:

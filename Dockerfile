@@ -53,21 +53,22 @@ COPY --from=builder /opt/venv /opt/venv
 RUN groupadd -g 10001 appgroup && \
     useradd -u 10001 -g appgroup -s /bin/false -M appuser
 
-# Copy application sources
+# Copy application sources and deployment installers
 COPY server/ /app/server/
+COPY installer/ /app/installer/
 COPY requirements.txt /app/
 
-# Create runtime state and storage directories with correct permissions
-RUN mkdir -p /app/server_data /app/installer && \
+# Create runtime state, log, and storage directories with correct permissions
+RUN mkdir -p /app/server_data/logs /app/installer && \
     chown -R appuser:appgroup /app
 
 USER appuser
 
 EXPOSE 8000
 
-# Healthcheck targeting the setup-status route
+# Healthcheck targeting the dedicated readiness probe
 HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=3 \
-    CMD curl -f http://localhost:8000/api/v2/auth/setup-status || exit 1
+    CMD curl -f http://localhost:8000/readyz || exit 1
 
 # Production high-concurrency ASGI entrypoint
 CMD ["uvicorn", "server.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4", "--proxy-headers", "--forwarded-allow-ips", "*"]

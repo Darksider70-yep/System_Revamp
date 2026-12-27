@@ -76,8 +76,14 @@ services:
       DATABASE_POOL_SIZE: 50
       DATABASE_MAX_OVERFLOW: 50
       TELEMETRY_ASYNC_INGESTION: "true"
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      LOG_FILE: /app/server_data/logs/server.log
+      LOG_RETENTION_DAYS: ${LOG_RETENTION_DAYS:-30}
       SECRET_KEY: ${SECRET_KEY:-ChangeMeInProductionSecret2026Key!}
       DEVICE_SIGNING_KEY: ${DEVICE_SIGNING_KEY:-DeviceSigningHmacEnterpriseKey2026!}
+    volumes:
+      - server_logs_data:/app/server_data/logs
     depends_on:
       pgbouncer:
         condition: service_started
@@ -100,8 +106,14 @@ services:
       DATABASE_POOL_SIZE: 50
       DATABASE_MAX_OVERFLOW: 50
       TELEMETRY_ASYNC_INGESTION: "true"
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      LOG_FILE: /app/server_data/logs/server.log
+      LOG_RETENTION_DAYS: ${LOG_RETENTION_DAYS:-30}
       SECRET_KEY: ${SECRET_KEY:-ChangeMeInProductionSecret2026Key!}
       DEVICE_SIGNING_KEY: ${DEVICE_SIGNING_KEY:-DeviceSigningHmacEnterpriseKey2026!}
+    volumes:
+      - server_logs_data:/app/server_data/logs
     depends_on:
       pgbouncer:
         condition: service_started
@@ -131,6 +143,7 @@ services:
 volumes:
   postgres_primary_data:
   redis_data:
+  server_logs_data:
 
 networks:
   sr-internal-net:

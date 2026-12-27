@@ -98,6 +98,13 @@ class Settings(BaseModel):
     SSO_ISSUER_URL: Optional[str] = os.getenv("SSO_ISSUER_URL", "https://login.microsoftonline.com/common/v2.0")
     SSO_REDIRECT_URI: str = os.getenv("SSO_REDIRECT_URI", "http://localhost:8000/api/v2/auth/sso/callback")
 
+    # Logging & Retention
+    LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
+    LOG_FORMAT: str = os.getenv("LOG_FORMAT", "text")  # "text" or "json"
+    LOG_FILE: Optional[str] = os.getenv("LOG_FILE", None)
+    LOG_RETENTION_DAYS: int = int(os.getenv("LOG_RETENTION_DAYS", "30"))
+    MAX_LOG_BATCH_SIZE: int = int(os.getenv("MAX_LOG_BATCH_SIZE", "500"))
+
     # Enterprise Directory Sync: SCIM 2.0 (RFC 7644)
     SCIM_ENABLED: bool = os.getenv("SCIM_ENABLED", "true").lower() in ("true", "1", "yes")
     SCIM_BEARER_TOKEN: str = Field(default_factory=lambda: _get_or_create_secret("SCIM_BEARER_TOKEN", ".scim_token"))
