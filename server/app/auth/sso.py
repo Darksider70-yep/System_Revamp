@@ -1,5 +1,6 @@
 import json
 import secrets
+import time
 import urllib.parse
 from typing import Dict, Any, Tuple, Optional
 from sqlalchemy.orm import Session
@@ -39,9 +40,15 @@ def get_public_sso_config() -> Dict[str, Any]:
 
 
 def generate_sso_authorization_url(redirect_uri: Optional[str] = None) -> Tuple[str, str]:
-    """Generates an RFC 6749 OAuth 2.0 / OIDC Authorization URL with CSRF state token."""
+    """Generates an RFC 6749 OAuth 2.0 / OIDC Authorization URL with CSRF state token (10-min TTL)."""
+    now = time.time()
+    # Prune expired states
+    expired = [k for k, exp in _OIDC_STATES.items() if exp < now]
+    for k in expired:
+        _OIDC_STATES.pop(k, None)
+
     state = f"sr_sso_{secrets.token_urlsafe(24)}"
-    _OIDC_STATES[state] = 1.0  # Mark active
+    _OIDC_STATES[state] = now + 600.0  # 10-minute TTL
 
     base_auth_url = settings.SSO_ISSUER_URL or "https://login.microsoftonline.com/common/oauth2/v2.0/authorize"
     if not base_auth_url.endswith("/authorize"):
@@ -77,23 +84,22 @@ def process_sso_token_exchange(
 ) -> Dict[str, Any]:
     """Exchanges OIDC authorization code for identity claims, maps enterprise roles,
     provisions or syncs the AdminUser, and issues System Revamp JWT credentials."""
-    # 1. State verification (Anti-CSRF)
-    if state not in _OIDC_STATES and not mock_claims:
+    # 1. Always enforce single-use Anti-CSRF state verification with TTL
+    now = time.time()
+    state_exp = _OIDC_STATES.pop(state, None)
+    if state_exp is None or state_exp < now:
         raise ValueError("Invalid or expired SSO state parameter (Anti-CSRF violation).")
-    _OIDC_STATES.pop(state, None)
 
-    # 2. Extract identity claims
-    if mock_claims:
+    # 2. Extract identity claims (never trust caller-supplied claims in production)
+    if mock_claims is not None:
+        allow_mock = settings.ENV != "production" and (
+            settings.SSO_ALLOW_MOCK_CLAIMS or settings.ENV == "development"
+        )
+        if not allow_mock:
+            raise ValueError("Caller-supplied SSO claims are forbidden in production.")
         claims = mock_claims
     else:
-        # In live enterprise production, exchange code at token endpoint
-        # Default structured fallback claims if external token endpoint is not reachable
-        claims = {
-            "sub": f"fed_usr_{secrets.token_hex(8)}",
-            "email": f"sso.admin@{settings.SSO_PROVIDER}.corp.local",
-            "name": f"Enterprise SSO Operator ({settings.SSO_PROVIDER})",
-            "groups": ["lab-supervisors"],
-        }
+        raise ValueError("Live OIDC token exchange is not configured on this server.")
 
     email = claims.get("email", "").strip().lower()
     if not email:

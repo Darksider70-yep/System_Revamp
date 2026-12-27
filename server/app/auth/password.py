@@ -1,4 +1,5 @@
 import hashlib
+import hmac
 import re
 from typing import Tuple
 from argon2 import PasswordHasher
@@ -12,14 +13,18 @@ def hash_password(plain_password: str) -> str:
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
+    if not hashed_password:
+        return False
     try:
         return _ph.verify(hashed_password, plain_password)
     except VerifyMismatchError:
         return False
     except Exception:
-        # Fallback for SHA256 hashed test users if needed
-        sha = hashlib.sha256(plain_password.encode()).hexdigest()
-        return sha == hashed_password
+        # Restrict legacy SHA-256 fallback strictly to 64-hex digests using constant-time compare
+        if re.fullmatch(r"[0-9a-fA-F]{64}", hashed_password):
+            sha = hashlib.sha256(plain_password.encode("utf-8")).hexdigest()
+            return hmac.compare_digest(sha, hashed_password.lower())
+        return False
 
 
 def hash_token(raw_token: str) -> str:

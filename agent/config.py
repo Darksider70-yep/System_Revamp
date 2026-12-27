@@ -68,6 +68,15 @@ class AgentConfig:
     def is_enrolled(self) -> bool:
         return bool(self.device_id and self.device_token)
 
+    def validate_server_url(self) -> bool:
+        """Enforces HTTPS for non-localhost endpoints when SR_REQUIRE_HTTPS is enabled."""
+        require_https = os.getenv("SR_REQUIRE_HTTPS", "false").lower() in ("true", "1", "yes")
+        url = (self.server_url or "").strip().lower()
+        is_local = url.startswith("http://127.0.0.1") or url.startswith("http://localhost")
+        if require_https and url.startswith("http://") and not is_local:
+            return False
+        return url.startswith("https://") or url.startswith("http://")
+
     def set_demo_fast_mode(self, enabled: bool = True):
         self.is_demo_fast = enabled
         if enabled:

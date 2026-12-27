@@ -1,7 +1,10 @@
 import hashlib
+import ipaddress
 import json
 import logging
 import secrets
+import socket
+import urllib.parse
 from typing import List, Dict, Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, Header, Query, Response, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
@@ -10,12 +13,15 @@ from sqlalchemy.orm import Session
 
 logger = logging.getLogger("systemrevamp.siem_api")
 
+from server.app.core.config import settings
 from server.app.core.database import get_db, get_read_db
 from server.app.models.models import (
     SecurityIncident,
     ThreatReputation,
     WebhookSubscription,
     Device,
+    Lab,
+    Site,
     AdminUser,
     Organization,
 )
@@ -162,6 +168,50 @@ def report_security_incident(
     }
 
 
+def _scope_incidents_query(query, user: AdminUser, db: Session):
+    """Scopes incident queries to the requesting admin's organization."""
+    if user.role == "SuperAdmin":
+        return query
+    org_device_ids = (
+        db.query(Device.id)
+        .join(Lab, Device.lab_id == Lab.id)
+        .join(Site, Lab.site_id == Site.id)
+        .filter(Site.org_id == user.org_id)
+    )
+    return query.filter(SecurityIncident.device_id.in_(org_device_ids))
+
+
+def _validate_webhook_target_url(target_url: str) -> str:
+    """Blocks SSRF targets (loopback, private RFC1918, link-local, metadata, non-HTTP schemes)."""
+    parsed = urllib.parse.urlparse(target_url.strip())
+    allowed_schemes = ("https",) if settings.ENV == "production" else ("https", "http")
+    if parsed.scheme not in allowed_schemes or not parsed.hostname:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Webhook target_url must use {'HTTPS' if settings.ENV == 'production' else 'HTTP/HTTPS'} with a valid host.",
+        )
+
+    host = parsed.hostname
+    if settings.ENV == "production" or host not in ("localhost", "127.0.0.1", "::1"):
+        try:
+            addr_info = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80))
+            for _, _, _, _, sockaddr in addr_info:
+                ip = ipaddress.ip_address(sockaddr[0])
+                if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved:
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail=f"Webhook target_url resolves to a restricted internal address ({ip}).",
+                    )
+        except socket.gaierror:
+            # Allow unresolved hostnames in isolated dev/test environments only
+            if settings.ENV == "production":
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Webhook target_url hostname could not be resolved.",
+                )
+    return target_url.strip()
+
+
 @router.get("/incidents")
 def list_incidents(
     limit: int = Query(50, ge=1, le=200),
@@ -170,7 +220,11 @@ def list_incidents(
     db: Session = Depends(get_read_db),
 ):
     """Lists security incidents for the SOC investigation dashboard."""
-    query = db.query(SecurityIncident).order_by(SecurityIncident.created_at.desc())
+    query = _scope_incidents_query(
+        db.query(SecurityIncident).order_by(SecurityIncident.created_at.desc()),
+        user,
+        db,
+    )
     if severity:
         query = query.filter(SecurityIncident.severity == severity.upper())
 
@@ -203,7 +257,9 @@ def export_cef_stream(
     db: Session = Depends(get_read_db),
 ):
     """Exports security incidents in ArcSight Common Event Format (CEF) for Splunk / QRadar / Sentinel."""
-    incidents = db.query(SecurityIncident).order_by(SecurityIncident.created_at.desc()).limit(limit).all()
+    incidents = _scope_incidents_query(
+        db.query(SecurityIncident).order_by(SecurityIncident.created_at.desc()), user, db
+    ).limit(limit).all()
     cef_lines = []
 
     for inc in incidents:
@@ -231,7 +287,9 @@ def export_syslog_stream(
     db: Session = Depends(get_read_db),
 ):
     """Exports security incidents in RFC-5424 Structured Syslog format."""
-    incidents = db.query(SecurityIncident).order_by(SecurityIncident.created_at.desc()).limit(limit).all()
+    incidents = _scope_incidents_query(
+        db.query(SecurityIncident).order_by(SecurityIncident.created_at.desc()), user, db
+    ).limit(limit).all()
     syslog_lines = []
 
     for inc in incidents:
@@ -256,7 +314,9 @@ def export_splunk_hec_batch(
     db: Session = Depends(get_read_db),
 ):
     """Exports incidents formatted as an array of Splunk HEC event envelopes."""
-    incidents = db.query(SecurityIncident).order_by(SecurityIncident.created_at.desc()).limit(limit).all()
+    incidents = _scope_incidents_query(
+        db.query(SecurityIncident).order_by(SecurityIncident.created_at.desc()), user, db
+    ).limit(limit).all()
     events = []
 
     for inc in incidents:
@@ -277,7 +337,9 @@ def export_stix_bundle(
     db: Session = Depends(get_read_db),
 ):
     """Exports an OASIS STIX 2.1 Threat Intelligence Bundle for CISA / MISP threat sharing."""
-    incidents = db.query(SecurityIncident).order_by(SecurityIncident.created_at.desc()).limit(limit).all()
+    incidents = _scope_incidents_query(
+        db.query(SecurityIncident).order_by(SecurityIncident.created_at.desc()), user, db
+    ).limit(limit).all()
     reputations = db.query(ThreatReputation).all()
 
     stix_bundle = export_incidents_to_stix_bundle(incidents, reputations)
@@ -292,7 +354,10 @@ def list_webhooks(
     db: Session = Depends(get_db),
 ):
     """Lists configured SecOps webhook subscriptions."""
-    subs = db.query(WebhookSubscription).all()
+    q = db.query(WebhookSubscription)
+    if user.role != "SuperAdmin":
+        q = q.filter(WebhookSubscription.org_id == user.org_id)
+    subs = q.all()
     return [
         {
             "id": s.id,
@@ -313,13 +378,14 @@ def create_webhook(
     db: Session = Depends(get_db),
 ):
     """Registers a new HMAC-signed webhook subscription."""
+    safe_url = _validate_webhook_target_url(request.target_url)
     org = db.query(Organization).first()
     secret = request.secret_key or f"whsec_{secrets.token_hex(24)}"
 
     sub = WebhookSubscription(
         org_id=user.org_id or (org.id if org else "default_org"),
         name=request.name,
-        target_url=request.target_url,
+        target_url=safe_url,
         secret_key=secret,
         events_json=json.dumps(request.events or ["*"]),
         is_active=True,
@@ -347,6 +413,8 @@ def delete_webhook(
     sub = db.query(WebhookSubscription).filter(WebhookSubscription.id == webhook_id).first()
     if not sub:
         raise HTTPException(status_code=404, detail="Webhook not found")
+    if user.role != "SuperAdmin" and sub.org_id != user.org_id:
+        raise HTTPException(status_code=403, detail="Access denied: Webhook belongs to another organization")
     db.delete(sub)
     db.commit()
     return None
@@ -362,7 +430,10 @@ def test_webhook_connection(
     sub = db.query(WebhookSubscription).filter(WebhookSubscription.id == webhook_id).first()
     if not sub:
         raise HTTPException(status_code=404, detail="Webhook not found")
+    if user.role != "SuperAdmin" and sub.org_id != user.org_id:
+        raise HTTPException(status_code=403, detail="Access denied: Webhook belongs to another organization")
 
+    _validate_webhook_target_url(sub.target_url)
     success, message = send_test_ping(sub)
     return {
         "success": success,

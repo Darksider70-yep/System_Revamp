@@ -91,7 +91,7 @@ def initial_setup(request: InitialSetupRequest, db: Session = Depends(get_db)):
             action="initial_setup_completed",
             target_type="organization",
             target_id=org.id,
-            details_json=f'{{"email": "{admin_user.email}", "org_name": "{org.name}"}}',
+            details_json=json.dumps({"email": admin_user.email, "org_name": org.name}),
         )
     )
     db.commit()
@@ -173,22 +173,26 @@ def login(request: LoginRequest, http_req: Request, db: Session = Depends(get_db
             detail="Account is deactivated",
         )
 
-    # Reset account failed attempt counter upon successful credential verification
-    login_account_limiter.reset(email_key)
-
-    # If TOTP is enabled on the account, check code
+    # If TOTP is enabled on the account, verify code BEFORE resetting rate limiters
     if user.totp_enabled:
         if not request.totp_code:
+            login_ip_limiter.record_attempt(client_ip)
+            login_account_limiter.record_attempt(email_key)
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="TOTP 2FA code is required",
             )
         totp = pyotp.TOTP(user.totp_secret)
         if not totp.verify(request.totp_code, valid_window=1):
+            login_ip_limiter.record_attempt(client_ip)
+            login_account_limiter.record_attempt(email_key)
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid 2FA TOTP code",
             )
+
+    # Reset account failed attempt counter only after full authentication (password + optional 2FA)
+    login_account_limiter.reset(email_key)
 
     access_token = create_access_token(data={"sub": user.id, "role": user.role, "org_id": user.org_id})
     refresh_token = create_refresh_token(data={"sub": user.id})
@@ -201,7 +205,7 @@ def login(request: LoginRequest, http_req: Request, db: Session = Depends(get_db
             action="admin_login",
             target_type="admin_user",
             target_id=user.id,
-            details_json=f'{{"email": "{user.email}", "role": "{user.role}"}}',
+            details_json=json.dumps({"email": user.email, "role": user.role}),
         )
     )
     db.commit()

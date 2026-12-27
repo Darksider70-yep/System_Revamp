@@ -21,18 +21,29 @@ def generate_device_token(device_id: str) -> Tuple[str, str]:
     return raw_token, token_hash
 
 
-def sign_command(command_id: str, command_type: str, params_str: str) -> str:
-    """Signs a command payload with the server's device signing key."""
+def derive_device_signing_key(device_id: str) -> str:
+    """Derives a unique per-device HMAC signing key from the master key.
+    Compromising one endpoint never exposes the master key or other devices' keys."""
+    return hmac.new(
+        settings.DEVICE_SIGNING_KEY.encode("utf-8"),
+        f"sr-device-key:{device_id}".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def sign_command(command_id: str, command_type: str, params_str: str, device_id: str = None) -> str:
+    """Signs a command payload using the per-device derived key (or master key if no device_id)."""
+    key = derive_device_signing_key(device_id) if device_id else settings.DEVICE_SIGNING_KEY
     message = f"{command_id}:{command_type}:{params_str}".encode("utf-8")
     signature = hmac.new(
-        settings.DEVICE_SIGNING_KEY.encode("utf-8"),
+        key.encode("utf-8"),
         message,
-        hashlib.sha256
+        hashlib.sha256,
     ).hexdigest()
     return signature
 
 
-def verify_command_signature(command_id: str, command_type: str, params_str: str, signature: str) -> bool:
-    """Verifies that the command signature was generated with the shared signing key."""
-    expected = sign_command(command_id, command_type, params_str)
+def verify_command_signature(command_id: str, command_type: str, params_str: str, signature: str, device_id: str = None) -> bool:
+    """Verifies that the command signature was generated with the corresponding signing key."""
+    expected = sign_command(command_id, command_type, params_str, device_id=device_id)
     return hmac.compare_digest(expected, signature)

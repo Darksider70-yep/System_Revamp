@@ -18,15 +18,16 @@ ALLOWED_COMMAND_TYPES = {
     "enable-device",
     "upgrade-package",
     "run-protection-scan",
+    "collect-logs",
 }
 
 
 def sanitize_parameter_value(val: str) -> str:
-    """Sanitizes arguments to strictly prevent shell injection."""
+    """Sanitizes arguments to strictly prevent shell and PowerShell injection."""
     if not isinstance(val, str):
         return str(val)
-    # Reject shell metacharacters: ; | ` $ > < \n \r &&
-    if re.search(r"[;|`$><\r\n]|&&", val):
+    # Reject shell / PowerShell metacharacters: ; | ` $ > < \n \r && ( ) { } "
+    if re.search(r'[;|`$><\r\n(){}"]|&&', val):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Parameter contains illegal shell metacharacters: {val}",
@@ -89,6 +90,18 @@ def queue_command(
                     detail="Access denied: Cannot queue command on a lab belonging to another organization.",
                 )
 
+    elif req.target_type == "fleet":
+        if user.role != "SuperAdmin":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied: Only SuperAdmin can dispatch fleet-wide commands.",
+            )
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unsupported target_type '{req.target_type}'.",
+        )
+
     initial_status = "pending" if req.requires_approval else "approved"
 
     cmd = Command(
@@ -139,6 +152,11 @@ def approve_command(
     cmd = db.query(Command).filter(Command.id == req.command_id).first()
     if not cmd:
         raise HTTPException(status_code=404, detail="Command not found")
+    if user.role != "SuperAdmin" and cmd.org_id != user.org_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: Cannot approve or reject a command belonging to another organization.",
+        )
 
     if req.approved:
         cmd.status = "approved"

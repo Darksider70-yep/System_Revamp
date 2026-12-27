@@ -148,28 +148,29 @@ def seed_initial_admin(admin_email=None, admin_password=None):
             else:
                 print(f"[SERVER] Initial SuperAdmin initialized for {email}")
 
-        # Seed initial enrollment token for deployment installer (always ensured)
-        default_token_str = "srt_lab_deployment"
-        token_hash = hashlib.sha256(default_token_str.encode("utf-8")).hexdigest()
-        existing_token = db.query(EnrollmentToken).filter(EnrollmentToken.token_hash == token_hash).first()
-        if not existing_token:
-            default_org = db.query(Organization).first()
-            default_lab = db.query(Lab).first()
-            if default_org:
-                init_token = EnrollmentToken(
-                    org_id=default_org.id,
-                    lab_id=default_lab.id if default_lab else None,
-                    token_hash=token_hash,
-                    name="Default Lab Deployment Token",
-                    created_by="system",
-                    expires_at=datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=365),
-                    max_uses=1000,
-                    used_count=0,
-                    is_revoked=False,
-                )
-                db.add(init_token)
-                db.commit()
-                print("[SERVER] Default deployment token initialized: srt_lab_deployment")
+        # Seed initial enrollment token ONLY in non-production environments
+        if settings.ENV != "production":
+            default_token_str = "srt_lab_deployment"
+            token_hash = hashlib.sha256(default_token_str.encode("utf-8")).hexdigest()
+            existing_token = db.query(EnrollmentToken).filter(EnrollmentToken.token_hash == token_hash).first()
+            if not existing_token:
+                default_org = db.query(Organization).first()
+                default_lab = db.query(Lab).first()
+                if default_org:
+                    init_token = EnrollmentToken(
+                        org_id=default_org.id,
+                        lab_id=default_lab.id if default_lab else None,
+                        token_hash=token_hash,
+                        name="Default Lab Deployment Token (Dev Only)",
+                        created_by="system",
+                        expires_at=datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=365),
+                        max_uses=1000,
+                        used_count=0,
+                        is_revoked=False,
+                    )
+                    db.add(init_token)
+                    db.commit()
+                    print("[SERVER] Development mode: Default deployment token initialized: srt_lab_deployment")
     except Exception as e:
         db.rollback()
         print(f"[SERVER] Error during seeding: {e}")

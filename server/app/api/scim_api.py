@@ -1,3 +1,4 @@
+import hmac
 import secrets
 from typing import Optional, List, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -20,7 +21,7 @@ def verify_scim_token(credentials: Optional[HTTPAuthorizationCredentials] = Depe
             status_code=status.HTTP_403_FORBIDDEN,
             detail="SCIM 2.0 directory ingestion is currently disabled on this server.",
         )
-    if not credentials or credentials.credentials != settings.SCIM_BEARER_TOKEN:
+    if not credentials or not hmac.compare_digest(credentials.credentials, settings.SCIM_BEARER_TOKEN):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Unauthorized: Invalid SCIM Bearer Token",
@@ -178,9 +179,12 @@ def patch_scim_user(
                 user.is_active = bool(active_val)
             elif path in ("roles", "role") or (isinstance(value, dict) and "roles" in value):
                 role_val = value if path in ("roles", "role") else value.get("roles")
+                allowed_roles = {"SuperAdmin", "OrgAdmin", "LabAdmin", "LabOperator"}
                 if isinstance(role_val, list) and role_val:
-                    user.role = role_val[0].get("value", user.role)
-                elif isinstance(role_val, str):
+                    candidate = role_val[0].get("value", user.role)
+                    if candidate in allowed_roles:
+                        user.role = candidate
+                elif isinstance(role_val, str) and role_val in allowed_roles:
                     user.role = role_val
 
     db.commit()

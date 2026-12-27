@@ -74,22 +74,24 @@ def validate_command_envelope(params: dict) -> Tuple[bool, Optional[str]]:
 
 
 def _query_pnp_device_info(device_id: str) -> Dict[str, Any]:
-    """Interrogates CIM for exact device status, error code, and class GUID."""
+    """Interrogates CIM for exact device status, error code, and class GUID safely via env var."""
     if platform.system() != "Windows" or not device_id:
         return {}
     try:
-        clean_id = device_id.replace("'", "''")
+        ps_env = os.environ.copy()
+        ps_env["SR_TARGET_ID"] = str(device_id)
         ps_cmd = (
-            f"Get-CimInstance Win32_PnPEntity | "
-            f"Where-Object {{ $_.DeviceID -eq '{clean_id}' }} | "
-            f"Select-Object Name, DeviceID, Status, ConfigManagerErrorCode, PNPClass, ClassGuid | "
-            f"ConvertTo-Json -Compress"
+            "Get-CimInstance Win32_PnPEntity | "
+            "Where-Object { $_.DeviceID -eq $env:SR_TARGET_ID } | "
+            "Select-Object Name, DeviceID, Status, ConfigManagerErrorCode, PNPClass, ClassGuid | "
+            "ConvertTo-Json -Compress"
         )
         res = subprocess.run(
             ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_cmd],
             capture_output=True,
             text=True,
             timeout=12,
+            env=ps_env,
             check=False,
         )
         if res.returncode == 0 and res.stdout.strip():
@@ -153,20 +155,22 @@ def execute_enable_device(params: dict, dry_run: bool) -> Tuple[bool, Dict[str, 
     if platform.system() != "Windows":
         return False, {}, "PnP device enable only supported on Windows endpoints."
 
-    # If instance ID not explicitly passed, dynamically resolve from device_name via CIM
+    # If instance ID not explicitly passed, dynamically resolve from device_name via CIM (env var safe)
     if not device_id and device_name:
         try:
-            clean_name = device_name.replace("'", "''")
+            ps_env = os.environ.copy()
+            ps_env["SR_TARGET_NAME"] = str(device_name)
             ps_lookup = (
-                f"Get-CimInstance Win32_PnPEntity | "
-                f"Where-Object {{ $_.Name -like '*{clean_name}*' }} | "
-                f"Select-Object -ExpandProperty DeviceID -First 1"
+                "Get-CimInstance Win32_PnPEntity | "
+                "Where-Object { $_.Name -like ('*' + $env:SR_TARGET_NAME + '*') } | "
+                "Select-Object -ExpandProperty DeviceID -First 1"
             )
             lookup_res = subprocess.run(
                 ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_lookup],
                 capture_output=True,
                 text=True,
                 timeout=15,
+                env=ps_env,
                 check=False,
             )
             if lookup_res.returncode == 0 and lookup_res.stdout.strip():
@@ -202,27 +206,28 @@ def execute_enable_device(params: dict, dry_run: bool) -> Tuple[bool, Dict[str, 
     log_messages = []
 
     try:
-        # 4. Action Execution based on Policy Table (Claim 4)
-        clean_ps_id = device_id.replace("'", "''")
+        # 4. Action Execution based on Policy Table (Claim 4) — pass DeviceID via env var (zero interpolation)
+        ps_env = os.environ.copy()
+        ps_env["SR_TARGET_ID"] = str(device_id)
         if policy_action == "disable_enable_cycle":
             # "device failed to start" (Code 10) -> disable-then-enable cycle + re-enumeration
             log_messages.append("Executing disable-then-enable recovery cycle (Claim 4)...")
             dis_res = subprocess.run(["pnputil", "/disable-device", device_id], capture_output=True, text=True, timeout=20, check=False)
             if dis_res.returncode != 0:
-                ps_dis = f"Disable-PnpDevice -InstanceId '{clean_ps_id}' -Confirm:$false -ErrorAction SilentlyContinue"
+                ps_dis = "Disable-PnpDevice -InstanceId $env:SR_TARGET_ID -Confirm:$false -ErrorAction SilentlyContinue"
                 subprocess.run(
                     ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", ps_dis],
-                    capture_output=True, text=True, timeout=20, check=False,
+                    capture_output=True, text=True, timeout=20, env=ps_env, check=False,
                 )
             time.sleep(1.0)
             res = subprocess.run(["pnputil", "/enable-device", device_id], capture_output=True, text=True, timeout=25, check=False)
             en_log = (res.stdout or "") + ("\n" + res.stderr if res.stderr else "")
             log_messages.append(en_log)
             if res.returncode != 0 and "enabled successfully" not in en_log.lower():
-                ps_en = f"Enable-PnpDevice -InstanceId '{clean_ps_id}' -Confirm:$false -ErrorAction SilentlyContinue"
+                ps_en = "Enable-PnpDevice -InstanceId $env:SR_TARGET_ID -Confirm:$false -ErrorAction SilentlyContinue"
                 res_ps = subprocess.run(
                     ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", ps_en],
-                    capture_output=True, text=True, timeout=20, check=False,
+                    capture_output=True, text=True, timeout=20, env=ps_env, check=False,
                 )
                 log_messages.append(res_ps.stdout or "")
             subprocess.run(["pnputil", "/scan-devices"], capture_output=True, timeout=15, check=False)
@@ -239,12 +244,13 @@ def execute_enable_device(params: dict, dry_run: bool) -> Tuple[bool, Dict[str, 
             log_messages.append(log)
             if res.returncode != 0 and "enabled successfully" not in log.lower():
                 # Fallback to PowerShell
-                ps_cmd = f"Enable-PnpDevice -InstanceId '{clean_ps_id}' -Confirm:$false -ErrorAction SilentlyContinue"
+                ps_cmd = "Enable-PnpDevice -InstanceId $env:SR_TARGET_ID -Confirm:$false -ErrorAction SilentlyContinue"
                 res_ps = subprocess.run(
                     ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", ps_cmd],
                     capture_output=True,
                     text=True,
                     timeout=20,
+                    env=ps_env,
                     check=False,
                 )
                 log_messages.append(res_ps.stdout or "")

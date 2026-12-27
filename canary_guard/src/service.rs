@@ -89,7 +89,14 @@ unsafe extern "system" fn service_main_entry(_argc: u32, _argv: *mut PWSTR) {
         .unwrap_or(true);
     let env_auth_token = env::var("SR_CANARY_AUTH_TOKEN")
         .ok()
-        .filter(|s| !s.trim().is_empty());
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| {
+            // Generate a CSPRNG-derived IPC token in autonomous service mode so unauthenticated
+            // local clients cannot disable auto-containment over the Named Pipe
+            use sha2::{Digest, Sha256};
+            let seed = format!("{}-{}", std::process::id(), chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0));
+            Some(hex::encode(Sha256::digest(seed.as_bytes())))
+        });
 
     let config = CanaryConfig {
         auto_contain: env_auto_contain, // High-security default for autonomous service

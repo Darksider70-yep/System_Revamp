@@ -76,14 +76,16 @@ def is_canary_daemon_running() -> bool:
     except Exception:
         pass
 
-    # 3. Fallback event log freshness heuristic (heartbeat every 15s; fresh if < 90s old)
+    # 3. Fallback event log freshness heuristic (requires real Heartbeat/breach event < 90s old)
     try:
         import time as _time
         log_path = get_fallback_log_path()
         if log_path.exists():
             age_seconds = _time.time() - log_path.stat().st_mtime
             if age_seconds < 90:
-                return True
+                recent = read_recent_canary_events(limit=1)
+                if recent and recent[0].get("type") in ("Heartbeat", "CanaryBreached", "ContainmentExecuted"):
+                    return True
     except Exception:
         pass
 

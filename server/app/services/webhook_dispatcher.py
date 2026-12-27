@@ -11,6 +11,28 @@ from server.app.models.models import WebhookSubscription
 logger = logging.getLogger("system_revamp.webhooks")
 
 
+def _is_url_safe_for_outbound(url: str) -> bool:
+    import ipaddress
+    import socket
+    import urllib.parse
+    from server.app.core.config import settings
+
+    parsed = urllib.parse.urlparse(url)
+    allowed_schemes = ("https",) if settings.ENV == "production" else ("https", "http")
+    if parsed.scheme not in allowed_schemes or not parsed.hostname:
+        return False
+    if settings.ENV != "production" and parsed.hostname in ("localhost", "127.0.0.1", "::1"):
+        return True
+    try:
+        for _, _, _, _, sockaddr in socket.getaddrinfo(parsed.hostname, parsed.port or (443 if parsed.scheme == "https" else 80)):
+            ip = ipaddress.ip_address(sockaddr[0])
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved:
+                return False
+    except socket.gaierror:
+        return settings.ENV != "production"
+    return True
+
+
 def compute_webhook_signature(payload_str: str, secret_key: str, timestamp: int) -> str:
     """Computes an enterprise HMAC-SHA256 signature over (timestamp.payload).
     Protects downstream SOC receivers against replay attacks and tampering."""
@@ -45,6 +67,10 @@ def dispatch_event_to_webhooks(
             subscribed_events = ["*"]
 
         if "*" not in subscribed_events and event_name not in subscribed_events:
+            continue
+
+        if not _is_url_safe_for_outbound(sub.target_url):
+            logger.warning("Blocked SSRF-risk webhook dispatch for %s -> %s", sub.name, sub.target_url)
             continue
 
         signature_header = compute_webhook_signature(payload_str, sub.secret_key, ts)
@@ -98,6 +124,9 @@ def send_test_ping(sub: WebhookSubscription, timeout_seconds: int = 5) -> Tuple[
         "X-SystemRevamp-Signature": signature,
         "X-SystemRevamp-Event": "system.ping",
     }
+
+    if not _is_url_safe_for_outbound(sub.target_url):
+        return False, "Blocked: webhook target_url failed outbound SSRF safety validation."
 
     try:
         resp = requests.post(sub.target_url, data=payload_str, headers=headers, timeout=timeout_seconds)

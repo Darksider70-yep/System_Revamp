@@ -10,7 +10,7 @@ services:
     environment:
       POSTGRES_DB: system_revamp_fleet
       POSTGRES_USER: sr_admin
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-EnterpriseSecurePassword2026!}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD environment variable is required}
     volumes:
       - postgres_primary_data:/var/lib/postgresql/data
     networks:
@@ -28,7 +28,7 @@ services:
     container_name: sr-pgbouncer
     environment:
       DB_USER: sr_admin
-      DB_PASSWORD: ${DB_PASSWORD:-EnterpriseSecurePassword2026!}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD environment variable is required}
       DB_HOST: postgres-primary
       DB_NAME: system_revamp_fleet
       POOL_MODE: transaction
@@ -71,7 +71,7 @@ services:
     environment:
       APP_ENV: production
       SERVER_PORT: 8000
-      DATABASE_URL: postgresql://sr_admin:${DB_PASSWORD:-EnterpriseSecurePassword2026!}@pgbouncer:5432/system_revamp_fleet
+      DATABASE_URL: postgresql://sr_admin:${DB_PASSWORD:?DB_PASSWORD environment variable is required}@pgbouncer:5432/system_revamp_fleet
       REDIS_URL: redis://redis-cluster:6379/0
       DATABASE_POOL_SIZE: 50
       DATABASE_MAX_OVERFLOW: 50
@@ -80,8 +80,9 @@ services:
       LOG_FORMAT: ${LOG_FORMAT:-json}
       LOG_FILE: /app/server_data/logs/server.log
       LOG_RETENTION_DAYS: ${LOG_RETENTION_DAYS:-30}
-      SECRET_KEY: ${SECRET_KEY:-ChangeMeInProductionSecret2026Key!}
-      DEVICE_SIGNING_KEY: ${DEVICE_SIGNING_KEY:-DeviceSigningHmacEnterpriseKey2026!}
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY environment variable is required}
+      DEVICE_SIGNING_KEY: ${DEVICE_SIGNING_KEY:?DEVICE_SIGNING_KEY environment variable is required}
+      BUNDLE_SIGNING_KEY: ${BUNDLE_SIGNING_KEY:?BUNDLE_SIGNING_KEY environment variable is required}
     volumes:
       - server_logs_data:/app/server_data/logs
     depends_on:
@@ -101,7 +102,7 @@ services:
     environment:
       APP_ENV: production
       SERVER_PORT: 8000
-      DATABASE_URL: postgresql://sr_admin:${DB_PASSWORD:-EnterpriseSecurePassword2026!}@pgbouncer:5432/system_revamp_fleet
+      DATABASE_URL: postgresql://sr_admin:${DB_PASSWORD:?DB_PASSWORD environment variable is required}@pgbouncer:5432/system_revamp_fleet
       REDIS_URL: redis://redis-cluster:6379/0
       DATABASE_POOL_SIZE: 50
       DATABASE_MAX_OVERFLOW: 50
@@ -110,8 +111,9 @@ services:
       LOG_FORMAT: ${LOG_FORMAT:-json}
       LOG_FILE: /app/server_data/logs/server.log
       LOG_RETENTION_DAYS: ${LOG_RETENTION_DAYS:-30}
-      SECRET_KEY: ${SECRET_KEY:-ChangeMeInProductionSecret2026Key!}
-      DEVICE_SIGNING_KEY: ${DEVICE_SIGNING_KEY:-DeviceSigningHmacEnterpriseKey2026!}
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY environment variable is required}
+      DEVICE_SIGNING_KEY: ${DEVICE_SIGNING_KEY:?DEVICE_SIGNING_KEY environment variable is required}
+      BUNDLE_SIGNING_KEY: ${BUNDLE_SIGNING_KEY:?BUNDLE_SIGNING_KEY environment variable is required}
     volumes:
       - server_logs_data:/app/server_data/logs
     depends_on:

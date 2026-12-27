@@ -29,7 +29,7 @@ from server.app.schemas.schemas import (
     CommandPollItem,
     CommandResultSubmit,
 )
-from server.app.auth.device_auth import generate_device_token, sign_command
+from server.app.auth.device_auth import generate_device_token, derive_device_signing_key, sign_command
 from server.app.auth.rbac import verify_device_token
 from server.app.services.risk_engine import evaluate_software_risk
 from server.app.services.presence_cache import record_heartbeat, is_device_online
@@ -133,7 +133,7 @@ def enroll_agent(request: AgentEnrollRequest, db: Session = Depends(get_db)):
     return AgentEnrollResponse(
         device_id=device.id,
         device_token=raw_token,
-        command_signing_key=settings.DEVICE_SIGNING_KEY,
+        command_signing_key=derive_device_signing_key(device.id),
         org_id=enroll_token.org_id,
         lab_id=target_lab_id,
         poll_interval_seconds=300,
@@ -339,7 +339,7 @@ def poll_commands(
     for cmd in commands:
         params_dict = json.loads(cmd.params_json) if cmd.params_json else {}
         params_str = json.dumps(params_dict, sort_keys=True)
-        sig = sign_command(cmd.id, cmd.command_type, params_str)
+        sig = sign_command(cmd.id, cmd.command_type, params_str, device_id=device.id)
         cmd_nonce = hashlib.sha256(f"{cmd.id}:{now.timestamp()}".encode()).hexdigest()[:16]
         expires_at_val = (now + datetime.timedelta(minutes=10)).timestamp()
 
@@ -370,6 +370,15 @@ def submit_command_result(
     cmd = db.query(Command).filter(Command.id == submission.command_id).first()
     if not cmd:
         raise HTTPException(status_code=404, detail="Command not found")
+
+    # Enforce target ownership so one endpoint cannot overwrite another's command result
+    if cmd.target_type == "device" and cmd.target_id != device.id:
+        raise HTTPException(status_code=403, detail="Access denied: command not targeted at this device")
+    if cmd.target_type == "lab" and cmd.target_id != device.lab_id:
+        raise HTTPException(status_code=403, detail="Access denied: command not targeted at this device's lab")
+    dev_org_id = device.lab.site.org_id if (device.lab and device.lab.site) else None
+    if dev_org_id and cmd.org_id != dev_org_id and cmd.target_type != "fleet":
+        raise HTTPException(status_code=403, detail="Access denied: command belongs to another organization")
 
     cmd.status = submission.status
     cmd.completed_at = datetime.datetime.now(datetime.timezone.utc)

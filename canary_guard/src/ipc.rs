@@ -154,8 +154,42 @@ impl IpcBroadcaster {
             loop {
                 unsafe {
                     // Security: PIPE_REJECT_REMOTE_CLIENTS prevents remote network access across SMB/RPC
+                    // Restrict pipe DACL to LocalSystem (SY) and Builtin Administrators (BA) via SDDL
                     let pipe_mode = PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS;
 
+                    let mut sd_ptr: *mut std::ffi::c_void = std::ptr::null_mut();
+                    let mut sa_storage = windows::Win32::Security::SECURITY_ATTRIBUTES {
+                        nLength: std::mem::size_of::<windows::Win32::Security::SECURITY_ATTRIBUTES>() as u32,
+                        lpSecurityDescriptor: std::ptr::null_mut(),
+                        bInheritHandle: false.into(),
+                    };
+                    let mut use_sa = false;
+
+                    type ConvertSddlFn = unsafe extern "system" fn(
+                        *const u16,
+                        u32,
+                        *mut *mut std::ffi::c_void,
+                        *mut u32,
+                    ) -> i32;
+
+                    if let Ok(advapi) = windows::Win32::System::LibraryLoader::LoadLibraryA(windows::core::s!("advapi32.dll")) {
+                        if let Some(p_fn) = windows::Win32::System::LibraryLoader::GetProcAddress(
+                            advapi,
+                            windows::core::s!("ConvertStringSecurityDescriptorToSecurityDescriptorW"),
+                        ) {
+                            let convert_sddl: ConvertSddlFn = std::mem::transmute(p_fn);
+                            let sddl: Vec<u16> = OsStr::new("D:(A;;GA;;;SY)(A;;GA;;;BA)")
+                                .encode_wide()
+                                .chain(std::iter::once(0))
+                                .collect();
+                            if convert_sddl(sddl.as_ptr(), 1, &mut sd_ptr, std::ptr::null_mut()) != 0 {
+                                sa_storage.lpSecurityDescriptor = sd_ptr;
+                                use_sa = true;
+                            }
+                        }
+                    }
+
+                    let sa_opt = if use_sa { Some(&sa_storage as *const _) } else { None };
                     let pipe_handle = CreateNamedPipeW(
                         PCWSTR(pipe_wide.as_ptr()),
                         PIPE_ACCESS_DUPLEX,
@@ -164,8 +198,14 @@ impl IpcBroadcaster {
                         4096,
                         4096,
                         0,
-                        None,
+                        sa_opt,
                     );
+
+                    if !sd_ptr.is_null() {
+                        let _ = windows::Win32::Foundation::LocalFree(
+                            windows::Win32::Foundation::HLOCAL(sd_ptr),
+                        );
+                    }
 
                     if pipe_handle == INVALID_HANDLE_VALUE {
                         let err = GetLastError();

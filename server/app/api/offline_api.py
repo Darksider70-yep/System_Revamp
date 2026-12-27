@@ -22,7 +22,7 @@ router = APIRouter(prefix="/api/v2/offline", tags=["Air-Gapped & Installer Cache
 
 
 def sign_payload(payload_bytes: bytes) -> str:
-    return hmac.new(settings.DEVICE_SIGNING_KEY.encode(), payload_bytes, hashlib.sha256).hexdigest()
+    return hmac.new(settings.BUNDLE_SIGNING_KEY.encode(), payload_bytes, hashlib.sha256).hexdigest()
 
 
 def verify_payload_signature(payload_bytes: bytes, signature: str) -> bool:
@@ -85,6 +85,27 @@ def export_intelligence_bundle(
     )
 
 
+MAX_BUNDLE_SIZE_BYTES = 50 * 1024 * 1024  # 50 MB compressed limit
+MAX_BUNDLE_UNCOMPRESSED_BYTES = 100 * 1024 * 1024  # 100 MB anti-zip-bomb limit
+
+
+async def _read_upload_bounded(upload: UploadFile, max_bytes: int) -> bytes:
+    chunks = []
+    total = 0
+    while True:
+        chunk = await upload.read(1024 * 1024)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f"Uploaded file exceeds maximum allowed size of {max_bytes // (1024 * 1024)}MB.",
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
 @router.post("/import-intelligence-bundle")
 async def import_intelligence_bundle(
     bundle_file: UploadFile = File(...),
@@ -92,13 +113,18 @@ async def import_intelligence_bundle(
     db: Session = Depends(get_db),
 ):
     """Imports and verifies a signed intelligence bundle into an air-gapped server."""
-    content = await bundle_file.read()
+    content = await _read_upload_bounded(bundle_file, MAX_BUNDLE_SIZE_BYTES)
     try:
         with zipfile.ZipFile(BytesIO(content)) as zf:
-            # Prevent Zip Slip / path traversal attacks
-            for file_name in zf.namelist():
+            # Prevent Zip Slip & zip bombs
+            total_uncompressed = 0
+            for info in zf.infolist():
+                file_name = info.filename
                 if ".." in file_name or file_name.startswith("/") or file_name.startswith("\\"):
                     raise HTTPException(status_code=400, detail="Insecure archive detected: path traversal filename rejected.")
+                total_uncompressed += info.file_size
+                if total_uncompressed > MAX_BUNDLE_UNCOMPRESSED_BYTES:
+                    raise HTTPException(status_code=413, detail="Intelligence bundle exceeds maximum uncompressed size limit.")
 
             if "manifest.json" not in zf.namelist() or "signature.sig" not in zf.namelist():
                 raise HTTPException(status_code=400, detail="Invalid bundle structure: missing manifest or signature.")
@@ -191,12 +217,7 @@ async def upload_installer(
             detail=f"Disallowed installer file format '{file_ext}'. Allowed formats: {sorted(list(ALLOWED_INSTALLER_EXTENSIONS))}",
         )
 
-    content = await installer_file.read()
-    if len(content) > MAX_INSTALLER_SIZE_BYTES:
-        raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail=f"Installer file exceeds maximum allowed size of {MAX_INSTALLER_SIZE_BYTES // (1024 * 1024)}MB.",
-        )
+    content = await _read_upload_bounded(installer_file, MAX_INSTALLER_SIZE_BYTES)
 
     sha256_hash = hashlib.sha256(content).hexdigest()
 

@@ -118,6 +118,14 @@ def get_logs_summary(
     }
 
 
+def _csv_safe(value: str) -> str:
+    """Neutralizes CSV formula injection (Excel/Calc) for untrusted log text."""
+    s = str(value or "")
+    if s and s[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + s
+    return s
+
+
 @router.get("/export")
 def export_device_logs(
     format: str = Query("jsonl", pattern="^(jsonl|csv)$"),
@@ -143,10 +151,10 @@ def export_device_logs(
         for r in rows:
             writer.writerow([
                 r.log_timestamp.isoformat() if r.log_timestamp else "",
-                r.device_id,
-                r.source,
-                r.level,
-                r.message,
+                _csv_safe(r.device_id),
+                _csv_safe(r.source),
+                _csv_safe(r.level),
+                _csv_safe(r.message),
             ])
         buf.seek(0)
         return StreamingResponse(

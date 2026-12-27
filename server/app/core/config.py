@@ -28,6 +28,10 @@ def _get_or_create_secret(env_var_name: str, secret_filename: str) -> str:
     new_secret = secrets.token_hex(32)
     try:
         secret_path.write_text(new_secret, encoding="utf-8")
+        try:
+            os.chmod(secret_path, 0o600)
+        except OSError:
+            pass
     except OSError as e:
         logger.warning("Could not persist secret to %s: %s (will regenerate on restart)", secret_path, e)
     return new_secret
@@ -63,8 +67,10 @@ class Settings(BaseModel):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     
-    # Device Token signing secret (HMAC)
+    # Device Token signing secret (HMAC master key; endpoints receive HKDF-derived per-device keys)
     DEVICE_SIGNING_KEY: str = Field(default_factory=lambda: _get_or_create_secret("DEVICE_SIGNING_KEY", ".device_signing_key"))
+    # Separate signing key for offline intelligence bundles (never shared with endpoints)
+    BUNDLE_SIGNING_KEY: str = Field(default_factory=lambda: _get_or_create_secret("BUNDLE_SIGNING_KEY", ".bundle_signing_key"))
     
     # Threat Intel
     VIRUSTOTAL_API_KEY: Optional[str] = os.getenv("VT_API_KEY", None)
@@ -97,6 +103,7 @@ class Settings(BaseModel):
     SSO_CLIENT_SECRET: Optional[str] = os.getenv("SSO_CLIENT_SECRET", None)
     SSO_ISSUER_URL: Optional[str] = os.getenv("SSO_ISSUER_URL", "https://login.microsoftonline.com/common/v2.0")
     SSO_REDIRECT_URI: str = os.getenv("SSO_REDIRECT_URI", "http://localhost:8000/api/v2/auth/sso/callback")
+    SSO_ALLOW_MOCK_CLAIMS: bool = os.getenv("SSO_ALLOW_MOCK_CLAIMS", "false").lower() in ("true", "1", "yes")
 
     # Logging & Retention
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
