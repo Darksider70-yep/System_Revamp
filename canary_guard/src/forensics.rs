@@ -293,16 +293,16 @@ pub fn identify_culprit_with_source(
         }
     }
 
-    // 2. Fallback heuristic (alert-only; never auto-suspend on low-confidence attribution)
-    if let Some(culprit) = identify_culprit_process_heuristic(config) {
-        return (Some(culprit), "heuristic");
+    // 2. Fallback: command-line match & short-window I/O write-delta correlation (alert-only)
+    if let Some(culprit) = identify_culprit_by_io_delta(file_path, config) {
+        return (Some(culprit), "io_delta_heuristic");
     }
 
     (None, "none")
 }
 
 /// Identifies the culprit process by combining Windows Restart Manager handle
-/// inspection with the multi-tier activity heuristic fallback.
+/// inspection with short-window I/O write-delta correlation fallback.
 pub fn identify_culprit_process_for_file(
     file_path: &Path,
     config: &CanaryConfig,
@@ -312,6 +312,87 @@ pub fn identify_culprit_process_for_file(
 
 /// Backward-compatible alias
 pub fn identify_culprit_process(config: &CanaryConfig) -> Option<(u32, String, String, String)> {
+    identify_culprit_process_heuristic(config)
+}
+
+/// Closed-handle fallback: matches direct cmdline references to the canary file,
+/// then ranks non-allowlisted processes by write-byte delta over an 80ms window
+/// (instead of cumulative lifetime bytes). Always tagged as low-confidence alert-only.
+pub fn identify_culprit_by_io_delta(
+    file_path: &Path,
+    config: &CanaryConfig,
+) -> Option<(u32, String, String, String)> {
+    use std::collections::HashMap;
+
+    let mut sys = System::new_all();
+    sys.refresh_processes();
+
+    let my_pid = std::process::id();
+    let is_whitelisted = |name: &str| -> bool {
+        let clean = name.to_lowercase();
+        config.critical_system_processes.iter().any(|wl| clean == wl.to_lowercase())
+    };
+
+    let target_name = file_path
+        .file_name()
+        .map(|f| f.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    let target_full = file_path.to_string_lossy().to_lowercase();
+
+    // Baseline write counters + check for explicit cmdline reference to decoy path
+    let mut baseline_writes: HashMap<u32, u64> = HashMap::new();
+    for (pid, proc) in sys.processes() {
+        let pid_u32 = pid.as_u32();
+        if pid_u32 <= 4 || pid_u32 == my_pid || is_whitelisted(proc.name()) {
+            continue;
+        }
+        let cmdline = proc.cmd().join(" ");
+        let cmd_lower = cmdline.to_lowercase();
+        if !target_name.is_empty() && (cmd_lower.contains(&target_full) || cmd_lower.contains(&target_name)) {
+            return Some((
+                pid_u32,
+                proc.name().to_string(),
+                proc.exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_default(),
+                cmdline,
+            ));
+        }
+        baseline_writes.insert(pid_u32, proc.disk_usage().written_bytes);
+    }
+
+    // Short-window delta sample (80ms)
+    std::thread::sleep(std::time::Duration::from_millis(80));
+    sys.refresh_processes();
+
+    let mut best_delta: Option<(u64, u32, String, String, String)> = None;
+    for (pid, proc) in sys.processes() {
+        let pid_u32 = pid.as_u32();
+        if pid_u32 <= 4 || pid_u32 == my_pid || is_whitelisted(proc.name()) {
+            continue;
+        }
+        let prev = baseline_writes.get(&pid_u32).copied().unwrap_or(0);
+        let curr = proc.disk_usage().written_bytes;
+        let delta = curr.saturating_sub(prev);
+        if delta > 0 {
+            let replace = match &best_delta {
+                Some((best, _, _, _, _)) => delta > *best,
+                None => true,
+            };
+            if replace {
+                best_delta = Some((
+                    delta,
+                    pid_u32,
+                    proc.name().to_string(),
+                    proc.exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_default(),
+                    proc.cmd().join(" "),
+                ));
+            }
+        }
+    }
+
+    if let Some((_, pid, name, exe, cmd)) = best_delta {
+        return Some((pid, name, exe, cmd));
+    }
+
     identify_culprit_process_heuristic(config)
 }
 

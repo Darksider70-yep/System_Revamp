@@ -188,7 +188,7 @@ def create_full_documentation():
         "DOCUMENT CONTROL & INTELLECTUAL PROPERTY NOTICE",
         "Document Identifier: SR-V2-MASTER-SPEC-2026\n"
         "Security Classification: Confidential / Proprietary IP & Patent Application Document\n"
-        "Product State: Production Ready (v2.0.0-RELEASE) | 128 Python & 12 Rust Tests Passing | Authenticode Signed\n"
+        "Product State: Production Ready (v2.0.0-RELEASE) | 139 Python & 12 Rust Tests Passing | Authenticode Signed\n"
         "Target Jurisdictions: United States Patent and Trademark Office (USPTO), European Patent Office (EPO), Indian Patent Office (IPO), PCT International Phase.\n"
         "Authors: System Revamp Core Engineering & Security Research Architecture Group."
     )
@@ -349,11 +349,10 @@ def create_full_documentation():
         bold_prefix="Primary Path (Restart Manager): "
     )
     add_bullet(
-        "Sophisticated ransomware variants may open a file, overwrite it, and close the handle within microseconds. If `RmGetList` returns no active handle, Canary Guard "
-        "runs a multi-tier process-activity heuristic fallback (disk writers -> high CPU -> most recently started user process) and explicitly tags the incident "
-        "`attribution_source = 'heuristic'`. Because heuristic attribution is lower confidence than an open kernel handle, auto-containment is held in alert-only mode "
-        "unless both an entropy spike AND Restart Manager handle attribution are confirmed—preventing false-positive freezing of innocent applications.",
-        bold_prefix="Secondary Fallback (Closed-Handle Heuristic, Alert-Only): "
+        "If `RmGetList` returns no active handle, Canary Guard runs `identify_culprit_by_io_delta()`: first checks direct command-line references to the decoy filename/path, "
+        "then measures write-byte deltas across an 80 ms window (not cumulative lifetime bytes). Incidents are tagged `attribution_source = 'io_delta_heuristic'` and held in "
+        "alert-only mode unless both an entropy spike AND Restart Manager handle attribution are confirmed. (A full kernel-mode ETW file-I/O provider is a roadmap enhancement.)",
+        bold_prefix="Secondary Fallback (Closed-Handle I/O Delta Correlation, Alert-Only): "
     )
 
     add_heading("3.5 Sub-50ms Kernel Process Suspension (NtSuspendProcess) & Thread Fallback", level=2)
@@ -662,7 +661,7 @@ def create_full_documentation():
         bold_prefix="Verification Rigor: "
     )
     add_bullet(
-        "128 unit and integration tests passing across API endpoints, database cascades, RBAC governance, patent claims (test_patent_claims.py), fallback resilience (test_fallback_fixes.py), and log collection/deployment (test_log_collection_and_deployment.py).",
+        "139 unit and integration tests passing across API endpoints, database cascades, RBAC governance, patent claims (test_patent_claims.py), fallback resilience (test_fallback_fixes.py), log collection/deployment (test_log_collection_and_deployment.py), and security hardening (test_security_audit_fixes.py).",
         bold_prefix="Full Python Test Suite (pytest): "
     )
     add_bullet(
@@ -740,6 +739,42 @@ def create_full_documentation():
         "Added nginx.ha.conf (least_conn load balancing, JSON access logs, SSE proxy buffering off), updated Dockerfile (bundles installer/ and checks /readyz), "
         "updated docker-compose.ha.yml (JSON logging & log volume), updated .env.example, and added scripts/preflight_check.py.",
         bold_prefix="High-Availability Deployment Assets: "
+    )
+
+    # =========================================================================
+    # 11. SECURITY HARDENING & VERIFIED LOCAL BENCHMARKS
+    # =========================================================================
+    add_heading("11. Security Hardening & Verified Local Benchmarks", level=1)
+    add_bullet(
+        "Enrolled endpoints receive HMAC-derived per-device signing keys (derive_device_signing_key); offline intelligence bundles use a separate BUNDLE_SIGNING_KEY. "
+        "Generated secret files use chmod 0o600 on POSIX.",
+        bold_prefix="Key Isolation: "
+    )
+    add_bullet(
+        "Live OIDC discovery, token exchange, and userinfo lookup implemented in server/app/auth/sso.py. Single-use CSRF state (10-min TTL) is always enforced; "
+        "caller-supplied mock_claims are forbidden in production.",
+        bold_prefix="SSO / OIDC Security: "
+    )
+    add_bullet(
+        "Fleet-wide commands restricted to SuperAdmin; cross-tenant approvals, result spoofing, SIEM exports, and webhooks scoped by org_id. "
+        "Webhooks block SSRF targets (loopback, RFC1918, metadata IPs, non-HTTPS in production). TOTP failures now trigger rate limits. "
+        "PowerShell calls pass IDs via env vars ($env:SR_TARGET_ID). Named Pipe restricted via SDDL DACL D:(A;;GA;;;SY)(A;;GA;;;BA). "
+        "CSV exports neutralize formula injection; upload endpoints enforce bounded streaming reads.",
+        bold_prefix="RBAC, SSRF, Auth & IPC Hardening: "
+    )
+    bench_headers = ["Measured Metric (Single-Host, 2026-12-27)", "Result"]
+    bench_rows = [
+        ["canary-guard.exe release binary size", "0.55 MB (LTO-optimized, Authenticode signed)"],
+        ["Driver policy evaluation (5,000 calls)", "1,488,538 ops/sec (p50: 0.4 us, p95: 0.9 us)"],
+        ["GET /healthz (100 req, 8 workers)", "219.1 req/sec (p50: 35.27 ms, p95: 45.75 ms, p99: 51.71 ms)"],
+        ["GET /readyz (60 req, 8 workers, DB SELECT 1)", "184.3 req/sec (p50: 42.78 ms, p95: 50.82 ms, p99: 56.45 ms)"],
+        ["SQLite multi-table count reads (50 iter)", "1.92 ms avg (p95: 1.88 ms)"],
+    ]
+    add_table(bench_headers, bench_rows, col_widths=[3.2, 3.3])
+    add_p(
+        "Note: Measurements captured locally via scripts/benchmark_system.py using SQLite and FastAPI TestClient. "
+        "Multi-node PostgreSQL/Redis throughput and real-world endpoint false-positive rates should be validated in a 10-30 PC pilot.",
+        italic=True
     )
 
     # Save document

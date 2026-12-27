@@ -216,3 +216,69 @@ def test_csv_formula_injection_neutralized():
 
 def test_password_verify_rejects_non_hex_fallback():
     assert verify_password("anything", "not-a-valid-argon2-or-sha256-hash") is False
+
+
+def test_sso_live_oidc_exchange_fails_closed_when_disabled():
+    auth_resp = client.get("/api/v2/auth/sso/authorize")
+    state = auth_resp.json()["state"]
+    old_enabled = settings.SSO_ENABLED
+    try:
+        settings.SSO_ENABLED = False
+        resp = client.post(
+            "/api/v2/auth/sso/callback",
+            json={"code": "real_auth_code", "state": state},
+        )
+        assert resp.status_code == 400
+        assert "SSO is not enabled" in resp.json()["detail"]
+    finally:
+        settings.SSO_ENABLED = old_enabled
+
+
+def test_sso_live_oidc_exchange_uses_discovery_and_userinfo():
+    auth_resp = client.get("/api/v2/auth/sso/authorize")
+    state = auth_resp.json()["state"]
+
+    class _FakeResp:
+        def __init__(self, status_code, payload):
+            self.status_code = status_code
+            self._payload = payload
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise RuntimeError("http error")
+        def json(self):
+            return self._payload
+
+    def _fake_get(url, **kwargs):
+        if "openid-configuration" in url:
+            return _FakeResp(200, {
+                "token_endpoint": "https://idp.example/token",
+                "userinfo_endpoint": "https://idp.example/userinfo",
+            })
+        return _FakeResp(200, {
+            "sub": "oidc_live_user_42",
+            "email": "live.sso@example.org",
+            "name": "Live SSO User",
+            "groups": ["lab-supervisors"],
+        })
+
+    def _fake_post(url, **kwargs):
+        return _FakeResp(200, {"access_token": "idp_tok_xyz"})
+
+    old_enabled, old_id, old_secret = settings.SSO_ENABLED, settings.SSO_CLIENT_ID, settings.SSO_CLIENT_SECRET
+    try:
+        settings.SSO_ENABLED = True
+        settings.SSO_CLIENT_ID = "client-123"
+        settings.SSO_CLIENT_SECRET = "secret-456"
+        with patch("server.app.auth.sso.requests.get", side_effect=_fake_get), \
+             patch("server.app.auth.sso.requests.post", side_effect=_fake_post):
+            resp = client.post(
+                "/api/v2/auth/sso/callback",
+                json={"code": "real_code_abc", "state": state},
+            )
+        assert resp.status_code == 200
+        assert resp.json()["user"]["email"] == "live.sso@example.org"
+        assert resp.json()["user"]["role"] == "LabAdmin"
+    finally:
+        settings.SSO_ENABLED = old_enabled
+        settings.SSO_CLIENT_ID = old_id
+        settings.SSO_CLIENT_SECRET = old_secret

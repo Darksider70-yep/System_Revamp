@@ -3,6 +3,7 @@ import secrets
 import time
 import urllib.parse
 from typing import Dict, Any, Tuple, Optional
+import requests
 from sqlalchemy.orm import Session
 from server.app.core.config import settings
 from server.app.models.models import AdminUser, AuditLog, Organization
@@ -76,6 +77,74 @@ def resolve_role_from_groups(groups: list) -> str:
     return "LabAdmin"
 
 
+def _exchange_oidc_code_live(code: str, redirect_uri: Optional[str] = None) -> Dict[str, Any]:
+    """Performs real OAuth2/OIDC discovery, authorization code exchange, and userinfo lookup."""
+    if not settings.SSO_ENABLED:
+        raise ValueError("SSO is not enabled on this server (SSO_ENABLED=false).")
+    if not settings.SSO_ISSUER_URL or not settings.SSO_CLIENT_ID or not settings.SSO_CLIENT_SECRET:
+        raise ValueError("SSO issuer URL, client ID, and client secret must be configured.")
+
+    issuer = settings.SSO_ISSUER_URL.rstrip("/")
+    discovery_url = f"{issuer}/.well-known/openid-configuration"
+    try:
+        disc_resp = requests.get(discovery_url, timeout=8)
+        disc_resp.raise_for_status()
+        discovery = disc_resp.json()
+    except Exception as exc:
+        raise ValueError(f"OIDC discovery failed ({discovery_url}): {exc}")
+
+    token_endpoint = discovery.get("token_endpoint")
+    userinfo_endpoint = discovery.get("userinfo_endpoint")
+    if not token_endpoint:
+        raise ValueError("OIDC discovery document missing 'token_endpoint'.")
+
+    try:
+        tok_resp = requests.post(
+            token_endpoint,
+            data={
+                "grant_type": "authorization_code",
+                "code": code,
+                "redirect_uri": redirect_uri or settings.SSO_REDIRECT_URI,
+                "client_id": settings.SSO_CLIENT_ID,
+                "client_secret": settings.SSO_CLIENT_SECRET,
+            },
+            headers={"Accept": "application/json"},
+            timeout=10,
+        )
+        if tok_resp.status_code != 200:
+            raise ValueError(f"IdP token exchange rejected (HTTP {tok_resp.status_code}).")
+        token_data = tok_resp.json()
+    except ValueError:
+        raise
+    except Exception as exc:
+        raise ValueError(f"IdP token exchange request failed: {exc}")
+
+    access_token = token_data.get("access_token")
+    if not access_token:
+        raise ValueError("IdP token response did not include an access_token.")
+
+    if not userinfo_endpoint:
+        raise ValueError("OIDC discovery document missing 'userinfo_endpoint'.")
+
+    try:
+        ui_resp = requests.get(
+            userinfo_endpoint,
+            headers={"Authorization": f"Bearer {access_token}", "Accept": "application/json"},
+            timeout=8,
+        )
+        if ui_resp.status_code != 200:
+            raise ValueError(f"IdP userinfo lookup failed (HTTP {ui_resp.status_code}).")
+        claims = ui_resp.json()
+    except ValueError:
+        raise
+    except Exception as exc:
+        raise ValueError(f"IdP userinfo request failed: {exc}")
+
+    if not isinstance(claims, dict):
+        raise ValueError("IdP userinfo response was not a valid JSON object.")
+    return claims
+
+
 def process_sso_token_exchange(
     code: str,
     state: str,
@@ -99,7 +168,7 @@ def process_sso_token_exchange(
             raise ValueError("Caller-supplied SSO claims are forbidden in production.")
         claims = mock_claims
     else:
-        raise ValueError("Live OIDC token exchange is not configured on this server.")
+        claims = _exchange_oidc_code_live(code)
 
     email = claims.get("email", "").strip().lower()
     if not email:

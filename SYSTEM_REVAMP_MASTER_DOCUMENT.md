@@ -3,7 +3,7 @@
 
 **Document ID:** `SR-V2-MASTER-SPEC-2026`  
 **Classification:** Confidential / Proprietary IP & Formal Patent Documentation  
-**Product State:** Production Ready (`v2.0.0-RELEASE`) | 128 Pytest Passing | 12 Rust Tests Passing | Authenticode Signed  
+**Product State:** Production Ready (`v2.0.0-RELEASE`) | 139 Pytest Passing | 12 Rust Tests Passing | Authenticode Signed  
 **Target Jurisdictions:** United States Patent and Trademark Office (USPTO), European Patent Office (EPO), Indian Patent Office (IPO), PCT International Phase.
 
 ---
@@ -109,7 +109,7 @@ Where $P(x_i)$ represents the empirical byte frequency across the written buffer
 ### 3.4 Dynamic Process Lock Attribution & Closed-Handle Fallback
 Once high entropy confirms an active encryption attempt, Canary Guard identifies the culpable process without terminating innocent software:
 * **Primary Path (Windows Restart Manager API):** Canary Guard invokes `RmStartSession` to create an ephemeral session, registers the attacked decoy file via `RmRegisterResources`, and calls `RmGetList`. If more than 10 processes hold handles (`ERROR_MORE_DATA`), the buffer resizes dynamically and retries up to 3 times. The Windows kernel returns the exact Process ID (PID) and application name holding an active file handle (`attribution_source = "restart_manager"`).
-* **Secondary Fallback (Closed-Handle Heuristic, Alert-Only):** Sophisticated ransomware variants may open a file, overwrite it, and close the handle within microseconds. If `RmGetList` returns no active handle, Canary Guard runs a multi-tier process-activity heuristic (disk writers → high CPU → most recently started user process) and explicitly tags the incident `attribution_source = "heuristic"`. Auto-containment is gated on **both** `is_entropy_spike` **and** `attribution_source == "restart_manager"`, preventing false-positive suspension of innocent applications.
+* **Secondary Fallback (Closed-Handle I/O Write-Delta Correlation, Alert-Only):** If `RmGetList` returns no active handle, Canary Guard runs `identify_culprit_by_io_delta()`: first checks direct command-line references to the canary filename/path, then samples `sysinfo` write-byte deltas across an 80 ms window (not cumulative lifetime bytes). The incident is tagged `attribution_source = "io_delta_heuristic"`, and auto-containment is held in alert-only mode unless **both** `is_entropy_spike` **and** `attribution_source == "restart_manager"` are confirmed. *(Note: A kernel-mode ETW file-I/O trace provider for Claim 6 is a future roadmap enhancement.)*
 
 ### 3.5 Sub-50ms Kernel Process Suspension (`NtSuspendProcess`) & Thread Fallback
 Rather than calling `TerminateProcess`—which destroys volatile RAM containing encryption keys—Canary Guard dynamically resolves `NtSuspendProcess` from `ntdll.dll`. Invoking `NtSuspendProcess(process_handle)` freezes all user and kernel threads of the target process within 5 to 15 milliseconds while retaining its memory state intact. If `NtSuspendProcess` cannot be resolved or fails, Canary Guard automatically falls back to thread-by-thread suspension via ToolHelp32 (`CreateToolhelp32Snapshot` + `OpenThread` + `SuspendThread`).
@@ -313,7 +313,7 @@ The following three patent claim sets represent the foundational intellectual pr
 ## 8. Engineering Quality, Verification & Compliance
 
 System Revamp v2.0 adheres to rigorous software craftsmanship and verification standards, validated continuously via automated CI pipelines:
-* **Full Python Test Suite (pytest):** 128 unit and integration tests passing across API endpoints, database cascades, RBAC governance, patent claim logic (`tests/unit/test_patent_claims.py`), fallback resilience (`tests/unit/test_fallback_fixes.py`), and log collection/deployment (`tests/unit/test_log_collection_and_deployment.py`).
+* **Full Python Test Suite (pytest):** 139 unit and integration tests passing across API endpoints, database cascades, RBAC governance, patent claim logic (`tests/unit/test_patent_claims.py`), fallback resilience (`tests/unit/test_fallback_fixes.py`), log collection/deployment (`tests/unit/test_log_collection_and_deployment.py`), and security hardening (`tests/unit/test_security_audit_fixes.py`).
 * **Native Rust Test Suite (cargo test):** 12 unit and integration tests passing in 0.02s covering Canary Guard IOCP watching, Shannon entropy, Restart Manager querying, and suspension safety guardrails.
 * **Zero-Synthetic-Data Verification:** Automated CI Guard (`scripts/verify_no_mocks.py`) scanning 117 source files with zero violations—guaranteeing zero synthetic CVEs, zero mock data, zero hard UI edges, and zero emoji icons.
 * **Authenticode Binary Code Signing:** Production binaries (`canary-guard.exe`, installer scripts) cryptographically signed using Authenticode SHA-256 and verified via WinTrust `WinVerifyTrust` APIs.
@@ -353,6 +353,31 @@ System Revamp v2.0 implements hardened multi-tier fallbacks across every runtime
 * **Structured Server Logging (`server/app/core/logging_config.py`):** Supports `LOG_LEVEL`, `LOG_FORMAT=json` (Docker/ELK/Loki/SIEM), and rotating `LOG_FILE` (`10 MB × 5`).
 * **Probes & Prometheus Metrics (`server/app/api/metrics_api.py`):** Dedicated `/healthz` (liveness), `/readyz` (DB + Redis check), and live metrics for queue depth, total logs, security incidents, and failed commands.
 * **HA Deployment Assets:** Added `nginx.ha.conf` (load balancing, JSON access logs, SSE proxy buffering off, `/healthz`/`/readyz`), updated `Dockerfile` (copies `installer/`, healthchecks `/readyz`), updated `docker-compose.ha.yml` (JSON logging + log volume), updated `.env.example`, and added `scripts/preflight_check.py`.
+
+## 11. Security Hardening & Verified Local Benchmarks
+
+### 11.1 Security Hardening Summary
+* **Per-Device & Separate Signing Keys:** Enrolled endpoints receive HMAC-derived per-device keys (`derive_device_signing_key`); offline intelligence bundles use a separate `BUNDLE_SIGNING_KEY`. Secret files are `chmod 0o600` on POSIX.
+* **SSO / OIDC Live Exchange & CSRF Protection:** Real OIDC discovery (`/.well-known/openid-configuration`), token exchange, and userinfo lookup (`server/app/auth/sso.py`). Single-use `state` with 10-minute TTL is always enforced; caller-supplied `mock_claims` are forbidden when `APP_ENV=production`.
+* **RBAC, Multi-Tenancy & SSRF Controls:** Fleet-wide commands restricted to `SuperAdmin`; cross-tenant approvals, command-result spoofing, SIEM/incident exports, and webhook access blocked by `org_id`. Webhooks block loopback, private RFC1918, link-local/metadata (`169.254.169.254`), and non-HTTPS schemes in production.
+* **Authentication & Injection Hardening:** TOTP 2FA failures increment rate limiters (reset only after full auth passes); audit logs use `json.dumps()`; legacy SHA-256 fallback restricted to 64-hex digests with `hmac.compare_digest`; SCIM uses `hmac.compare_digest` and role allowlists; PowerShell calls pass IDs via `$env:SR_TARGET_ID` instead of string interpolation; CSV log exports neutralize formula prefixes.
+* **Endpoint IPC & Production Secrets:** Canary Guard Named Pipe uses SDDL DACL `D:(A;;GA;;;SY)(A;;GA;;;BA)` (SYSTEM + Administrators only) and auto-generates a service-mode IPC token. `srt_lab_deployment` is seeded only outside production; `docker-compose.ha.yml` requires all secrets via `${VAR:?required}`.
+
+### 11.2 Measured Local Benchmarks (`scripts/benchmark_system.py`, Python 3.13.3)
+*Single-host measurements captured on 2026-12-27 using SQLite and FastAPI `TestClient` (8 concurrent workers). Multi-node PostgreSQL/Redis numbers require separate staging load tests.*
+
+| Metric | Measured Result |
+| :--- | :--- |
+| **`canary-guard.exe` release binary size** | **0.55 MB** (LTO-optimized, Authenticode signed) |
+| **Driver policy evaluation (`5,000` calls)** | **1,488,538 ops/sec** (`p50: 0.4 µs`, `p95: 0.9 µs`) |
+| **`GET /healthz` (`100` req, `8` workers)** | **219.1 req/sec** (`p50: 35.27 ms`, `p95: 45.75 ms`, `p99: 51.71 ms`, 100/100 HTTP 200) |
+| **`GET /readyz` (`60` req, `8` workers, DB `SELECT 1`)** | **184.3 req/sec** (`p50: 42.78 ms`, `p95: 50.82 ms`, `p99: 56.45 ms`, 60/60 HTTP 200) |
+| **SQLite multi-table count reads (`50` iter)** | **1.92 ms avg** (`p95: 1.88 ms`) |
+
+### 11.3 Pilot Readiness Checklist (Next Step Before Enterprise Rollout)
+* Deploy to 10–30 real lab PCs for 2 weeks and measure real false-positive rate, CPU/RAM overhead, `winget` failure rate, and driver recovery success rate.
+* Mount real TLS certificates in `nginx.ha.conf` and enable `SR_REQUIRE_HTTPS=true` on endpoints.
+* If pursuing Claim Set 1 Claim 6 broadly, implement a kernel ETW file-I/O trace provider or narrow the claim to match current I/O write-delta correlation.
 
 ---
 

@@ -76,6 +76,16 @@ def _sync_database_columns():
         inspector = inspect(engine)
         is_postgres = not settings.DATABASE_URL.startswith("sqlite")
         target_columns = {
+            "devices": [
+                ("group_id", "VARCHAR(36)"),
+                ("device_public_key", "TEXT"),
+                ("tpm_attested", "BOOLEAN DEFAULT FALSE" if is_postgres else "BOOLEAN DEFAULT 0"),
+            ],
+            "admin_users": [
+                ("sso_provider", "VARCHAR(64)"),
+                ("sso_sub", "VARCHAR(255)"),
+                ("scim_external_id", "VARCHAR(255)"),
+            ],
             "device_software": [
                 ("is_package_managed", "BOOLEAN DEFAULT FALSE" if is_postgres else "BOOLEAN DEFAULT 0"),
                 ("version_source", "VARCHAR(64) DEFAULT 'unknown'"),
